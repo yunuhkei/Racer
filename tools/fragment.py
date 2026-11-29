@@ -3,8 +3,8 @@
 Usage: python3 racer/tools/fragment.py [built.html] [out.html]"""
 import sys,os
 here=os.path.dirname(os.path.abspath(__file__))
-src=sys.argv[1] if len(sys.argv)>1 else os.path.join(here,'..','..','Racer_Prototype.html')
-out=sys.argv[2] if len(sys.argv)>2 else os.path.join(here,'..','..','Racer_Prototype.fragment.html')
+src=sys.argv[1] if len(sys.argv)>1 else os.path.join(here,'..','Racer_Prototype.html')
+out=sys.argv[2] if len(sys.argv)>2 else os.path.join(here,'..','Racer_Prototype.fragment.html')
 h=open(src,encoding='utf-8').read()
 a=h.index('<title>');b=h.rindex('</script>')+len('</script>')
 frag=h[a:b].replace('</head><body>','')

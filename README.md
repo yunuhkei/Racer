@@ -1,3 +1,5 @@
+> **This is the Racer game's own repository** (moved out of `trading-bot`, with its history). Build: `npm install` once, then `python3 build.py` (writes `Racer_Prototype.html` here, minified). Tests: `node tests/<name>.js` (they open `Racer_Prototype.html` from here; `RFILE=<file>` to test another build). Older notes below still say `racer/...` for these same files.
+
 # Racer prototype
 
 A free-roam arcade racer in **one self-contained HTML file** (`Racer_Prototype.html`, no libraries, no network).

@@ -3,7 +3,7 @@ const path=require('path'),fs=require('fs'),os=require('os');
 let chromium;try{({chromium}=require('playwright'))}catch(e){({chromium}=require('/opt/node22/lib/node_modules/playwright'))}
 /* SP = where screenshots and temporary output go (RACER_OUT to change); DEFAULT_FILE = the built game (RFILE to test another build) */
 const SP=process.env.RACER_OUT||path.join(os.tmpdir(),'racer-tests');fs.mkdirSync(path.join(SP,'shots'),{recursive:true});
-const DEFAULT_FILE=process.env.RFILE||path.resolve(__dirname,'..','..','Racer_Prototype.html');
+const DEFAULT_FILE=process.env.RFILE||path.resolve(__dirname,'..','Racer_Prototype.html');
 async function launch(o){
   o=Object.assign({file:DEFAULT_FILE,w:667,h:375,q:'go=1&scale=1&fixed=1',dpr:1,mobile:true,traffic:false},o||{});   /* traffic is off unless a test asks for it (o.traffic), so the driving-feel numbers are measured on an empty road */
   const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--enable-webgl']});

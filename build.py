@@ -3,12 +3,12 @@
 Usage: python3 racer/build.py [out.html]   (default: ../Racer_Prototype.html)"""
 import sys,os,glob,re
 here=os.path.dirname(os.path.abspath(__file__))
-out=sys.argv[1] if len(sys.argv)>1 else os.path.join(here,'..','Racer_Prototype.html')
+out=sys.argv[1] if len(sys.argv)>1 else os.path.join(here,'Racer_Prototype.html')
 tpl=open(os.path.join(here,'src','template.html'),encoding='utf-8').read()
 files=sorted(glob.glob(os.path.join(here,'src','[0-9][0-9]_*.js')))
 js='\n'.join(open(f,encoding='utf-8').read() for f in files)
 assert '</script' not in js
-# OPTIMIZATION: the built game is minified with Terser when it is installed (cd racer && npm install): comments and spaces go, local names shrink.
+# OPTIMIZATION: the built game is minified with Terser when it is installed (npm install): comments and spaces go, local names shrink.
 # Top-level names stay as they are (the tests and the page reach them by name). Set RACER_NOMIN=1 to build unminified (for debugging).
 import subprocess,shutil
 _ter=os.path.join(here,'node_modules','.bin','terser')
@@ -24,7 +24,7 @@ if not os.environ.get('RACER_NOMIN') and os.path.exists(_ter):
   else:
     for _a,_b in _MK.items():js=js.replace(_b,_a)
     print('terser failed, building unminified:',_r.stderr.decode()[:300])
-elif not os.environ.get('RACER_NOMIN'):print('(terser not installed: building unminified; run npm install in racer/ to shrink the game)')
+elif not os.environ.get('RACER_NOMIN'):print('(terser not installed: building unminified; run npm install here to shrink the game)')
 import base64
 # (batch 27) the UI fonts, embedded so the file stays self-contained: Barlow Condensed (SIL OFL) as "RUI", Share Tech Mono (SIL OFL) as "RLCD"
 fd=os.path.join(here,'assets','fonts');faces=[]
