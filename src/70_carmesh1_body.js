@@ -379,7 +379,7 @@ function cgBodyCurves(S) {
 function cgBody(S, mb, opt) {
   const L = S.L,
     K = (S.K = opt.lo ? (opt.mid ? 14 : 5) : 26);
-  /* (batch 50) 26 rings (was 16): smoother shoulders and arches; a car body is about 17k vertices, the mesh limit is 65k */ S.gs0 = S.cowl;
+  /* 26 rings: smoother shoulders and arches; a car body is about 17k vertices, the mesh limit is 65k */ S.gs0 = S.cowl;
   S.gs1 = S.rearS;
   cgBodyCurves(S);
   const zc = S.curves;
@@ -504,7 +504,7 @@ function cgBody(S, mb, opt) {
       if (S.rearDark) {
         const t = _cl((z + L / 2 - S.rearDark) / 0.1, 0, 1);
         dark[i * nj + j] = Math.max(dark[i * nj + j], t * t * (3 - 2 * t) * 0.94);
-      } /* (batch 53) two-tone: everything behind this station is dark (the Bugatti's carbon rear half) */
+      } /* two-tone: everything behind this station is dark (the Bugatti's carbon rear half) */
       if (S.cladding) {
         const t = _cl((S.sill + S.cladding - y) / 0.05, 0, 1);
         dark[i * nj + j] = Math.max(dark[i * nj + j], t * t * (3 - 2 * t) * 0.93);
@@ -517,7 +517,7 @@ function cgBody(S, mb, opt) {
     }
   const Nn = cgGridNormals(P, ni, nj, true, ctr);
   /* vertices per (grid point, material) so that materials can change across a cell without breaking the smooth shading */
-  /* HARD CREASES (batch 4): along a few rows of the grid (the top edge of the wings, the character line on the flank, a spine down the bonnet) the two sides of the row do not share a normal:
+  /* HARD CREASES: along a few rows of the grid (the top edge of the wings, the character line on the flank, a spine down the bonnet) the two sides of the row do not share a normal:
      each is shaded from its own side only, so the row reads as a pressed edge instead of a soft roll. S.hard (0-1) is how much of the one-sided normal is used. */
   const hard = opt.lo ? 0 : S.hard,
     isCr = new Uint8Array(nj),
@@ -648,7 +648,6 @@ function cgBody(S, mb, opt) {
     }
   }
   S._tub = {P, Nn, ni, nj, M, ss, ctr};
-  /* surface lookup: the vertex nearest to a point (used to place the lights and vents on the body) */
   S.near = (x, y, z) => {
     let b = -1,
       bd = 1e9;

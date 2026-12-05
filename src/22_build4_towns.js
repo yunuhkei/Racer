@@ -1,8 +1,8 @@
 /* ===== the organic towns (split out of 22_build.js; the build joins the files in name order) ===== */
 /* every block of a rotated street grid: calls fn with its local extents */
-/* a natural town (batch 13): the cells between its bent streets; each gets its own turn (B.cs,B.sn: the frame bends with the streets), B.rr (0 in the centre, 1 at the edge)
+/* a natural town: the cells between its bent streets; each gets its own turn (B.cs,B.sn: the frame bends with the streets), B.rr (0 in the centre, 1 at the edge)
    and B.ok(u,v,hx,hz): a lot fits there (inside the edge street, off every street) */
-/* (batch 15) B.full: the whole block lies inside (a city builder fills only those); B.rank: the whole blocks in order from the centre (the landmarks take the first ones) */
+/* B.full: the whole block lies inside (a city builder fills only those); B.rank: the whole blocks in order from the centre (the landmarks take the first ones) */
 function forOrganic(g, fn) {
   const m = g.hw + 3.8,
     pm = g.phw + 4.5,
@@ -140,7 +140,7 @@ const inUrban = (x, z, m) => {
   for (const fl of FIELDS) if (inBox(x, z, fl.b, m * 0.3)) return true;
   return false;
 };
-/* ===== batch 13: a natural town's buildings =====
+/* ===== a natural town's buildings =====
    Lots line the streets: every street of the town is walked on both sides and a lot is tried every few metres, its front a few metres back from the pavement and turned with the street.
    In the old centre (the inner third) the lots are shops in a row; round it houses with gardens; towards the edge more and more lots stay empty; the edge street has houses on its
    outer side too (fewer), and the roads leading in carry a few houses for the first 250 m (the town thins out into the country instead of stopping at a line).

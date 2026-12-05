@@ -1,6 +1,6 @@
 /* ===== street furniture: lamp posts, knock-down poles, street props, rotated shapes, palms (split out of 22_build.js; the build joins the files in name order) ===== */
 let PROP_TAG = 0;
-/* (batch 90) EVERY STREET POLE CAN BE KNOCKED DOWN, not only the lamp posts: traffic light poles, telegraph poles (with their wires), sign poles. They use the lamp posts' machinery
+/* EVERY STREET POLE CAN BE KNOCKED DOWN, not only the lamp posts: traffic light poles, telegraph poles (with their wires), sign poles. They use the lamp posts' machinery
    (tagged vertices the shader swings down about the foot, the collider switched off, stood up again once far behind you), with ids from 20000 so they never clash with a lamp's light. */
 let KPOLE_N = 0;
 const KPOLE0 = 20000;
@@ -14,13 +14,13 @@ function kpoleEnd(id, px, pz, gy, r, top) {
   LPOST[id] = [px, pz, gy, COLC.length / 5];
   LPOSTC[COLC.length / 5] = id;
   COLC.push(px, pz, r, gy - 0.5, top);
-} /* batch 6: street lamp posts that can be knocked down: LPOST[lamp] = [x, z, base y, circle], LPOSTC[circle] = lamp; the post's vertices carry 10000 + lamp in u (PROP_TAG while it is built) */
+} /* street lamp posts that can be knocked down: LPOST[lamp] = [x, z, base y, circle], LPOSTC[circle] = lamp; the post's vertices carry 10000 + lamp in u (PROP_TAG while it is built) */
 /* colliders: circles [x,z,r], rects [x0,z0,x1,z1,top], rotated rects [cx,z,hx,hz,cos,sin,top] */
 function buildFurniture() {
   if (typeof cityInit == 'function') {
     cityInit();
     cityBuild();
-  } /* (batch 54) ramps and tokens in town */
+  } /* ramps and tokens in town */
   if (typeof sigProps === 'function') BOOT.sigHeads = sigProps();
   if (typeof trStopProps === 'function') BOOT.busStops = trStopProps();
   const cc = [170, 166, 158];
@@ -187,7 +187,7 @@ function buildFurniture() {
     if (r.city && r.sw) streetProps(r);
   }
 }
-/* (batch 45) street props on the city sidewalks, fine detail on High only (category 4, a few metres each): hydrants, bins, parking meters, benches, newspaper boxes. Placed by a hash of the place, not the world stream; no colliders (they stand beyond the curb) */
+/* street props on the city sidewalks, fine detail on High only (category 4, a few metres each): hydrants, bins, parking meters, benches, newspaper boxes. Placed by a hash of the place, not the world stream; no colliders (they stand beyond the curb) */
 function streetProps(r) {
   const n = r.n,
     off = r.hw + 1.35;

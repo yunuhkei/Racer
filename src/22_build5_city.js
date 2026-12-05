@@ -49,7 +49,7 @@ function buildCity() {
   };
   const roofRng = mulberry(31337),
     shopRng = mulberry(777);
-  /* (batch 44) ground-floor shops on the downtown and valley buildings: a dark glass band and a coloured awning over it on some of the four walls, and a pale cornice at the roof (its own random stream, so the rest of the world stays as it was) */
+  /* ground-floor shops on the downtown and valley buildings: a dark glass band and a coloured awning over it on some of the four walls, and a pale cornice at the roof */
   const AWN = [
     [196, 52, 44],
     [44, 110, 70],
@@ -84,7 +84,7 @@ function buildCity() {
       at(0.09, 0.09, tg + 0.1, tg + 0.55, 58, 60, 66, false);
       at(0.1, 0.1, tg + 0.55, tg + 3, 104, 118, 134, true);
       at(0.6, 0.6, tg + 3.05, tg + 3.2, col[0], col[1], col[2], false);
-      /* (batch 45, High only) a door in the glass and a painted sign board over the awning */
+      /* (High only) a door in the glass and a painted sign board over the awning */
       const at3 = (d, half, y0, y1, lat, wh, r, g, b, win) => {
         const lx = ax ? sg * (hx + d) : off + lat,
           lz = ax ? off + lat : sg * (hz + d),
@@ -114,7 +114,7 @@ function buildCity() {
         0.9
       );
   };
-  /* (batch 45) facade detail, High only (category 3, no triangle cap): corner piers, a parapet, cornice bands every four floors, window fins on the tall ones (on the tile edges, so they stand between the windows) and a stepped crown with a mast on the highest */
+  /* facade detail, High only (category 3, no triangle cap): corner piers, a parapet, cornice bands every four floors, window fins on the tall ones (on the tile edges, so they stand between the windows) and a stepped crown with a mast on the highest */
   const facade = (cx, cz, hx, hz, cs, sn, y0, y1, c, full, nocrown, fins) => {
     BOOT.facades = (BOOT.facades || 0) + 1;
     const h = y1 - y0,
@@ -194,7 +194,7 @@ function buildCity() {
       }
     }
   };
-  /* (batch 47) which wall a building gets: true = the procedural window tile, 4 / 5 / 6 = a photographed facade (ambientCG, CC0): glass and concrete, brick with windows, glass tiles; tall buildings favour the glass ones (a hash of the place, not the world stream) */
+  /* which wall a building gets: true = the procedural window tile, 4 / 5 / 6 = a photographed facade (ambientCG, CC0): glass and concrete, brick with windows, glass tiles; tall buildings favour the glass ones (a hash of the place, not the world stream) */
   const ftype = (cx, cz, h) => {
     const r = Math.abs(Math.sin(cx * 17.31 + cz * 5.77) * 43758.5453) % 1;
     return h >= 28 ? (r < 0.4 ? 4 : r < 0.7 ? 6 : 5) : h >= 12 ? (r < 0.34 ? 5 : r < 0.5 ? 4 : true) : true;
@@ -674,7 +674,7 @@ function buildCity() {
       continue;
     }
     if (g.kind == 'outskirts') {
-      /* batch 16: round Downtown, the Valley, Santa Cruz and Palm Springs: houses on the outer side of the boulevard and along the roads leading in */
+      /* round Downtown, the Valley, Santa Cruz and Palm Springs: houses on the outer side of the boulevard and along the roads leading in */
       const TH = {pal: g.theme == 'city' ? BRICK.concat(PASTEL.slice(0, 3)) : PASTEL, rf: g.theme == 'desert' || g.theme == 'la' ? 1 : 0};
       const tree = (x, z) => {
         const y = terrainH(x, z);
@@ -687,7 +687,7 @@ function buildCity() {
       continue;
     }
     if (g.kind == 'cityedge') {
-      /* batch 15: a natural city's cut blocks and outskirts: lots along the streets, houses thinning out along the roads leading in */
+      /* a natural city's cut blocks and outskirts: lots along the streets, houses thinning out along the roads leading in */
       const PAL =
         {
           vegas: [
@@ -1411,7 +1411,7 @@ function buildCity() {
             uz = hz0 - ins,
             yb0 = gy + Math.min(h, ph),
             hsb = Math.abs(Math.sin(px * 91.7 + pz * 17.3) * 43758.5453) % 1;
-          /* (batch 45) the tall towers step back: a lower tier, then a narrower one (hash of the place, not the world stream) */
+          /* the tall towers step back: a lower tier, then a narrower one (hash of the place, not the world stream) */
           const ft = ftype(px, pz, h);
           if (h - ph > 46 && hsb < 0.6 && ux > 8 && uz > 8) {
             const yt = yb0 + (h - yb0 + gy) * (0.5 + hsb * 0.3),
@@ -1501,7 +1501,7 @@ function buildCity() {
     p = Wd(-8, -16);
     bld(p[0], p[1], 4, 3, cs, sn, 3, [160, 150, 140], false);
   }
-  /* safe houses (batch 27): a real garage BUILDING you drive into: 20 x 16 m, 6.5 m high, brick walls, a wide open roller door on the side that faces the road with a green neon band over it,
+  /* safe houses: a real garage BUILDING you drive into: 20 x 16 m, 6.5 m high, brick walls, a wide open roller door on the side that faces the road with a green neon band over it,
      a lit concrete bay inside (the pad you park on to save and repair, SAFE.pad in 63_safe.js), a workbench and tool chests along the walls, and the tall green sign by it. Local frame: a along
      the road (cs, sn), b towards the road (f = 1) or away from it. */
   for (const s of SAFEHOUSES) {
@@ -1596,7 +1596,7 @@ function buildCity() {
     kpoleEnd(kid, px, pz, y, 0.5, y + 13);
     s.gy = gy;
   }
-  /* drive-through repair shops (batch 7): two long walls and a roof over a bay you drive straight through, a blue and white striped front, a big glowing white cross on a blue sign, a dark floor */
+  /* drive-through repair shops: two long walls and a roof over a bay you drive straight through, a blue and white striped front, a big glowing white cross on a blue sign, a dark floor */
   for (const p of REPAIRS) {
     const cs = p.cs,
       sn = p.sn,
@@ -1622,7 +1622,7 @@ function buildCity() {
         cs,
         sn,
         gy + 4.6
-      ); /* (batch 61) the solid part stops 45 cm short of each opening, so lining up a little late scrapes past the corner instead of hitting it */
+      ); /* the solid part stops 45 cm short of each opening, so lining up a little late scrapes past the corner instead of hitting it */
       for (let k = -2; k <= 2; k++) {
         const s2 = Wd(k * hl * 0.4, sd * (hw + 0.52));
         pboxR(1, s2[0], s2[1], hl * 0.16, 0.03, cs, sn, gy + 1.2, gy + 2.0, 30, 90, 220, false, 1);
@@ -1665,7 +1665,7 @@ function buildCity() {
     }
     p.gy = gy;
   }
-  /* roadside stops (batch 8): u along the road, v away from it (v 0 is the middle of the lot, the road is at v = -(hw+9)) */
+  /* roadside stops: u along the road, v away from it (v 0 is the middle of the lot, the road is at v = -(hw+9)) */
   const RSC = [
     [205, 60, 50],
     [230, 190, 70],
@@ -1820,7 +1820,7 @@ function buildCity() {
     SB,
     mx,
     mz
-  ] of [] /* (batch 16: every district now thins out along its own roads: organicTown, kinds 'cityedge' and 'outskirts') */ /* (batch 14: the natural towns thin out along their own roads, organicTown) */)
+  ] of [] /* (every district now thins out along its own roads: organicTown, kinds 'cityedge' and 'outskirts') */ /* (the natural towns thin out along their own roads, organicTown) */)
     for (let x = SB.x0 - mx; x < SB.x1 + mx; x += 34)
       for (let z = SB.z0 - mz; z < SB.z1 + mz; z += 34) {
         if (inUrban(x, z, 50)) continue;
@@ -1849,7 +1849,7 @@ function buildCity() {
   let nt = 0;
   for (let x = -2400; x < 3500; x += 21)
     for (let z = -4700; z < 2900; z += 21) {
-      /* (batch 53) the woods used to stop at +-2.8 km: the whole north (z down to -4.7 km) and the east were bare. Same density, a slightly wider grid step */
+      /* Same density, a slightly wider grid step */
       const px = x + (tr() - 0.5) * 16,
         pz = z + (tr() - 0.5) * 16,
         gi = Math.round((px + W.half) / W.T),
@@ -1867,7 +1867,7 @@ function buildCity() {
       COLC.push(px, pz, 0.55, terrainH(px, pz) - 0.5, terrainH(px, pz) + 12);
       nt++;
     }
-  /* (batch 56) the new land beyond the old woods' box (the north-west peninsula, the west coast, the south-west headland, the southern point, the islands): the same rule, its own seed, so the old woods stay where they were */
+  /* the new land beyond the old woods' box (the north-west peninsula, the west coast, the south-west headland, the southern point, the islands): the same rule, its own seed, so the old woods stay where they were */
   {
     const t2 = mulberry(5656);
     for (let x = -4400; x < 3500; x += 21)

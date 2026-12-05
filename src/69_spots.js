@@ -1,5 +1,5 @@
 'use strict';
-/* ===== batch 11: things on the map you can just drive through: SPEED TRAPS, JUMP SPOTS, DRIFT ZONES =====
+/* ===== things on the map you can just drive through: SPEED TRAPS, JUMP SPOTS, DRIFT ZONES =====
    SPEED TRAPS: on the long straights of the highways (up to 10, 1.5 km apart): drive past and the camera flashes your speed; the best is kept.
    JUMP SPOTS: the jump humps of the ring, the southern highway and the east loop: the length of your jump off them is measured; the best is kept.
    DRIFT ZONES: twisty stretches of the mountain roads (purple gates at both ends): every drift point you score between the gates counts; the best is kept.
@@ -50,7 +50,7 @@ function spotInit() {
       r: j[2]
     });
   }
-  /* (batch 54) the drift zones are gone (they were not fun) */
+  /* the drift zones are gone */
   if (typeof citySpots == 'function') citySpots();
 }
 function spotRecord(s, val, unit, better) {
@@ -170,7 +170,7 @@ function spotFx(flat, sprite, stage) {
 function spotMapIcons(ctx, px, pz, r) {
   for (const s of SPOTS.list) {
     if (s.type == 'jump') continue;
-    /* (batch 65) jumps are secrets: never on the map */ const c = SPOT_COL[s.type];
+    /* jumps are secrets: never on the map */ const c = SPOT_COL[s.type];
     ctx.fillStyle = 'rgb(' + ((c[0] * 255) | 0) + ',' + ((c[1] * 255) | 0) + ',' + ((c[2] * 255) | 0) + ')';
     ctx.beginPath();
     ctx.arc(px(s.x), pz(s.z), r * 0.6, 0, TAU);

@@ -85,7 +85,7 @@ async function boot() {
         a = q.yaw;
         sy = q.y;
       }
-    } /* (batch 21: a random start, until there is a story for where you begin) */
+    } /* (a random start, until there is a story for where you begin) */
     carPlace(sx, sz, a, sy);
     camStep(0, true);
     TR.on = !(window.__noTraffic || QS.get('traffic') == '0');
@@ -97,7 +97,7 @@ async function boot() {
     carHandling(CAR_ROSTER[CARSEL.cur]);
     evInit();
     spotInit();
-    diffLoad(); /* (batch 63) */
+    diffLoad();
     if (QS.has('cops')) {
       const q = QS.get('cops');
       if (q == 'off') COP.on = false;
@@ -120,7 +120,7 @@ async function boot() {
       }
       startRun();
     } else {
-      /* (batch 58) STORY (continue where you left off) or FREE ROAM */ const go = $('go');
+      /* STORY (continue where you left off) or FREE ROAM */ const go = $('go');
       go.textContent = storyLabel();
       go.style.display = 'block';
       go.onclick = () => {
@@ -254,7 +254,7 @@ function frame(ms) {
   uiInputs(ms / 1000);
   gfxUpdate(ms / 1000);
   const halt = UI.paused || MENU.open;
-  /* (batch 70) the world map no longer pauses the game: the cops, racers and traffic move on it live (your car brakes to a stop while it is open) */ if (
+  /* the world map no longer pauses the game: the cops, racers and traffic move on it live (your car brakes to a stop while it is open) */ if (
     !halt
   )
     navUpdate(ms / 1000);

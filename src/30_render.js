@@ -37,7 +37,7 @@ const R = {
 /* the weather and time of day. Every look is a set of numbers: where the sun is and how strong, the sky colours, how thick the haze is, the grade of the picture (saturation, warm/cool split, contrast, exposure),
    the clouds (lit and shaded colour, how much sky they cover), how wet the road is and how many windows are lit. ENV holds the current ones; envApply copies a preset in. */
 const ENVP = {
-  /* a clear afternoon (batch 46: the sun lower and warmer, so shadows are long and the light has a colour): warm sun, blue sky with scattered cloud, clean air, dry road, hard shadows */
+  /* a clear afternoon (the sun lower and warmer, so shadows are long and the light has a colour): warm sun, blue sky with scattered cloud, clean air, dry road, hard shadows */
   day: {
     label: 'DAY',
     sun: [-0.66, 0.44, -0.6],
@@ -80,7 +80,7 @@ const ENVP = {
     shadow: 0.7,
     stu: 1
   },
-  /* inside a garage (batch 19): warm even light from the ceiling, no sky, a little haze */
+  /* inside a garage: warm even light from the ceiling, no sky, a little haze */
   garage: {
     label: 'GARAGE',
     sun: [0.25, 0.9, 0.35],
@@ -124,7 +124,7 @@ const ENVP = {
     shadow: 0.5
   },
   /* golden hour: the sun low and orange, long shadows, a glowing haze, a wet road that mirrors it */
-  /* (batch 42) night: a faint blue moon for the only directional light, a violet horizon glow, stars, lit windows, and everything that glows (street lamps, head lights, tail lights, neon) at full strength on a wet road */
+  /* night: a faint blue moon for the only directional light, a violet horizon glow, stars, lit windows, and everything that glows (street lamps, head lights, tail lights, neon) at full strength on a wet road */
   night: {
     label: 'NIGHT',
     sun: [0.35, 0.5, -0.8],
@@ -395,7 +395,7 @@ function makeNoiseTex() {
   return o;
 }
 function makeWinTex() {
-  /* 128x128 building tile (batch 39): a wall with a recessed, framed window: a lintel, a bevelled frame (light on the top and left, dark on the bottom and right), an inner shadow under the top and down the left of the pane, a mullion and a transom, a stone sill that catches the light with its shadow below, a floor ledge at the bottom of the tile with its shadow at the top of the next one, and dirt streaks under the sill. alpha = window mask (lit at night, and the part that reflects the sky) */ const S = 128,
+  /* 128x128 building tile: a wall with a recessed, framed window: a lintel, a bevelled frame (light on the top and left, dark on the bottom and right), an inner shadow under the top and down the left of the pane, a mullion and a transom, a stone sill that catches the light with its shadow below, a floor ledge at the bottom of the tile with its shadow at the top of the next one, and dirt streaks under the sill. alpha = window mask (lit at night, and the part that reflects the sky) */ const S = 128,
     o = new Uint8Array(S * S * 4);
   const hn = (a, b) => {
     const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
@@ -617,10 +617,9 @@ function renderInit() {
   }));
   if (typeof railFinish == 'function') railFinish();
   if (typeof rampFinish == 'function') rampFinish();
-  PSET.clear(); /* the CPU copies are not needed any more (batch 45: they stayed alive for the whole session) */
+  PSET.clear(); /* the CPU copies are not needed any more */
   buildQueries();
-  if (typeof rampValidate == 'function')
-    rampValidate(); /* (batch 54) secret ramps whose way is blocked by something solid are taken away */
+  if (typeof rampValidate == 'function') rampValidate(); /* secret ramps whose way is blocked by something solid are taken away */
   /* dynamic effects buffer: quads of 9 floats/vertex */
   R.fxMax = 2400;
   R.fxF = new Float32Array(R.fxMax * 4 * 9);
@@ -660,7 +659,7 @@ function setEnvU(P) {
       gl.uniform3f(u.uHor, E.hor[0] * 1.0, E.hor[1] * 1.0, E.hor[2] * 0.95);
       gl.uniform3f(u.uZen, E.zen[0] * 0.42, E.zen[1] * 0.6, E.zen[2] * 0.95);
       gl.uniform4f(u.uFogP, E.fog * 0.62, E.fogY, E.fogSun, R.time);
-    } /* (batch 46) a deeper blue sky and thinner haze: the Burnout look read pale and washed out */ else {
+    } /* a deeper blue sky and thinner haze: the Burnout look read pale and washed out */ else {
       gl.uniform3fv(u.uHor, E.hor);
       gl.uniform3fv(u.uZen, E.zen);
       gl.uniform4f(u.uFogP, E.fog, E.fogY, E.fogSun, R.time);
@@ -726,7 +725,7 @@ function renderFrame(w, h, sky) {
   if (DET.want && BOOT.detMs == null)
     detStep(
       UI.paused || GFX.fixed ? 1e9 : 5
-    ); /* (batch 45) the High-only detail: a few ms a frame while driving, all at once when paused (the GFX button is in the pause console) or on a fixed tier */
+    ); /* the High-only detail: a few ms a frame while driving, all at once when paused (the GFX button is in the pause console) or on a fixed tier */
   /* the scene goes into an off-screen target at the render scale (the post pass puts it on the canvas); if the GPU cannot, straight to the canvas */
   skyCubeUpdate();
   trPrep();

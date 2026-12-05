@@ -37,7 +37,7 @@ function trProbe(x, z) {
   return TRP.ri >= 0 && bd < ROADS[TRP.ri].hw * 0.8;
 }
 /* how busy the roads are at a place (0..1) */
-/* (batch 27) light traffic while you race AI racers (they and you get through), a little more on the highways */
+/* light traffic while you race AI racers (they and you get through), a little more on the highways */
 function trDens(x, z, cls) {
   const d = trDens0(x, z, cls);
   return EV.run && EV.run.racers && EV.run.racers.length ? d * 0.4 : d;
@@ -48,7 +48,7 @@ function trDens0(x, z, cls) {
   if (inBox(x, z, BEACH, 60) || inBox(x, z, RESORT, 60)) return 0.65;
   for (const zn of ZONES) if (inZone(x, z, zn, 60)) return zn.d || 0.6;
   return cls >= 3 ? 0.68 : cls == 2 ? 0.45 : 0.36;
-} /* batch 5: more traffic out of town (was .4 / .3 / .22) */
+} /* more traffic out of town (was .4 / .3 / .22) */
 function trSeen(x, z) {
   const dx = x - C.x,
     dz = z - C.z,
@@ -225,7 +225,7 @@ function trPlace(e, u, type, col, v, seed) {
   TR.stat.spawn++;
   return c;
 }
-/* a red or yellow light too close ahead to stop for (the next two junctions: a T just before a light, as where two streets meet an avenue a few metres apart, used to hide it; batch 15) */
+/* a red or yellow light too close ahead to stop for */
 function trLightAhead(e, u, v) {
   let g = lgNextJ(e, u);
   for (let q = 0; q < 2 && g; q++) {
@@ -257,7 +257,7 @@ function trSpawn() {
       di = rng() < 0.5 ? 0 : 1,
       k = Math.min(o[di].length - 1, Math.floor(rng() * o[di].length)),
       e = o[di][k];
-    if (ROADS[ri].style == 5) continue; /* (batch 30) no traffic on the dirt trails */
+    if (ROADS[ri].style == 5) continue; /* no traffic on the dirt trails */
     const dens = trDens(x, z, e.cls);
     if (rng() > dens) continue;
     const r0 = ROADS[ri],

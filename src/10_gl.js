@@ -1,7 +1,7 @@
 'use strict';
 /* ===== WebGL1 helpers + all shaders. One program per material class, no per-frame allocation. ===== */
 const G = {gl: null, cv: null, w: 1, h: 1, P: {}, ext: {}, maxAniso: 1};
-/* LOOK (batch 31): the art direction, 3 = Burnout (the default since batch 36: vivid, hard contrast, a hot sun, glossy paint, strong bloom), 1 = realistic (?look=real, the default of batch 32), 0 = the old look (?look=classic), 2 = cinematic (?look=cine); compiled into every shader */
+/* LOOK: the art direction, 3 = Burnout (the default since vivid, hard contrast, a hot sun, glossy paint, strong bloom), 1 = realistic (?look=real, the default of batch 32), 0 = the old look (?look=classic), 2 = cinematic (?look=cine); compiled into every shader */
 const LOOK = (() => {
   try {
     const m = /[?&]look=(\w+)/.exec(location.search),
@@ -110,7 +110,7 @@ const SH = {
     '\n#if LOOK>0\n{float gg=smoothstep(.03,.12,a.g-a.r);float pt=n2,pt2=n1,pt3=n1;vec3 nat=vec3(dot(a,vec3(.3,.5,.2)));' +
     'a=mix(a,nat*vec3(1.0,.93,.6),gg*.72);a=mix(a,vec3(.20,.16,.11)*(.85+.3*pt2),gg*smoothstep(.58,.78,pt)*.45);a*=mix(1.,.78+.36*pt3,gg*.6);a*=.72;' +
     '\n#ifdef DET\nvec2 bq=vW.xz*.6;float c0=texture2D(uNz,bq).g;n=normalize(n+vec3((c0-texture2D(uNz,bq+vec2(.05,0.)).g)*1.,0.,(c0-texture2D(uNz,bq+vec2(0.,.05)).g)*1.)*exp(-dist*.03));\n#endif\n}\n#endif\n' +
-    /* (batch 37) the ground: rock on the steep parts with warm strata, a pale beach just above the sea, dry grass in patches, darker earth in ridged gullies, pebbly relief close up on bare ground */
+    /* the ground: rock on the steep parts with warm strata, a pale beach just above the sea, dry grass in patches, darker earth in ridged gullies, pebbly relief close up on bare ground */
     '\n#if LOOK>0\n{float sl=1.-normalize(vN).y;float gg2=smoothstep(.0,.06,a.g-a.r);vec3 rock=mix(vec3(.30,.26,.21),vec3(.44,.39,.33),n2);float strata=.5+.5*sin(vW.y*.9+n2*6.+n1*2.);rock*=.82+.3*strata;float rm=smoothstep(.18,.34,sl+.05*(n1-.5));a=mix(a,rock*(.85+.3*n3),rm*.85);' +
     'float sd2=smoothstep(2.8,.3,vW.y)*smoothstep(.22,.06,sl);a=mix(a,vec3(.66,.58,.40)*(.88+.24*n3),sd2*.85);a=mix(a,a*vec3(1.18,1.0,.62)+vec3(.04,.03,0.),gg2*smoothstep(.55,.8,n2)*.5*(1.-rm));' +
     '\n#ifdef DET\nfloat gul=1.-abs(texture2D(uNz,vW.xz*.0042+.31).g*2.-1.);a=mix(a,vec3(.16,.12,.08)*(.7+.5*n3),smoothstep(.94,.99,gul)*smoothstep(.04,.2,sl)*.55);vec2 pb=vW.xz*2.9;float p0=texture2D(uNz,pb).b;n=normalize(n+vec3((p0-texture2D(uNz,pb+vec2(.02,0.)).b)*5.,0.,(p0-texture2D(uNz,pb+vec2(0.,.02)).b)*5.)*exp(-dist*.05)*(.3+rm*1.2));\n#endif\n}\n#endif\n' +
@@ -157,7 +157,7 @@ const SH = {
     'if(tw||dv){float d=fract(v/12.);float on=step(d,dv?.26:.28);for(int i=1;i<5;i++){if(float(i)<lanes)wh+=ln(ax,x0+float(i)*lw,.07,aa)*on;}}' +
     /* markings fade out towards junctions */
     'wh*=mkf;ye*=mkf;' +
-    /* (batch 30) style 5, a dirt trail: packed earth with two worn wheel ruts, grass down the middle and at the edges, no markings */
+    /* style 5, a dirt trail: packed earth with two worn wheel ruts, grass down the middle and at the edges, no markings */
     'if(trl){float dn=texture2D(uNz,vW.xz*.23).r*.55+texture2D(uNz,vW.xz*1.7).g*.45;vec3 dirt=vec3(.30,.23,.15)*(.75+.5*dn);float rut=exp(-pow((ax-1.15)/.42,2.));dirt*=1.-rut*.22;' +
     'float gr=smoothstep(.45,.15,ax)*.55+smoothstep(hw-1.,hw+.2,ax);asph=mix(dirt,vec3(.16,.22,.09)*(.8+.4*dn),clamp(gr*(.6+.6*dn),0.,1.));wh=0.;ye=0.;}' +
     /* beside the asphalt: a gravel shoulder, or in town a curb (its face in shadow, a pale curb stone) and a sidewalk of paving slabs */
@@ -185,7 +185,7 @@ const SH = {
   prV:
     'attribute vec3 aP;attribute vec4 aN;attribute vec4 aC;attribute vec2 aU;uniform mat4 uVP;uniform float uT;varying vec3 vW;varying vec3 vN;varying vec3 vC;varying vec2 vU;varying float vE;' +
     /* wind: foliage (flag .5) sways by the weight kept in the colour alpha */
-    /* knocked-down lamp posts (batch 6): a vertex tagged 10000 + lamp turns about the post's foot when that lamp is in the list (uKO: lamp, foot x, foot z, -; uKO2: direction, angle, foot y, -) */
+    /* knocked-down lamp posts: a vertex tagged 10000 + lamp turns about the post's foot when that lamp is in the list (uKO: lamp, foot x, foot z, -; uKO2: direction, angle, foot y, -) */
     'uniform vec4 uKO[16],uKO2[16];' +
     'void main(){vec3 p=aP;vec3 nn=aN.xyz;if(aU.x>9999.){float id=aU.x-10000.;for(int i=0;i<16;i++){if(abs(uKO[i].x-id)<.5){vec3 b=vec3(uKO[i].y,uKO2[i].z,uKO[i].z),q=p-b;vec2 d=vec2(cos(uKO2[i].x),sin(uKO2[i].x));float a=uKO2[i].y,c=cos(a),s=sin(a);' +
     'float h=dot(q.xz,d),h2=h*c+q.y*s;q.y=-h*s+q.y*c;q.xz+=d*(h2-h);p=b+q;float nh=dot(nn.xz,d),nh2=nh*c+nn.y*s;nn.y=-nh*s+nn.y*c;nn.xz+=d*(nh2-nh);}}}' +
@@ -220,8 +220,7 @@ const SH = {
     'vec3 cenv(vec3 r,float rg){vec3 c=envl(r,rg);float sd=max(dot(r,uSun),0.);c+=uSunC*pow(sd,mix(240.,12.,rg))*mix(2.4,.14,rg)*step(.0,uSun.y);c+=vec3(.95,.98,1.05)*smoothstep(.16,.02,abs(r.z*.6+r.x*.15))*smoothstep(.5,.85,r.y)*(1.-rg)*.35;\n#if LOOK==3\nc=mix(c,c*c*1.7,.6);   /* (batch 50) glossier: the reflection keeps its bright highlights and the middle tones go dark, so the paint has contrast instead of a pale wash */\n#endif\nreturn c;}\n' +
     'float h3(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}\n' +
     'void main(){vec3 n=normalize(vN),V=normalize(uCam-vW);if(dot(n,V)<0.)n=-n;float metal=vM.x,rg=vM.y,emis=vM.z,coat=vM.w;vec3 alb=vC;float pnt=step(.99,coat)*(1.-step(.5,uWh.x)),dC=length(uCam-vW);' +
-    /* THE PAINT (batch 4). uPt = (metallic, pearl, matte, flake): a SOLID paint is a deep, saturated colour under a glossy clear coat (it used to be half metal for every car, which washed every colour out to a pastel
-     and left white and silver flat); METALLIC has a bright face and a darker flank, sparkle and a tinted reflection; PEARL shifts to a second colour at a glancing angle; MATTE has no clear coat. */
+    /* THE PAINT. uPt = (metallic, pearl, matte, flake): a SOLID paint is a deep, saturated colour under a glossy clear coat; METALLIC has a bright face and a darker flank, sparkle and a tinted reflection; PEARL shifts to a second colour at a glancing angle; MATTE has no clear coat. */
     'if(pnt>.5){vec3 pc=min(mix(vec3(dot(uPaint,vec3(.3,.59,.11))),uPaint,1.18)*.9,vec3(.33));{float mx=max(pc.r,max(pc.g,pc.b)),sat=(mx-min(pc.r,min(pc.g,pc.b)))/max(mx,.001);pc=mix(pc,pc/max(mx,.001)*.2,sat*smoothstep(.18,.03,mx)*.8);}alb*=pc;metal=uPt.x*.62;rg=mix(.24,.6,uPt.z);coat=1.-uPt.z;\n' +
     /* SHUT LINES drawn per pixel (doors, bonnet, engine lid): a line as wide as a pixel at any distance that fades out before it is thinner than one, so it never breaks into dots.
      uSm = door front z, door rear z, bottom y, top y; uSm2 = bonnet front z, rear z, half width at the front, at the rear; uSm3 = lid z, lid half width */
@@ -397,7 +396,7 @@ function mkTex(w, h, data, o) {
   }
   return t;
 }
-/* (batch 47) photo textures (CC0 from Poly Haven, see README) embedded by build.py as data URLs; a neutral grey stands in until the image has decoded */
+/* photo textures (CC0 from Poly Haven, see README) embedded by build.py as data URLs; a neutral grey stands in until the image has decoded */
 const TEXB64 = {
   /*TEXB64*/
 };

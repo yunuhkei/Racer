@@ -1,11 +1,11 @@
 'use strict';
 /* (batch 54/55) RECORDED SOUNDS, embedded by build.py as base64 in SFXB64 (sources and licences: racer/assets/sfx/CREDITS.md; all CC0).
    They are decoded when the audio starts; until then (or if decoding fails) the old synthesised sounds play.
-   ENGINE (batch 55): four loops cross-faded by rpm and pitched to it: a real V8 (an AC Cobra, BigSoundBank) at idle and under load for the low and middle revs,
+   ENGINE: four loops cross-faded by rpm and pitched to it: a real V8 (an AC Cobra, BigSoundBank) at idle and under load for the low and middle revs,
    then two racing-engine takes (OpenGameArt) for the top. Louder than before, and everything goes through a compressor so the engine sits up front without clipping.
    TYRES (real screeching tyres), WIND (strong wind), RAIL SCRAPE and SIREN: loops, their level (and a little pitch) following the car.
-   HITS (batch 55): layered crashes (a low boom + falling sheet steel + glass or debris) with a sub thump under the big ones, so a crash has weight instead of a knock.
-   MUSIC (batch 55): four CC0 tracks (racer/assets/music/CREDITS.md) streamed from <audio> elements, a shuffled playlist, ducked under big crashes, on/off in the pause menu. */
+   HITS: layered crashes (a low boom + falling sheet steel + glass or debris) with a sub thump under the big ones, so a crash has weight instead of a knock.
+   MUSIC: four CC0 tracks (racer/assets/music/CREDITS.md) streamed from <audio> elements, a shuffled playlist, ducked under big crashes, on/off in the pause menu. */
 const SFXB64 = {
   /*SFXB64*/
 };

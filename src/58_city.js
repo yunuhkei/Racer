@@ -1,5 +1,5 @@
 'use strict';
-/* (batch 54) THINGS TO DO IN TOWN, and out east.
+/* THINGS TO DO IN TOWN, and out east.
    RAMPS are never on the road. They are SECRET WAYS: a natural mound of earth (a kicker) hidden just off the road on the inside of a bend; leave the road, hit it flat out and you fly
    across the corner and land back on the road further on (a shortcut), or STUNT JUMPS where the ground falls away beside the road. They are part of the ground (groundAt adds
    their height), and your car's own take-off rule does the flying. Every path is checked once the world is built (nothing solid, no water, no hill in the way); a ramp whose path
@@ -14,7 +14,7 @@ const rampKey = (gx, gz) => (gx + 512) * 4096 + (gz + 512);
 /* the height a ramp adds at (x,z) (0 where there is none) */
 let _rampOff = 0;
 const RAMPDBG = {cand: 0, cuts: 0, geo: 0, why: {}};
-/* (batch 54) a NATURAL jump: a mound of earth. It rises in a curve (a kicker) over L, falls away steeply over B behind the crest (that is what throws you), and its sides roll
+/* a NATURAL jump: a mound of earth. It rises in a curve (a kicker) over L, falls away steeply over B behind the crest (that is what throws you), and its sides roll
    smoothly into the ground over 'side' metres, so it looks like part of the land, not a ramp */
 function rampProf(p, u, v) {
   if (u < 0 || u > p.L + p.B) return 0;

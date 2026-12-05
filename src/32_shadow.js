@@ -121,7 +121,7 @@ function shdPass() {
   if (!T.shadow || !GFX.ok || !SHD.ok) return false;
   const res = QS.has('shres') ? Math.max(512, Math.min(4096, parseInt(QS.get('shres')) || 1024)) : T.shadow > 1 ? 1024 : 512;
   SHD.half = T.shadow > 1 ? 56 : 34;
-  /* (batch 45) High covers 112 m instead of 100; a 2048 map (?shres=2048, 6 cm a texel) cost +36 % in the software-GL timing, so it is a switch and not the default */ if (
+  /* High covers 112 m instead of 100; a 2048 map (?shres=2048, 6 cm a texel) cost +36 % in the software-GL timing, so it is a switch and not the default */ if (
     !shdTarget(res)
   )
     return false;

@@ -14,7 +14,7 @@ const TTYPES = [
   {n: 'suv', hl: 2.4, hw: 0.95, m: 1900},
   {n: 'van', hl: 2.7, hw: 1.0, m: 2300},
   {n: 'cop', hl: 2.25, hw: 0.9, m: 1600},
-  /* batch 2: working vehicles with their own behaviour (beh), a taxi and a pickup; col forces a livery colour; far: whose far body they share (saves draw calls) */
+  /* working vehicles with their own behaviour (beh), a taxi and a pickup; col forces a livery colour; far: whose far body they share (saves draw calls) */
   {n: 'bus', cc: 't_bus', hl: 5.3, hw: 1.16, m: 12000, beh: 'bus', col: 15, v0: 0.8, far: -1},
   {n: 'garbage', box: 'garbage', hl: 4.0, hw: 1.25, m: 14000, beh: 'garbage', col: 14, v0: 0.6, far: -1},
   {n: 'delivery', box: 'boxvan', hl: 3.1, hw: 1.08, m: 3500, beh: 'delivery', col: 16, v0: 0.97, far: 3},
@@ -307,12 +307,12 @@ function trPt(o, i) {
   _pt.tx = dx / l;
   _pt.tz = dz / l;
   if (RAMPS.length) _pt.y += rampAt(_pt.x, _pt.z);
-} /* (batch 54) traffic rides over the ramps in town */
+} /* traffic rides over the ramps in town */
 /* link weights for the turn a car picks at a junction (the pick is a stateless hash of the car's seed and the junction, so it never changes while the car is deciding) */
 function trLW(l, g) {
   const k = l.kind;
   if (l.to.road && l.to.road.style == 5) return 0;
-  /* (batch 30) traffic never turns onto a dirt trail */ if (k == 3) return g.through ? 0.07 : 2;
+  /* traffic never turns onto a dirt trail */ if (k == 3) return g.through ? 0.07 : 2;
   return (k == 1 ? 1.5 : k == 2 ? 1.2 : 1.2) * (l.to.cls >= l.from.cls ? 1.15 : 0.8);
 }
 function trPick(c, g, e) {
@@ -494,7 +494,7 @@ function trPlayerSync() {
       P.I = (P.m * (P.hl * P.hl + P.hw * P.hw)) / 3;
     }
   }
-  /* (batch 54) your car weighs what it really weighs (it was 1400 kg for every car) */ P.x = C.x;
+  /* your car weighs what it really weighs */ P.x = C.x;
   P.z = C.z;
   P.vx = C.vx;
   P.vz = C.vz;
@@ -697,7 +697,7 @@ function trThink(c, dt) {
       }
     }
   } else if (c.L && !(c.kind === 1 && c.cm > 0)) {
-  /* (batch 15) on a turn: a light just after it (a street that crosses another a few metres after leaving the edge street) is seen from the turn already */
+    /* on a turn: a light just after it (a street that crosses another a few metres after leaving the edge street) is seen from the turn already */
     const L = c.L,
       e = L.to,
       g = lgNextJ(e, L.tu);

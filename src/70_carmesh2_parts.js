@@ -235,7 +235,7 @@ function cgRect(mb, p, hx, hy, m, off, rot) {
   }
   mb.q(V[0], V[1], V[2], V[3]);
 }
-/* NUMBER PLATES you can read (batch 4): three letters and three digits in a 3 x 5 block font (runs of blocks are merged into one quad), black ink on a white plate with a dark frame.
+/* NUMBER PLATES you can read: three letters and three digits in a 3 x 5 block font (runs of blocks are merged into one quad), black ink on a white plate with a dark frame.
    The ink has its own material: the shader fades it into the plate at a distance, before the strokes get thinner than a pixel. */
 const CGFONT = {
   0: 31599,
@@ -771,8 +771,7 @@ function cgDetails2(S, mb, opt) {
   cgDisc(mb, S.near(0, S.nose + 0.02, S.zs(0.14)), 0.035, 0.035, CGM.chrome, 10, 0.006);
   cgDisc(mb, S.near(0, S.deck - 0.1, S.zs(L - 0.1)), 0.035, 0.035, CGM.chrome, 10, 0.006);
   if (S.plates) {
-    /* the front plate stands on the nose tip (a pointed nose is narrower than the plate, it used to sink into it); the rear one on the tail face */ const pn =
-        S.near(0, S.sill + 0.2, S.zs(0.02)),
+    /* the front plate stands on the nose tip; the rear one on the tail face */ const pn = S.near(0, S.sill + 0.2, S.zs(0.02)),
       pf = {x: 0, y: Math.max(S.sill + 0.1, Math.min(pn.y, S.sill + 0.2)), z: Math.min(pn.z, S.zs(0.03)) - 0.012},
       pr = S.near(0, S.sill + 0.43, S.zs(L - 0.08));
     const txt = cgPlateText(S);
@@ -810,7 +809,7 @@ function cgDetails2(S, mb, opt) {
     cgStrip(mb, pts, 0.02, CGM.chrome, 0.006);
     cgDisc(mb, S.near(0, ny + 0.09, S.zs(0.1)), 0.22, 0.14, CGM.grille, 16, 0.004);
   } else if (S.grille == 'kidney') {
-    /* (batch 53) two upright kidneys with a chrome rim, a little tilted in at the top (BMW) */
+    /* two upright kidneys with a chrome rim, a little tilted in at the top (BMW) */
     for (const sg of [-1, 1]) {
       const cx = sg * 0.145,
         cy = ny + 0.12;
@@ -829,7 +828,7 @@ function cgDetails2(S, mb, opt) {
       cgStrip(mb, pts, 0.014, CGM.head, 0.008);
     }
   }
-  /* (batch 53) the Bugatti C: a bright line that starts on the roof behind the door, swings round the back of the cabin and runs forward along the sill */
+  /* the Bugatti C: a bright line that starts on the roof behind the door, swings round the back of the cabin and runs forward along the sill */
   if (S.cline) {
     for (const sg of [-1, 1]) {
       const s0 = S.roofR - 0.8,

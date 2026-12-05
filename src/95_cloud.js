@@ -1,10 +1,10 @@
 'use strict';
-/* ===== (batch 75, made safe in batch 86) CLOUD SAVE: your progress is kept in your Claude account, not only in the browser =====
+/* ===== (made safe in batch 86) CLOUD SAVE: your progress is kept in your Claude account, not only in the browser =====
    Inside claude.ai the page asks for its private database (the artifact's `db` capability, documents only you can read: data/users/<your id>/save and .../save_best) and keeps a copy of
    every 'racer.*' save there: the story, cars, money, garages, events, upgrades, tokens and settings. Browser storage can be wiped (the app clears it, a private window has none);
    the cloud copy is not. Every 8 s (and when the page is hidden) a CHANGED save is sent (one write at a time).
-   (batch 86) SAFETY, after a fresh game overwrote a real one:
-   - nothing is written until the cloud copy has been READ (a failed read used to look like "no save yet", and the fresh game was sent over the real one); a failed read is retried every 20 s;
+    SAFETY, after a fresh game overwrote a real one:
+   - nothing is written until the cloud copy has been READ; a failed read is retried every 20 s;
    - a save is never sent if it has LESS progress than the cloud copy (story chapter and step, races won, cars, money), unless you deliberately started a new story;
    - the best save ever sent is kept as well (save_best); a cloud copy with less progress than it is replaced by it when the game opens;
    - while the cloud copy is being written back into the browser (before the page reloads to load it), the game's own saves are held, so the old game cannot write over it.
@@ -147,7 +147,7 @@ async function cloudSync() {
     CLOUD.status = 'could not read your account copy: retrying';
     setTimeout(cloudSync, 20000);
     return;
-  } /* (batch 86) no writes until it has been read */
+  } /* no writes until it has been read */
   const local = cloudSnap();
   if (!CLOUD.lsOK) {
     CLOUD.status = 'no browser storage';

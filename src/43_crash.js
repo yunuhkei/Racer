@@ -1,5 +1,5 @@
 'use strict';
-/* ===== crash cam and reset (batch 17) =====
+/* ===== crash cam and reset =====
    When a crash gets wild (the car rolls or flips hard, is thrown into the air, or hits something big head on), the game turns it into a short CINEMATIC: the world runs in slow motion,
    the camera jumps to a fixed spot beside the crash and follows the car, black bars close in at the top and the bottom, and after about 2.8 s the screen fades out.
    Then the car is put back ON THE ROAD where it was about 1.5 s before the crash (from a short history of road positions), facing the same way at a sensible speed, with the
@@ -39,7 +39,7 @@ function crashWild() {
   const w = Math.hypot(TUM.w[0], TUM.w[1] * 0.4, TUM.w[2]),
     g = groundAt(TUM.p[0], TUM.p[2], TUM.p[1] + 0.5);
   return TUM.t > 0.25 && CC.tv > 58 && (TUM.maxTilt > 1.5 || w > 4 || TUM.p[1] - g > 3.5);
-} /* (batch 25: only very big crashes: a roll past 86 degrees, a violent spin or a throw 3.5 m up, starting above 25 m/s; the rest right themselves as before) */
+} /* (only very big crashes: a roll past 86 degrees, a violent spin or a throw 3.5 m up, starting above 25 m/s; the rest right themselves as before) */
 function crashStart(why) {
   if (!CC.enabled || CC.on || GAME.state) return;
   CC.on = 1;
@@ -54,9 +54,7 @@ function crashStart(why) {
   CC.n++;
   CC.tdn = !!(EV.run && C.t - (C.hitByT ?? -9) < 2.5);
   if (EV.run && typeof evCrashMark == 'function')
-    evCrashMark(
-      EV.run
-    ); /* (batch 54) decided once, when the crash starts: the banner no longer flips from TAKEN DOWN! to CRASH! as the movie plays */
+    evCrashMark(EV.run); /* decided once, when the crash starts: the banner no longer flips from TAKEN DOWN! to CRASH! as the movie plays */
   /* the camera: a fixed spot beside the crash, a little ahead of where it is going, looking back at it */
   let dx = C.vx,
     dz = C.vz,
@@ -92,12 +90,12 @@ function crashTick(dt) {
   } /* the speed the tumble started at */
   crashHistory();
   if (!CC.enabled) return;
-  if (!CC.on && crashWild()) crashStart(TUM.why || 'roll'); /* (batch 27: a tumble now starts the movie itself, in tumbleStart) */
+  if (!CC.on && crashWild()) crashStart(TUM.why || 'roll'); /* (a tumble now starts the movie itself, in tumbleStart) */
   if (CC.on) {
     IN.thr = IN.brk = 0;
     IN.nitro = 0;
     COP.bust = 0;
-    /* (batch 54) a wrecked car that stays on its wheels scrubs off its speed (broken, dragging, tyres locked) instead of coasting on at 50 mph for five seconds */ if (
+    /* a wrecked car that stays on its wheels scrubs off its speed (broken, dragging, tyres locked) instead of coasting on at 50 mph for five seconds */ if (
       !TUM.on
     ) {
       const sp = Math.hypot(C.vx, C.vz);
@@ -108,14 +106,14 @@ function crashTick(dt) {
       }
     }
     /* the clock of the cinematic runs in real time: the world step is slowed by CC.scale */
-    /* (batch 24) it plays until the car has stopped: slow motion for the first moments, then the rest of the tumble at full speed; it ends 0.7 s after the car comes to rest
+    /* it plays until the car has stopped: slow motion for the first moments, then the rest of the tumble at full speed; it ends 0.7 s after the car comes to rest
        (or starts to be righted), 12 s at most, then fades out */
     CC.t += dt / CC.scale;
     CC.scale = CC.t < 1.4 ? 0.3 : CC.t < 2.4 ? 0.55 : 1;
     const sp = Math.hypot(C.vx, C.vy || 0, C.vz),
       still = TUM.on ? TUM.rightT > 0 || (sp < 1.2 && TUM.rest > 0.2) : sp < 1.2;
     CC.still = still ? (CC.still || 0) + dt / CC.scale : 0;
-    /* (batch 53) it also ends when nothing is going on: a car that has crawled below 4 m/s for a second (stuck on something, rocking, sliding slowly) is not worth watching, and 7 s is the most it plays */
+    /* it also ends when nothing is going on: a car that has crawled below 4 m/s for a second (stuck on something, rocking, sliding slowly) is not worth watching, and 7 s is the most it plays */
     CC.slow = sp < 4 ? (CC.slow || 0) + dt / CC.scale : 0;
     if (CC.endT == null && CC.t > 1.2 && (CC.still > 0.7 || (CC.slow > 1 && CC.t > 2.2) || CC.t > 7)) CC.endT = CC.t;
     CC.fade = CC.endT != null ? sstep(CC.endT, CC.endT + 0.45, CC.t) : 0;
@@ -126,8 +124,8 @@ function crashTick(dt) {
 function crashImpact(E, src) {
   if (CC.enabled && !CC.on && E > (src == 3 ? 1.6e6 : 2.7e6) && C.shield <= 0 && !GAME.state && (src != 3 || C.speed > 20))
     crashStart(src == 3 ? 'car' : 'wall');
-} /* (batch 53) 2.6 MJ: a wall or a car taken at about 140 mph (it was 750 kJ, about 75-100 mph) */ /* (batch 24: rammed while parked or crawling, as in a bust, is not your wild crash) */
-/* every frame (from frame() in 90_main.js): the fade back in */
+} /* 2.6 MJ: a wall or a car taken at about 140 mph */ /* (rammed while parked or crawling, as in a bust, is not your wild crash) */
+/* every frame (from frame in 90_main.js): the fade back in */
 function crashFrame(sec) {
   if (CC.fadeIn > 0) CC.fadeIn = Math.max(0, CC.fadeIn - sec * 2.4);
   if (!CC.on) CC.scale = 1;
@@ -140,11 +138,7 @@ function crashReset() {
   CC.fadeIn = 1;
   const H = CC.hist;
   let e = null;
-  /* (batch 54) in an event: back on the route about 5 m before where you crashed (not 1.5 s back, which at speed was 100 m) */ if (
-    EV.run &&
-    EV.run.ev.R &&
-    EV.run.crashPs != null
-  ) {
+  /* in an event: back on the route about 5 m before where you crashed */ if (EV.run && EV.run.ev.R && EV.run.crashPs != null) {
     const r = EV.run;
     TUM.on = 0;
     TUM.rightT = 0;
@@ -164,7 +158,7 @@ function crashReset() {
       e = H[i];
       break;
     }
-  if (!e && H.length) e = H[0]; /* (batch 54) half a second before the crash, a few metres back (it was 1.4 s) */
+  if (!e && H.length) e = H[0]; /* half a second before the crash, a few metres back */
   if (e) {
     C.safeX = e.x;
     C.safeZ = e.z;
@@ -190,9 +184,9 @@ function crashReset() {
     if (c.kind == 1 && c.cm > 0 && c.state == 3) continue;
     if (Math.hypot(c.x - C.x, c.z - C.z) < 40) trKill(c, 0);
   }
-  dmgSoften(); /* (batch 23: back on the road lightly knocked about, never a wreck) */
+  dmgSoften(); /* (back on the road lightly knocked about, never a wreck) */
   C.shield = 3;
-  /* (batch 27: no toast; the blinking says it) */ camStep(0, true);
+  /* (no toast; the blinking says it) */ camStep(0, true);
   if (EV.run && typeof evPullRacers == 'function') evPullRacers(EV.run);
 }
 /* the cinematic camera (from camStep) */
@@ -253,7 +247,7 @@ function crashHud(c, W_, H_, u) {
   }
   c.restore();
 }
-/* (batch 25) a tap skips the movie, but not in its first 1.5 s: the fade starts at once */
+/* a tap skips the movie, but not in its first 1.5 s: the fade starts at once */
 function crashSkip() {
   if (!CC.on || CC.t < 1.5 || CC.endT != null) return false;
   CC.endT = CC.t;

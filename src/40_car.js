@@ -227,7 +227,7 @@ const IN = {
   laneK: 1,
   arrows: false,
   respawn: 0
-}; /* lane: LANE ASSIST (batch 22; the game turns it on at start, the tests leave it off) */
+}; /* lane: LANE ASSIST (the game turns it on at start, the tests leave it off) */
 /* impacts: everything the car hits (src 0 a building/pole/tree, 1 a steep bank, 2 a hard landing, 3 traffic) is recorded with its energy for the damage system.
    E = energy lost in the crash in joules (1/2 m v^2 style: for a wall 1/2 m_player (1-e^2) vn^2, for a car 1/2 mu (1-e^2) vn^2 with mu the reduced mass), zone 0 front 1 rear 2 left 3 right (-1 unknown/underside) */
 const IMP = {q: [], n: 0, total: 0, last: null, max: 24};
@@ -252,10 +252,10 @@ function impactAdd(src, vn, E, mass, x, z, nx, nz) {
 const WB = 1.35,
   RADIUS = 1.05;
 /* handling review: the fixes below are on unless the old behaviour is asked for with ?hnd=classic (or the HANDLING switch in the car menu), so the two can be compared on the phone.
-   What the review changed (measured by tests/rphys.js): 1 the road assist only steers with the thumb OFF the stick (it used to cancel small steering inputs up to 22 % of the stick);
-   2 a glancing hit on a wall, a bank or a rail turns the car along it and keeps its speed (it used to leave the nose in the wall and grind to a stop);
-   3 a real turning circle at low speed, with the tail following the nose (it used to spin about its middle on a 2 m radius); 4 reverse has a top speed; 5 the launch boost fades out instead of cutting at 14 m/s;
-   6 in the air the car stops turning within about a third of a second (it used to keep the yaw rate it left the ground with for the whole flight and land sideways). */
+   What the review changed (measured by tests/rphys.js): 1 the road assist only steers with the thumb OFF the stick;
+   2 a glancing hit on a wall, a bank or a rail turns the car along it and keeps its speed;
+   3 a real turning circle at low speed, with the tail following the nose; 4 reverse has a top speed; 5 the launch boost fades out instead of cutting at 14 m/s;
+   6 in the air the car stops turning within about a third of a second. */
 const PHYS = {classic: false, rmin: 4.2, lr: 1.33, revMax: 11, wallMu: 0.2, railMu: 0.06, railE: 0.12};
 try {
   const q = new URLSearchParams(location.search).get('hnd');
@@ -347,7 +347,7 @@ function carPlace(x, z, yaw, yh) {
   C.boostK = 0;
   C.boosting = 0;
   C.jr = C.jrv = C.jp = C.jpv = 0;
-  TUM.on = 0; /* (batch 54) a restart or a retry switches the boost off: it used to stay latched through the countdown and burn the whole tank */
+  TUM.on = 0;
   C.shield = 0;
   CC.on = 0;
   CC.scale = 1;
@@ -452,7 +452,7 @@ function carStep(dt) {
   g3 = gw(C.x - fx * ro + rx * hw, C.z - fz * ro + rz * hw, C.y);
   const on3 = RQ.on;
   nCb += RQ.cb;
-  /* CURBS (batch 27): the wheels roll up a curb as a gentle ramp (groundAt with RQS.soft), and a wheel going onto or off a sidewalk is only a light rumble */
+  /* CURBS: the wheels roll up a curb as a gentle ramp (groundAt with RQS.soft), and a wheel going onto or off a sidewalk is only a light rumble */
   if (nCb != C.cbN) {
     if (C.grounded && C.speed > 1.5) {
       const k = Math.abs(nCb - C.cbN),
@@ -462,7 +462,7 @@ function carStep(dt) {
       C.curbT = C.t;
     }
     C.cbN = nCb;
-  } /* (batch 27) a curb is a rumble only: no speed lost, no jolt, no trip into a roll */
+  } /* a curb is a rumble only: no speed lost, no jolt, no trip into a roll */
   const gy = (g0 + g1 + g2 + g3) * 0.25,
     wasOn = C.onRoad;
   C.onRoad = on0 + on1 + on2 + on3 >= 2;
@@ -553,9 +553,9 @@ function carStep(dt) {
     brk = C.vx * Math.sin(C.yaw) - C.vz * Math.cos(C.yaw) > 1.5 ? 0.45 : 0;
     IN.nitro = 0;
     IN.hand = 0;
-  } /* (batch 70) map open: off the gas, brakes on, never into reverse */
+  } /* map open: off the gas, brakes on, never into reverse */
   /* nitro is a latch: one tap starts it, it runs until the tank is empty (or you brake / tap again), and it pushes even if you are not on the gas */
-  if (IN.nitro && (C.nos <= 0.015 || brk > 0 || (EV.run && EV.run.t < 0))) IN.nitro = 0; /* (batch 54) never during an event countdown */
+  if (IN.nitro && (C.nos <= 0.015 || brk > 0 || (EV.run && EV.run.t < 0))) IN.nitro = 0; /* never during an event countdown */
   const nitroOn = IN.nitro ? 1 : 0;
   C.boosting = nitroOn;
   if (nitroOn) {
@@ -593,9 +593,9 @@ function carStep(dt) {
     if (UI.mapOpen && Math.abs(f) < 2.5) {
       f = 0;
       s *= Math.pow(0.01, dt);
-    } /* (batch 70) and a parking brake once nearly stopped (it rolled back down hills) */
+    } /* and a parking brake once nearly stopped */
     if (thr == 0 && brk == 0 && !IN.auto) f -= Math.sign(f) * Math.min(af, (HND.engBrk0 + HND.engBrk1 * af) * dt);
-  } /* (batch 28) off the gas the car COASTS like a real one: engine braking in gear (0.15 + 0.012 v m/s2) on top of the rolling and air drag above; it used to stop at 4.5 m/s2, nearly a brake */
+  }
   /* ---- lateral: grip first (the car runs wide before it slides), the handbrake starts a controlled drift ---- */
   const sp = Math.min(1, af / 60);
   const steer = C.steer;
@@ -633,7 +633,7 @@ function carStep(dt) {
       ? C.slideT / Math.max(0.05, C.slideMax)
       : 0; /* a tap keeps the slide going for a moment after the finger lifts */
   if (Math.abs(steer) > 0.3) C.lastSteer = Math.sign(steer);
-  if (C.spinT > 0) C.spinT -= dt; /* (batch 53) spun out by a hit: the tyres let go for a moment */
+  if (C.spinT > 0) C.spinT -= dt; /* spun out by a hit: the tyres let go for a moment */
   {
     const dT = hand || C.spinT > 0 ? 1 : 0.75 * sl;
     C.drift += (dT - C.drift) * Math.min(1, dt * (dT > C.drift ? 14 : lerp(9, HND.driftRelease, Math.min(1, C.slip * 4))));
@@ -657,12 +657,12 @@ function carStep(dt) {
     const omN =
       steer *
       Math.min(PHYS.classic ? HND.omLow * Math.min(1, af / 6) : af / ((PHYS.rmin * HND0.omLow) / HND.omLow), A / Math.max(af, 4)) *
-      (f < -1 ? -1 : 1); /* slow: the turning circle of a car (it used to be a 2 m radius); fast: the tyre budget */
+      (f < -1 ? -1 : 1); /* slow: the turning circle of a car; fast: the tyre budget */
     /* drift assist: the stick chooses the slide angle, the assist holds it and straightens the car the moment you let go */
     /* full-circle slide angle (signed forward speed): at speed the stick asks for a modest slide, as the drift sheds speed the allowed angle grows until a full-stick handbrake spins the car right round */
     beta = spd > 2 ? Math.atan2(s, f) : 0;
     const bmax = Math.min(2.4, lerp(HND.betaSlow, HND.betaFast, sstep(10, 34, spd)) * (1 + 0.8 * C.dbK));
-    /* (batch 54) never past ~137 degrees: at low speed it asked for more than 180, which wrapped round and spun the car the WRONG way */ let bt =
+    /* never past ~137 degrees: at low speed it asked for more than 180, which wrapped round and spun the car the WRONG way */ let bt =
       -steer * bmax;
     if (sl > 0) {
       const minA = Math.min(HND.tapAng * (1 + 1.5 * C.dbK), HND.tapFrac * bmax) * sl * (hand ? lerp(1, 0.5, sstep(0.6, 1.8, C.handT)) : 1),
@@ -676,7 +676,6 @@ function carStep(dt) {
     if (brk > 0 && af > 20 && Math.abs(steer) > 0.5) kg = Math.min(kg, HND.gripBrake);
     kg = lerp(kg, HND.gripDrift * (1 - 0.4 * C.dbK), dr);
     const fr = lerp(1.3 * A, (HND.driftFric + HND.driftFricV * af) * (0.6 + 0.4 * surf), dr);
-    /* at low speed the car turns about its REAR axle like a real one (the middle of the car then moves sideways at yaw rate x the distance to that axle); it used to spin about its middle */
     sK = PHYS.classic ? 0 : C.wyaw * PHYS.lr * (1 - sstep(7, 15, af)) * (1 - dr) * (f < 0 ? -1 : 1);
     const se = s - sK;
     let ds = Math.min(Math.abs(se) * kg, fr) * dt;
@@ -698,19 +697,11 @@ function carStep(dt) {
       s *= kk2;
     }
     const ratio = Math.min(1.2, (Math.abs(C.wyaw) * af) / Math.max(A, 1));
-    f -=
-      Math.sign(f) *
-      HND.scrub *
-      0.6 *
-      A *
-      ratio *
-      ratio *
-      (1 - dr) *
-      dt; /* (batch 54) cornering at the limit scrubs less speed (a full-lock slalom used to halve your speed) */
+    f -= Math.sign(f) * HND.scrub * 0.6 * A * ratio * ratio * (1 - dr) * dt; /* cornering at the limit scrubs less speed */
     let wt = lerp(omN, omD, dr);
     /* steering assist: with the thumb off the stick the car quietly follows the road (fades out as you steer) */
     C.laneOn = 0;
-    /* LANE ASSIST (batch 22): with the thumb off the stick the car follows the road and steers to the middle of the nearest lane, yours or (batch 29) an oncoming one (either way along the road);
+    /* LANE ASSIST: with the thumb off the stick the car follows the road and steers to the middle of the nearest lane, yours or an oncoming one (either way along the road);
        steer and it lets go at once; let go again and it settles into whichever lane you are nearest, so a lane change is just a steer across */
     if (IN.lane && C.onRoad && dr < 0.2 && af > 8 && f > 0 && roadAt(C.x, C.z, C.y) && ROADS[RQ.ri]) {
       const sg = angd(Math.atan2(RQ.tx, -RQ.tz), C.yaw),
@@ -731,7 +722,7 @@ function carStep(dt) {
               bd = d;
               tg = cl;
             }
-          } /* (batch 29) the oncoming lanes too: cross over for nitro and it holds you there */
+          } /* the oncoming lanes too: cross over for nitro and it holds you there */
         /* aim at the lane centre a little way ahead (pure pursuit: it looks into the bend, as a driver does) */
         const ld = Math.max(9, af * 0.75),
           n = r.n,
@@ -761,7 +752,7 @@ function carStep(dt) {
           Math.min(1, af / 35) *
           (PHYS.classic ? 1 - Math.min(1, Math.abs(steer) / 0.22) : 1 - sstep(0.015, 0.05, Math.abs(steer)));
       }
-    } /* only with the thumb off the stick: it used to fade out at 22 % of the stick and cancelled small corrections */
+    }
     wt += DMG.pull * Math.min(1, af / 12); /* a damaged side drags the car towards it (0 when undamaged) */
     {
       const lim = lerp(A / Math.max(af, 4), HND.omDrift * (1 + 0.55 * C.dbK), dr);
@@ -856,7 +847,7 @@ function carStep(dt) {
   /* GUARD RAILS: metal on metal. The car's corner nearest the rail is kept off its face (the car's own angle counts, so a nose-first hit stops at the nose); a hit bounces a little (e .12),
      scrapes (friction .06 of the hit) and, when it is glancing, turns the car along the rail so it slides on with most of its speed; rubbing along it costs 2 m/s2. The energy of the hit (the speed into the rail) is the damage,
      reported every quarter second (src 4: a scrape, so even a gentle one counts; the rubbing counts a fifth), with sparks and the scrape sound (C.railT, C.railP). */
-  railCollide(dt); /* (batch 54) the rails are real segments now (57_rails.js): solid from both sides, for racers too, and breakable */
+  railCollide(dt); /* the rails are real segments now (57_rails.js): solid from both sides, for racers too, and breakable */
   /* ---- solid things: buildings, poles, trees ---- */
   collide(fx, fz);
   C.ax += ((f - f0) / dt - C.ax) * Math.min(1, dt * 6);
@@ -873,7 +864,7 @@ function carStep(dt) {
     ((gr ? tr + clamp(C.wyaw * f * 0.0042 * (HND.rollK || 1), -0.09 * (HND.rollK || 1), 0.09 * (HND.rollK || 1)) : 0) - C.roll) * kk;
   /* body roll in corners and squat/dive */
   if (gr) C.bob *= Math.max(0, 1 - dt * 8);
-  /* (batch 54) the body JOLT from a hit: a sprung roll and pitch (about 1.7 Hz, quickly damped) kicked by the impulse, so a bump visibly rocks the car */ {
+  /* the body JOLT from a hit: a sprung roll and pitch (about 1.7 Hz, quickly damped) kicked by the impulse, so a bump visibly rocks the car */ {
     const K = 120,
       D = 7.5;
     C.jrv = (C.jrv || 0) + (-K * (C.jr || 0) - D * (C.jrv || 0)) * dt;
@@ -1095,7 +1086,7 @@ function camStep(dt, snap) {
   if (typeof STORY != 'undefined' && STORY.camOn) {
     storyCam();
     return;
-  } /* (batch 58) story scenes */ /* (batch 17: the crash cinematic) */
+  } /* story scenes */ /* (the crash cinematic) */
   /* the camera follows the car exactly as it is DRAWN (interpolated between the 120 Hz physics steps), otherwise the car jitters against the camera by up to one step of travel (0.7 m at 80 m/s) */
   const a = snap ? 1 : R.alpha,
     px = lerp(C.px, C.x, a),
@@ -1110,9 +1101,9 @@ function camStep(dt, snap) {
     ? C.drift
     : C.camDr + (C.drift - C.camDr) * (1 - Math.exp(-dt * 3)); /* the drift look-ahead eases in and out over about a third of a second */
   const want = pyaw + clamp(angd(tgtYaw, pyaw), -0.8, 0.8) * vw * (0.12 + 0.5 * Math.min(1, C.camDr * 1.2));
-  /* a critically damped spring (not a plain low-pass): the camera's turning speed starts from zero, so a sudden slide never makes it jerk; (batch 61) a little softer while drifting, so the swinging tail does not rock the picture */
+  /* a critically damped spring (not a plain low-pass): the camera's turning speed starts from zero, so a sudden slide never makes it jerk; a little softer while drifting, so the swinging tail does not rock the picture */
   if (!isFinite(C.camYaw) || !isFinite(C.camYV))
-    snap = true; /* (batch 59) a camera that was never snapped (camYV unset) went NaN and the frame rendered white */
+    snap = true; /* a camera that was never snapped (camYV unset) went NaN and the frame rendered white */
   if (snap) {
     C.camYaw = want;
     C.camYV = 0;
@@ -1124,15 +1115,15 @@ function camStep(dt, snap) {
     C.camYaw += C.camYV * d;
   }
   /* the take-off: on a nitro tap the lens widens and the camera drops back fast, overshoots a little and settles (springs, so it is quick but never a jump); when it ends it snaps back the same way */
-  /* (batch 62) the camera fits the car: the distance scales with its size on screen (its width, or its height for a tall SUV), so every car fills about the same part of the
-     picture, and it rises over a tall roof so the road ahead stays in view (it was set for a 1.2 m-tall supercar: the Warden's tailgate filled the screen) */
+  /* the camera fits the car: the distance scales with its size on screen (its width, or its height for a tall SUV), so every car fills about the same part of the
+     picture, and it rises over a tall roof so the road ahead stays in view */
   const cH = CARM.H || 1.25,
     tall = Math.max(0, cH - 1.35),
     cS = Math.max(0.97, Math.max((CARM.hw || 1) * 2, cH * 1.12) / 1.86),
     long = sstep(4.6, 5.2, (CARM.hl || 2.25) * 2);
   const dTarget = (4.75 + sp * 1.05) * cS + C.boostK * 1.7 + 0.3 * long,
     h = (1.5 + sp * 0.42) * (0.85 + 0.15 * cS) + 0.8 * tall;
-  /* (batch 54) closer: the car fills more of the screen (it was 5.4-6.7 m back, 1.65-2.15 m up) */ if (snap) {
+  /* closer: the car fills more of the screen */ if (snap) {
     C.camDist = dTarget;
     C.distV = 0;
   } else {
@@ -1143,7 +1134,7 @@ function camStep(dt, snap) {
     C.camDist += C.distV * d;
   }
   const dist = C.camDist;
-  /* the look-around orbit (batch 5): o = how far the camera has been swung away from behind the car; it orbits the car's middle, further out and higher with the drag */
+  /* the look-around orbit: o = how far the camera has been swung away from behind the car; it orbits the car's middle, further out and higher with the drag */
   const oY = C.orbY || 0,
     oP = C.orbP || 0,
     ow = Math.min(1, (Math.abs(oY) + Math.abs(oP)) * 5),
@@ -1169,7 +1160,7 @@ function camStep(dt, snap) {
     py - 0.62 + 0.5 * tall + (C.camY - (py + h)) * 0.2 + C.vy * 0.02,
     py + 0.55,
     ow
-  ); /* (batch 54) aimed a little lower, so the closer camera keeps the whole car (tyres included) in the picture */
+  ); /* aimed a little lower, so the closer camera keeps the whole car (tyres included) in the picture */
   const shk = C.shake * 0.12;
   if (shk > 0.002) {
     CAM.x += (Math.random() - 0.5) * shk;

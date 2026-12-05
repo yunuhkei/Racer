@@ -115,7 +115,7 @@ function gradeLimit(y, ds, g, closed) {
     }
   }
 }
-/* def: {id,hw,lanes,style,closed,pts,flat,from:[road,f],to:[road,f],bridge:[{x,z,len,h}],lift,yfix} ; style 0 two-way, 1 divided, 2 patch, 3 city street */
+/* def: {id,hw,lanes,style,closed,pts,flat,from:[road,f],to:[road,f],bridge:[{x,z,len,h}],lift,yfix}; style 0 two-way, 1 divided, 2 patch, 3 city street */
 /* a smoothed copy of the land (about 30 m blur): all city streets take their height from it, so streets that cross are always flush */
 function Hs(x, z) {
   let s = baseH(x, z) * 2,
@@ -252,7 +252,7 @@ function buildRoad(d, dry) {
           yb = q[1];
           wb = 1 - Math.max(sstep(8, 170, q[0]), sstep(150, 320, s1));
         }
-        /* a short connector is pulled by both ends: each end rules its own half (the far end used to drag the near end off its road by up to half a metre) */
+        /* a short connector is pulled by both ends: each end rules its own half */
         if (ra && rb) {
           wa *= 1 - sstep(0.2, 0.6, f);
           wb *= sstep(0.4, 0.8, f);
@@ -655,9 +655,7 @@ function gridStreets(g) {
           ez = end ? P.ez : P.sz;
         const nearV =
           g.verts &&
-          g.verts.some(
-            v => Math.hypot(v[0] - ex, v[1] - ez) < 30
-          ); /* (batch 16: an end on a rounded corner of the boulevard is cut back too) */
+          g.verts.some(v => Math.hypot(v[0] - ex, v[1] - ez) < 30); /* (an end on a rounded corner of the boulevard is cut back too) */
         if (
           !nearV &&
           (Math.abs(fd[P.fam][0] * nx + fd[P.fam][1] * nz) < 0.05 ||
@@ -707,7 +705,7 @@ function gridStreets(g) {
         if (P.len < 34) P.ok = 0;
       }
   }
-  /* (batch 16) an end cut back onto a street that was itself cut back afterwards: cut back again to a street that is still there */
+  /* an end cut back onto a street that was itself cut back afterwards: cut back again to a street that is still there */
   {
     const dseg = (x, z, Q) => {
       const ex = Q.ex - Q.sx,
@@ -867,7 +865,7 @@ const _tan = (par, i) => {
 };
 /* JOINING A ROAD: a branch runs square onto its parent and ends ON THE PARENT'S CENTRE LINE (like the city streets do), so the asphalt of the two always overlaps and there is never a strip of shoulder across the mouth.
    tJoin returns the two control points of that: J on the parent's centre line (at sample ix) and A, 34 m beyond the parent's edge on the side (fx,fz) is on. The junction box (no lane markings, the median open)
-   is made from the list findJunctions() builds. (The old helpers left a 1 m gap at every T, let roads arrive at 12 degrees, and one 'ramp' started as a blunt second road beside the highway.) */
+   is made from the list findJunctions builds. (The old helpers left a 1 m gap at every T, let roads arrive at 12 degrees, and one 'ramp' started as a blunt second road beside the highway.) */
 function tJoin(par, ix, fx, fz) {
   const [tx, tz] = _tan(par, ix),
     px = par.X[ix],
@@ -1087,7 +1085,7 @@ function perimeter(id, B, hw, lift) {
   for (let i = 0; i < road.n; i += 3) cityEnds.push([road.X[i], road.Z[i], id]);
   return road;
 }
-/* a boulevard round a district's polygon (batch 16): straight edges, every corner rounded */
+/* a boulevard round a district's polygon: straight edges, every corner rounded */
 function perimeterPoly(id, V, hw, lift) {
   const P = [],
     n = V.length,
@@ -1126,7 +1124,7 @@ function perimeterPoly(id, V, hw, lift) {
   for (let i = 0; i < road.n; i += 3) cityEnds.push([road.X[i], road.Z[i], id]);
   return road;
 }
-/* the outskirts of a district with a polygon (batch 16): houses on the outer side of its boulevard and along the roads leading in (organicTown, kind 'outskirts') */
+/* the outskirts of a district with a polygon: houses on the outer side of its boulevard and along the roads leading in (organicTown, kind 'outskirts') */
 function outskirts(id, B, theme, per) {
   const g = {
     id,
@@ -1508,15 +1506,7 @@ function defineRoads() {
       [2610, 2418]
     ])
   });
-  loopRoad(
-    'lookout',
-    2650,
-    2418,
-    40,
-    6,
-    0.09,
-    sh.Y[sh.n - 1] - sh.lift
-  ); /* flat, at the height the highway arrives at (it used to sit half a metre lower) */
+  loopRoad('lookout', 2650, 2418, 40, 6, 0.09, sh.Y[sh.n - 1] - sh.lift); /* flat, at the height the highway arrives at */
   /* the east link: ring (east) -> south along the east side -> onto the southern highway */
   const el = buildCurvy({
     id: 'el',
@@ -1570,7 +1560,7 @@ function defineRoads() {
         [400, 2462]
       ].concat((q => tJoin(sh, q, sh.X[q], sh.Z[q] + 200).reverse())(jn(sh, 560, 2400)))
     });
-  } /* it used to run onto the highway at 12 degrees */
+  }
   /* ===== the Valley: LA style boulevards, ringed by a boulevard that joins the boulevard road and the ring ===== */
   const vu = [275, 575, 875, 1015],
     vv = [565, 825, 1085, 1245];
@@ -1623,7 +1613,7 @@ function defineRoads() {
       [1300, 745]
     ].concat(rampIn(ring, 1300, 745, 1300, 745, 10))
   });
-  /* the Valley's south road: straight down to the ring (the Valley used to have no way south: the harbour 1.5 km away was a 5 km drive) */
+  /* the Valley's south road: straight down to the ring */
   buildCurvy({
     id: 'las',
     hw: 9,
@@ -1767,7 +1757,7 @@ function defineRoads() {
     ROADS.find(q => q.id == 'psp')
   );
   TRAILS = addTrails();
-  TRAILS = TRAILS.concat(addCapeTrails()); /* (batch 61) dirt loops out to the new capes */
+  TRAILS = TRAILS.concat(addCapeTrails()); /* dirt loops out to the new capes */
   const fixed = fixCrossings();
   findJunctions();
   if (typeof console !== 'undefined' && fixed.length && window.__dbg) console.log('bridges added:', fixed.join('; '));

@@ -252,7 +252,7 @@ function gfxSetTier(t, force) {
     t == 2
       ? [950, 2400, 900, 380, 190, 700]
       : [Math.round((lo ? 440 : 680) * T.draw), Math.round((lo ? 1050 : 1700) * T.draw), Math.round((lo ? 330 : 560) * T.draw), 0, 0, 0];
-  /* (batch 53) further on every tier (trees popped in at 480 m on High) */ /* [furniture, buildings, trees, detail]: High has no triangle cap (batch 45), the detail category only draws there, Low and Medium stay light so the governor has somewhere to fall back to */ R.drawRoad =
+  /* further on every tier (trees popped in at 480 m on High) */ /* [furniture, buildings, trees, detail]: High has no triangle cap, the detail category only draws there, Low and Medium stay light so the governor has somewhere to fall back to */ R.drawRoad =
     Math.round(1900 * T.draw);
   R.roadLod = lo ? 90 : 130;
   if (!GFX.fixed) {
@@ -264,7 +264,7 @@ function gfxSetTier(t, force) {
   GFX.since = 0;
   Q.apply();
   GFX.note = {t: performance.now(), txt: 'GRAPHICS ' + T.name.toUpperCase() + (GFX.mode == 'auto' ? ' (AUTO)' : '')};
-} /* (batch 46) Auto now starts on High and steps down when the phone is slow; the tier shows on screen for a few seconds after each change */
+} /* Auto now starts on High and steps down when the phone is slow; the tier shows on screen for a few seconds after each change */
 function gfxSetMode(m) {
   GFX.mode = m;
   try {

@@ -1,6 +1,5 @@
 'use strict';
-/* ===== batch 13: NATURAL TOWNS =====
-   The towns used to be a square street grid clipped to a box with a boulevard round it. A natural town is laid out in its own frame (u,v), then:
+/* A natural town is laid out in its own frame (u,v), then:
    - its OUTLINE is irregular: an ellipse fitted to the old box, wobbled by a few harmonics, with ARMS that reach out along the main streets (a town grows along its main road);
    - its streets are a grid in (u,v) at an irregular spacing, turned by the town's own angle and BENT by a smooth warp, so every street is a gentle curve and no block is square;
      both families of streets go through the same warp, so they still cross where they did, and the landings and junctions work as on any grid;
@@ -218,7 +217,7 @@ function makeOrganic(id, B, theme, o) {
       }
     if (!ch) break;
   }
-  /* (batch 16) a short stub: an end on the edge less than 40 m past the last crossing makes two junctions too close for a car to stop between: it stops at that crossing */
+  /* a short stub: an end on the edge less than 40 m past the last crossing makes two junctions too close for a car to stop between: it stops at that crossing */
   for (const S of P) {
     if (S.main || S.dead) continue;
     for (const end of [0, 1]) {
@@ -346,7 +345,7 @@ function townGate(g, dx, dz) {
 }
 /* a point in a district zone: the outline of a natural town, the box of anything else */
 const inZone = (x, z, zn, m) => inBox(x, z, zn.b, m) && (!zn.shape || zn.shape.ins(x, z, -m));
-/* ===== batch 15: NATURAL CITIES =====
+/* ===== NATURAL CITIES =====
    A city is split by its main AVENUE (a straight boulevard from edge to edge through the centre: the Strip in Las Vegas) into two NEIGHBOURHOODS, each with its own street grid at its own
    angle and its own bend, meeting along the avenue (as the two grids of Downtown meet along Market Street). The outline is irregular as in a town (an ellipse with harmonics and arms
    to the gates); the edge street runs round it. Each neighbourhood's streets end on the avenue or on the edge street (or, at a slant, as a T on the last street they cross).

@@ -1,6 +1,6 @@
 'use strict';
 /* ===== the wider county: towns, industry, farms and the highways that join them to the rest of the network =====
-   Called at the end of defineRoads(). H = {ramp,rampIn,tIn}: the junction helpers from 20_map.js. */
+   Called at the end of defineRoads. H = {ramp,rampIn,tIn}: the junction helpers from 20_map.js. */
 /* a small town or industrial area: a street grid clipped to a box, ringed by a boulevard */
 function makeTown(id, B, theme, o) {
   o = o || {};
@@ -47,7 +47,7 @@ function addSafe(id, name, road, f, side, off) {
 function defineWorld(ring, sh, H) {
   const {ramp, rampIn, tIn, tOut, at} = H;
   /* ---------- towns and industrial areas ---------- */
-  /* batch 14: the older towns and the industrial areas are natural too (20_organic.js); a gate's third number is its own arm (Pacifica's west gate stays short: the coast road runs close by) */
+  /* the older towns and the industrial areas are natural too (20_organic.js); a gate's third number is its own arm (Pacifica's west gate stays short: the coast road runs close by) */
   const gPac = makeOrganic('pac', TOWN_PAC, 'coast', {
     du: 66,
     dv: 62,
@@ -110,7 +110,7 @@ function defineWorld(ring, sh, H) {
     ]
   });
   /* the three new cities (world 1c): Las Vegas with the Strip down its middle, Sacramento, San Jose */
-  /* batch 15: natural cities (20_organic.js): each split by its main avenue into two neighbourhoods at their own angles; Las Vegas's avenue is the Strip */
+  /* natural cities (20_organic.js): each split by its main avenue into two neighbourhoods at their own angles; Las Vegas's avenue is the Strip */
   const gVeg = makeOrganicCity('veg', CITY_VEG, 'vegas', {
     kind: 'vegas',
     rk: 0.97,
@@ -154,8 +154,8 @@ function defineWorld(ring, sh, H) {
       [-1, 0]
     ]
   });
-  /* batch 8: four towns on the empty highways */
-  /* batch 13: natural towns (20_organic.js): an irregular outline, bent streets, the main streets out to the gates the roads below join */
+  /* four towns on the empty highways */
+  /* natural towns (20_organic.js): an irregular outline, bent streets, the main streets out to the gates the roads below join */
   const gGil = makeOrganic('gil', TOWN_GIL, 'farm', {
     du: 66,
     dv: 62,
@@ -502,7 +502,7 @@ function defineWorld(ring, sh, H) {
     wig: {a1: 12, l1: 220, a2: 4, l2: 100, seed: 67, fade: 60, hold: 50},
     pts: gate(gSj, -1, 0).concat(tIn(ring, -560, -860))
   });
-  /* ---------- batch 8: the new towns, each joined at two points ---------- */
+  /* ---------- the new towns, each joined at two points ---------- */
   /* out / into: a join that leaves (or reaches) a road towards a given side (dx,dz); tOut / tIn guess the side from the point itself, which on a town's edge can send the road back into town.
      Every join on a town's edge is in line with one of its streets, so it makes a crossroads. */
   const C1 = {hold: 50, fade: 60},
@@ -538,7 +538,7 @@ function defineWorld(ring, sh, H) {
       .concat([[-690, 2230]])
       .concat(into(cr, -695, 2400, 0, -1))
   });
-  /* batch 13: and west to Pacifica (in line with Pacifica's street pacv2) */
+  /* and west to Pacifica (in line with Pacifica's street pacv2) */
   buildCurvy({
     id: 'gl3',
     hw: 9,
@@ -581,7 +581,7 @@ function defineWorld(ring, sh, H) {
     wig: cw(10, 200, 84),
     pts: gate(gInd, 0, 1).concat(into(sh, 2155, 2415, 0, -1))
   });
-  /* batch 13: and west to Palm Springs (onto its south edge, in line with its street psu2) */
+  /* and west to Palm Springs (onto its south edge, in line with its street psu2) */
   buildCurvy({
     id: 'in3',
     hw: 9,
@@ -768,10 +768,10 @@ function defineWorld(ring, sh, H) {
   addSafe('sacramento', 'Sacramento Garage', 'sacp', 0.1, -1, 16);
   addSafe('sanjose', 'San Jose Garage', 'sjp', 0.1, -1, 16);
 }
-/* (batch 30) DIRT TRAILS through the woods: from the country highways longer than 1.5 km, every 1.1-1.6 km, a narrow dirt road (style 5, 3.4 m half width) leaves the highway, winds 150-300 m out into the
+/* DIRT TRAILS through the woods: from the country highways longer than 1.5 km, every 1.1-1.6 km, a narrow dirt road (style 5, 3.4 m half width) leaves the highway, winds 150-300 m out into the
    country and comes back to the same highway 0.7-1 km further on. A way off the highway when the police are on you (they can follow: trails are in the lane graph, but carry no traffic).
    Only where the whole trail is on dry land, away from towns, garages and every other road. */
-/* (batch 61) CAPE TRAILS: the new land of batch 56 (the north-west peninsula, the south-west headland, the southern point) gets a dirt loop each: it leaves the
+/* CAPE TRAILS: the new land of batch 56 (the north-west peninsula, the south-west headland, the southern point) gets a dirt loop each: it leaves the
    nearest country highway, runs out over the hill to a lookout near the tip and comes back further along the highway. Checked like the other trails (dry land, clear of
    other roads and towns); a cape whose loop does not fit gets none. */
 const CAPES = [

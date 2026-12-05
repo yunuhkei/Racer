@@ -216,9 +216,7 @@ function lgTurn(X, dx, fx, Y, dy, fy) {
   const dt = ux * vx + uz * vz,
     par = dt > 0 ? dt * dt : 0; /* 1 when the two roads run side by side (ramps): long gentle curves */
   let ai = Math.round(Math.max(6, lerp(Y.hw + 3, 18, par)) / X.ds),
-    bi = Math.round(
-      Math.max(6, lerp(X.hw + 3, 18, par)) / Y.ds
-    ); /* (there are no ramps any more: straight on across a junction is a short link, it used to be 100 m long and counted as a turn) */
+    bi = Math.round(Math.max(6, lerp(X.hw + 3, 18, par)) / Y.ds);
   const nlx = ax.length,
     nly = ay.length,
     end = !X.closed && ix >= nx - 3;
@@ -486,7 +484,7 @@ function lgBuild() {
       }
       if (okx) (r.xov || (r.xov = [])).push(p);
     }
-  }); /* (batch 33) r.xov: the samples where the median is open for a U-turn: the raised median is cut there */
+  }); /* r.xov: the samples where the median is open for a U-turn: the raised median is cut there */
   /* ---- a road end with only ONE way on (an L-shaped corner): the turn was given to the inner or the outer lane only, so the other lanes ended in nothing. Every lane gets it. ---- */
   ROADS.forEach((r, ri) => {
     const o = LG.ofRoad[ri];

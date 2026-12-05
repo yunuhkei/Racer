@@ -107,7 +107,7 @@ function navLane(sn, x, z, hx, hz) {
   return best;
 }
 /* A*: the chain of states from (e0,u0) to the road sample goal {ri,i,x,z}, or null */
-/* (batch 54) how sharply a turn link changes direction (rad), cached on the link */
+/* how sharply a turn link changes direction (rad), cached on the link */
 function navTurnA(l) {
   if (l.ta != null) return l.ta;
   const a = l.from,
@@ -199,7 +199,7 @@ function navPolyline(chain) {
     pts = new Float32Array(P),
     S = new Float32Array(n);
   for (let i = 1; i < n; i++) S[i] = S[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 2] - pts[i * 3 - 1]);
-  /* (batch 54) the guide lines are painted at the real road height (the road between two route points bulges over a straight line on crests, which hid patches of the guide) */ if (
+  /* the guide lines are painted at the real road height (the road between two route points bulges over a straight line on crests, which hid patches of the guide) */ if (
     typeof groundAt == 'function'
   )
     for (let i = 0; i < n; i++) {
@@ -230,7 +230,7 @@ function navRouteFromPlayer(goal) {
     u0 = e.closed ? (la.u + 2) % e.n : Math.min(e.n - 1, la.u + 2),
     chain = navAStar(e, u0, goal, 0, 70);
   let best = chain ? navPolyline(chain) : null;
-  /* (batch 53) stopped or crawling, the car can just as well set off the other way: take that route when it is clearly shorter (the route used to run on to the next junction and come back) */
+  /* stopped or crawling, the car can just as well set off the other way: take that route when it is clearly shorter */
   if (sp < 8) {
     const lb = navLane(sn, C.x, C.z, -hx, -hz);
     if (lb && lb.e !== e) {
@@ -309,7 +309,7 @@ function navUpdate(dt) {
     }
   }
 }
-/* (batch 53) turn-by-turn: the next real turn on the route (a heading change of more than 0.5 rad inside 24 m), how far away it is and which way */
+/* turn-by-turn: the next real turn on the route (a heading change of more than 0.5 rad inside 24 m), how far away it is and which way */
 function navManeuver() {
   const R = NAV.route;
   if (!R) return null;
@@ -349,7 +349,7 @@ function navManeuver() {
 }
 /* the path on the road, drawn by fxDraw: a glowing ribbon with light running along it, and a pillar of light at the waypoint */
 function navFx(quad, sprite, time) {
-  /* (batch 53) the event markers' new ground design, in crisp lines: a solid outer ring, a ring of eight dashes turning inside it, and four arrow heads pointing in */
+  /* the event markers' new ground design, in crisp lines: a solid outer ring, a ring of eight dashes turning inside it, and four arrow heads pointing in */
   if (!EV.run)
     for (const ev of EV.list) {
       const d = Math.hypot(ev.s.x - C.x, ev.s.z - C.z);
@@ -410,7 +410,7 @@ function navFx(quad, sprite, time) {
         );
       }
     }
-  /* (batch 53) WHERE TO GO: the whole race route is painted on the road for 700 m ahead (a wide green band) with big chevrons running along it, bright and closer together before a turn */
+  /* WHERE TO GO: the whole race route is painted on the road for 700 m ahead (a wide green band) with big chevrons running along it, bright and closer together before a turn */
   {
     const r = EV.run;
     if (r && r.t >= 0 && r.ev.R && r.ev.type != 'escape') {
@@ -476,7 +476,7 @@ function navFx(quad, sprite, time) {
           );
       }
     }
-    /* (batch 53) TURN BOARDS: before every bend of the route, a row of big glowing chevron signs stands on the outside of the turn, pointing the way, like a race track */
+    /* TURN BOARDS: before every bend of the route, a row of big glowing chevron signs stands on the outside of the turn, pointing the way, like a race track */
     {
       const r = EV.run;
       if (r && r.t >= 0 && r.ev.R && r.ev.type != 'escape') {
@@ -567,7 +567,6 @@ function navFx(quad, sprite, time) {
     start = Math.max(0, NAV.prog - 1);
   let drawn = 0;
   const maxS = R.S[start] + 420;
-  /* (batch 54) the waypoint route looks like the race guide now (a wide band on the road with arrows sliding along it), in blue and white instead of green and yellow: it used to be a thin pulsing line that flickered */
   for (let i = start; i < n - 1 && R.S[i] < maxS && drawn < 130; i++) {
     const x0 = p[i * 3],
       y0 = p[i * 3 + 1] + 0.17,
@@ -716,7 +715,7 @@ function navHud(c, W_, H_, u) {
       ch = u * 0.9,
       cx = W_ * 0.5 - cw / 2,
       cy = u * 0.3;
-    /* (batch 53) in an event the turn card sits at the bottom centre, under the timer's space */ c.fillStyle = 'rgba(8,18,30,.78)';
+    /* in an event the turn card sits at the bottom centre, under the timer's space */ c.fillStyle = 'rgba(8,18,30,.78)';
     rr(c, cx, cy, cw, ch, u * 0.16);
     c.fill();
     c.strokeStyle = 'rgba(60,210,255,.75)';
@@ -963,7 +962,7 @@ function mapUp(id) {
       NAV.pend = null;
       NAV.pendMsg = '';
       return;
-    } /* (batch 21: an icon opens its card) */
+    } /* (an icon opens its card) */
     const w = mapToWorld(g.x0, g.y0);
     NAV.pickR = Math.max(40, (60 / MAPV.k / (UI.mapCv.width / W.size)) * 0.7);
     const sn = navSnap(w[0], w[1], NAV.pickR);
@@ -1006,7 +1005,7 @@ function drawWorldMap(c, W_, H_, u) {
   const wpx = x => (x + W.half) * pxm,
     wpz = z => (z + W.half) * pxm;
   for (const L of MAPLBL) {
-    /* (batch 65) no JUMPS labels: the jumps are secrets */ c.save();
+    /* no JUMPS labels: the jumps are secrets */ c.save();
     c.translate(wpx(L[1]), wpz(L[2]));
     c.scale(sc, sc);
     c.textAlign = L[4] == 'r' ? 'right' : 'center';

@@ -25,7 +25,7 @@ const UI = {
 function uiInit() {
   UI.hud = $('hud');
   UI.ctx = UI.hud.getContext('2d');
-  /* (batch 82) no glowing words anywhere on the HUD: text is drawn without its blurred shadow (a dark one becomes a 1 px drop shadow, a coloured glow is dropped); lamps keep their glow */
+  /* no glowing words anywhere on the HUD: text is drawn without its blurred shadow (a dark one becomes a 1 px drop shadow, a coloured glow is dropped); lamps keep their glow */
   for (const fn of ['fillText', 'strokeText']) {
     const f = UI.ctx[fn];
     UI.ctx[fn] = function (t, x, y, mw) {
@@ -65,7 +65,7 @@ function uiInit() {
       crashSkip();
       UI.touches.set(id, {type: 'none'});
       return;
-    } /* (batch 25: the crash movie takes the taps: skip after 1.5 s) */
+    } /* (the crash movie takes the taps: skip after 1.5 s) */
     if (UI.paused) {
       pauseTap(x, y);
       UI.touches.set(id, {type: 'none'});
@@ -80,11 +80,11 @@ function uiInit() {
       if (!menuTap(x, y)) UI.touches.set(id, {type: 'gcam', lx: x, ly: y});
       else UI.touches.set(id, {type: 'none'});
       return;
-    } /* (batch 21: a drag off the buttons turns the garage camera) */
+    } /* (a drag off the buttons turns the garage camera) */
     if (typeof storyTap == 'function' && storyTap(x, y)) {
       UI.touches.set(id, {type: 'none'});
       return;
-    } /* (batch 58) story dialogue */
+    } /* story dialogue */
     if (evTap(x, y)) {
       UI.touches.set(id, {type: 'none'});
       return;
@@ -281,7 +281,7 @@ function uiLayout() {
     '#ffffff',
     {circle: mr + 10, cx: UI.mm.cx, cy: UI.mm.cy}
   );
-  /* batch 19: the dashboard (52_dash.js): hazard-light pause, pedals, drift, nitro under its guard; everything else is in the pause console */
+  /* the dashboard (52_dash.js): hazard-light pause, pedals, drift, nitro under its guard; everything else is in the pause console */
   dashLayout(add, w, h, u, m);
   UI.bn = {};
   b.forEach(x => (UI.bn[x.id] = x));
@@ -343,7 +343,7 @@ function uiInputs(dt) {
     st += clamp((tstick.x - tstick.x0) / R2, -1, 1);
   }
   /* steering response: eases in so small thumb movements are gentle */
-  /* (batch 54) SMOOTHER STEERING: buttons and keys (on/off) ease in over about a third of a second instead of snapping to full lock, the stick a little faster;
+  /* SMOOTHER STEERING: buttons and keys (on/off) ease in over about a third of a second instead of snapping to full lock, the stick a little faster;
      at speed, outside a drift, the full lock asked for shrinks (to 60 % at 170 mph) so a flick of the thumb does not throw the car about; in a drift you keep the full stick for the slide angle */
   const digital = !tstick,
     spdK = C.drift > 0.3 || IN.hand ? 1 : lerp(1, 0.85, sstep(40, 80, C.speed || 0));
@@ -355,13 +355,13 @@ function uiInputs(dt) {
     Math.min(
       1,
       dt * (grow ? (digital ? 13 : 22) : digital ? 20 : 26)
-    ); /* (batch 54) sensitivity back up: buttons reach full lock in ~0.15 s, the stick at once (the smoothing pass had slowed them to ~0.3 s) */
+    ); /* sensitivity back up: buttons reach full lock in ~0.15 s, the stick at once (the smoothing pass had slowed them to ~0.3 s) */
   if (K.Space) IN.hand = 1;
   else if (!UI.bn.drift.on) IN.hand = 0;
   if (brk) IN.brk = 1;
   else if (!UI.bn.brake.on) IN.brk = 0;
   IN.thr = gas || UI.bn.gas.on ? 1 : 0;
-  /* LOOK AROUND (batch 5): with the car stopped, a drag (the steering thumb or anywhere free on the right) turns the camera round the car and up and down; it stays where you leave it and
+  /* LOOK AROUND: with the car stopped, a drag (the steering thumb or anywhere free on the right) turns the camera round the car and up and down; it stays where you leave it and
      swings back behind the car once you drive off */
   const parked = C.speed < 2.5 && !IN.thr,
     dx = UI.lookDX || 0,
@@ -516,7 +516,7 @@ function drawMap(ctx, cx, cy, rad, zoomM, rot) {
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(UI.mapCv, 0, 0);
   mapOverlay(ctx, pxm, s);
-  /* only the police on the minimap (batch 3: the other traffic is left off): a patrol a blue dot, a chaser flashing red and blue, a helicopter a bigger ring */
+  /* only the police on the minimap (the other traffic is left off): a patrol a blue dot, a chaser flashing red and blue, a helicopter a bigger ring */
   if (TR.on) {
     const r = 3.2 / s,
       fl = ((R.time * 6) | 0) & 1;
@@ -611,11 +611,11 @@ function hudDraw() {
   if (CC.on) {
     crashHud(c, W_, H_, u);
     return;
-  } /* (batch 17: the crash cinematic shows only its bars) */
+  } /* (the crash cinematic shows only its bars) */
   if (typeof STORY != 'undefined' && STORY.dlg) {
     storyHud(c, W_, H_, u);
     return;
-  } /* (batch 58) a story scene shows only its bars and lines */
+  } /* a story scene shows only its bars and lines */
   c.textBaseline = 'alphabetic';
   c.font = '700 12px ' + UIF;
   /* drift points and air time: small, they stay a while after the move is over, then float up and fade out */
@@ -685,7 +685,7 @@ function hudDraw() {
   const mm = UI.mm;
   UI.mmZ = (UI.mmZ || 420) + ((COP.heat > 0 ? 700 : 420) - (UI.mmZ || 420)) * 0.04;
   drawMap(c, mm.cx, mm.cy, mm.r, UI.mmZ, -C.yaw);
-  /* (batch 69) zoomed out while wanted, so the search area fits */ c.save();
+  /* zoomed out while wanted, so the search area fits */ c.save();
   c.textAlign = 'center';
   c.font = '800 ' + Math.round(u * 0.22) + 'px ' + UIF;
   c.fillStyle = 'rgba(255,255,255,.85)';
@@ -702,7 +702,7 @@ function hudDraw() {
     }
   }
   if (UI.locName && C.t - UI.locT < 3.5 && !UI.paused && !EV.run && !(KC.t > 0) && !(SAFE.msgT > 0) && !CC.on) {
-    /* (batch 53) every message has its own height on the screen: place name .24, roadblock .285, spikes .335, drift .385, air .445, the amber toast .52 */ const a =
+    /* every message has its own height on the screen: place name .24, roadblock .285, spikes .335, drift .385, air .445, the amber toast .52 */ const a =
       Math.min(1, 3.5 - (C.t - UI.locT), (C.t - UI.locT) * 3);
     c.save();
     c.globalAlpha = a;
@@ -816,7 +816,7 @@ function rr(c, x, y, w, h, r) {
   c.arcTo(x, y, x + w, y, r);
   c.closePath();
 }
-/* (batch 54) HOLO PANELS: every pop-up card, the map's cards and key, the garage, the upgrade shop and the pause console are see-through digital glass now,
+/* HOLO PANELS: every pop-up card, the map's cards and key, the garage, the upgrade shop and the pause console are see-through digital glass now,
    not solid grey: a thin dark-blue body, scanlines with a slow bright scan band, now and then a glitch (a slice of the panel jumps sideways in cyan and magenta),
    a split pink/cyan edge like a misaligned screen, and corner brackets. a = how solid the body is. */
 function holoPanel(c, x, y, w, h, r, a) {
@@ -849,13 +849,13 @@ function holoPanel(c, x, y, w, h, r, a) {
     c.fillStyle = bg;
     c.fillRect(x, by - 24, w, 48);
   }
-  /* (batch 78) the random glitch bars (a cyan and a pink strip flickering in at any height) are gone: they read as a stray underline under the pop-ups */
+  /* the random glitch bars (a cyan and a pink strip flickering in at any height) are gone: they read as a stray underline under the pop-ups */
   c.restore();
   const lw = Math.max(1, Math.round(r * 0.07));
   c.lineWidth = lw;
   c.strokeStyle = 'rgba(60,235,255,.6)';
   rr(c, x, y, w, h, r);
-  c.stroke(); /* (batch 78) one border: the pink and cyan copies, offset by a pixel or two, read as a stray underline under every pop-up */
+  c.stroke(); /* one border: the pink and cyan copies, offset by a pixel or two, read as a stray underline under every pop-up */
   {
     const L = Math.min(w, h) * 0.12,
       o = lw * 2;
@@ -989,7 +989,7 @@ function audioStart() {
     if (typeof sfxLoad == 'function') sfxLoad(x);
     if (typeof musStart == 'function') musStart(x);
   } catch (e) {}
-} /* (batch 54) then the recorded sounds (49_sfx.js) */
+} /* then the recorded sounds (49_sfx.js) */
 /* a bang (a tyre bursting): a short burst of noise */
 function audioBang(k) {
   if (!AU.ready) return;
@@ -998,12 +998,12 @@ function audioBang(k) {
     sfxHit(k);
     return;
   }
-  /* (batch 54) recorded crashes, metal, glass */ const x = AU.ctx,
+  /* recorded crashes, metal, glass */ const x = AU.ctx,
     t = x.currentTime,
     n = AU.mkNoise(),
     g = x.createGain();
   g.gain.setValueAtTime(0.9 * k, t);
-  /* (batch 54) and a low thump under it: the weight of the hit */ try {
+  /* and a low thump under it: the weight of the hit */ try {
     const o = x.createOscillator(),
       og = x.createGain();
     o.type = 'sine';

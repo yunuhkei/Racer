@@ -87,7 +87,7 @@ function fxUpdate(dt) {
       s.k = 0;
     }
   }
-  /* (batch 87) racers and cops sliding through a bend: black marks from the rear tyres and a little smoke (only near you) */
+  /* racers and cops sliding through a bend: black marks from the rear tyres and a little smoke (only near you) */
   if (TR.on) {
     for (const c of TR.cars) {
       if (!c.alive || c.state !== 3 || !(Math.abs(c.dA || 0) > 0.12) || c.air) {
@@ -198,7 +198,7 @@ function fxUpdate(dt) {
     sparkAt(C.x + fx * f + rx * w * 0.8, C.y + 0.1, C.z + fz * f + rz * w * 0.8, -fx, -fz, 1, 3 + C.speed * 0.1);
   }
   /* a stream of sparks while the car scrapes a guard rail */
-  /* (batch 54) a much fiercer stream: up to 9 sparks a frame, flung faster and higher, half of them thrown back along the car's path */
+  /* a much fiercer stream: up to 9 sparks a frame, flung faster and higher, half of them thrown back along the car's path */
   if (C.railT > 0 && C.railP && C.speed > 3) {
     const k = Math.min(9, 2.5 + C.speed / 9) * q;
     for (let i = 0; i < Math.round(k + Math.random() * 0.7); i++) {
@@ -656,7 +656,7 @@ function fxDraw() {
   spikeFx(sprite, SRN);
   crashFx(sprite);
   if (C.railT > 0 && C.railP && C.speed > 3) {
-    /* (batch 54) the contact point glows white-hot */ const fx = Math.sin(C.yaw),
+    /* the contact point glows white-hot */ const fx = Math.sin(C.yaw),
       fz = -Math.cos(C.yaw),
       k = Math.min(1, C.speed / 40);
     for (let i = 0; i < 3; i++) {
@@ -678,7 +678,7 @@ function fxDraw() {
   racerFx(sprite);
   if (typeof storyFx == 'function') storyFx(sprite);
   /* the car's own lights */
-  /* batch 6: the glows sit ON the lamps: model points put through the very matrix the car was drawn with (so they pitch, roll and tumble with it and are never a physics step behind), moved with the dents */
+  /* the glows sit ON the lamps: model points put through the very matrix the car was drawn with (so they pitch, roll and tumble with it and are never a physics step behind), moved with the dents */
   if (!crashBlink()) {
     const M = CARM.mf,
       D = DMG.lampD,
@@ -749,7 +749,7 @@ function fxDraw() {
         k = 1 - d / 250;
       if (k <= 0.02) continue;
       if (c.kind === 2 && c.race && c.race.nzT > 0 && c.state != 1) {
-        /* (batch 72) a racer's nitro: a flame from each exhaust */ for (const sd of [-1, 1])
+        /* a racer's nitro: a flame from each exhaust */ for (const sd of [-1, 1])
           for (let i = 0; i < 8; i++) {
             const fl = 0.8 + 0.2 * Math.sin(R.time * 83 + i * 1.9 + sd * 2.3 + c.seed),
               dd = c.hl + 0.1 + i * 0.3 * fl,
@@ -813,7 +813,7 @@ function fxDraw() {
       cz2 = CAM.z;
     for (let i = 0; i < H.length && k < 64; i += 7) {
       if (SIG.hpole && KO.dark[SIG.hpole[i / 7]]) continue;
-      /* (batch 90) a knocked-down signal is dark */ const dx = H[i] - cx2,
+      /* a knocked-down signal is dark */ const dx = H[i] - cx2,
         dz = H[i + 2] - cz2,
         d2 = dx * dx + dz * dz;
       if (d2 > 48400 || dx * H[i + 3] + dz * H[i + 4] > 0) continue;

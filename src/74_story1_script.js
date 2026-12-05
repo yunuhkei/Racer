@@ -1,5 +1,5 @@
 'use strict';
-/* ===== (batch 58) STORY MODE: "Nobody's Car", told through KZRO 88.8 =====
+/* ===== STORY MODE: "Nobody's Car", told through KZRO 88.8 =====
    You roll into the county in the slowest car there is (a Warden SUV) and take the regions from the crews one by one. DJ Static (pirate radio, KZRO 88.8) narrates everything;
    Margo (the gas station on the coast) is your mentor; Jules Marrow (a beat-up Kestrel S) is the rival who has been trying for three years.
    A CHAPTER is a list of steps: SCENES (the car stops, letterbox bars, the camera cuts between shots, dialogue line by line; tap to go on, SKIP to skip) and EVENTS (a gold beam on the map:
@@ -180,7 +180,7 @@ const STORY_CH = {
             {car: 'cc_coupe', name: 'LOOSE', sk: 0.75},
             {car: 'cc_coupe', name: 'KAHUNA', sk: 0.73}
           ]
-        } /* (batch 74) Deacon drives the Surge Sport, the best car of the first tier: you can only win it, never buy it */,
+        } /* Deacon drives the Surge Sport, the best car of the first tier: you can only win it, never buy it */,
         drive: [
           ['MARGO', "Deacon's been racing the 1 since before you had a license. He'll lean on you in the corners.", {r: 1}],
           ['MARGO', 'Lean back.', {r: 1}]
@@ -698,7 +698,7 @@ const STORY_CH = {
           diff: 1,
           from: ['mojp', 0.45],
           to: ['vegp', 0.3]
-        } /* (batch 80) its start sat on a map race's start (the race's card came up instead) */,
+        } /* its start sat on a map race's start (the race's card came up instead) */,
         drive: [['STATIC', "The House wants to see what you've got before it sits down. Run the loop."]],
         win: [['STATIC', "The House saw that. And now the House's cops saw that too. Uh oh."]],
         lose: [['STATIC', 'Not fast enough for Vegas. Again.']]

@@ -1,5 +1,5 @@
 'use strict';
-/* ===== batch 27: earning nitro =====
+/* ===== earning nitro =====
    Besides drifting (40_car.js) and the slow trickle, the tank fills from: driving on the wrong side of the road (into the oncoming lanes), NEAR MISSES (a car flashes past
    within about a metre and a half, no contact), TAKEDOWNS of racers and cops, JUMPS (by length), and holding a high speed (120 mph, or 88 % of the car's top speed if that is lower)
    for more than 2 s. What is earned goes into a pending pool that flows into the tank at 0.3 a second, so the gauge rises gradually; a small label shows what earned it.
@@ -93,7 +93,7 @@ function boostTakedown(c) {
     C.nos = Math.min(1, C.nos + 0.35);
     killCamStart(c);
   }
-} /* (batch 53) a racer: a third of a tank at once, and the kill cam */
+} /* a racer: a third of a tank at once, and the kill cam */
 /* the labels, over the nitro gauge (from hudDraw) */
 function boostHud(c, W_, H_, u) {
   killCamHud(c, W_, H_, u);

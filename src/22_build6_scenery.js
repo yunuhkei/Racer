@@ -86,7 +86,7 @@ function buildScenery() {
       St.street++;
     }
   });
-  /* (batch 30) the dirt trails: woods on both sides (trees 3-14 m from the edge, with trunks you can hit), now and then a rock */
+  /* the dirt trails: woods on both sides (trees 3-14 m from the edge, with trunks you can hit), now and then a rock */
   ROADS.forEach((r, ri) => {
     if (r.style != 5) return;
     const rg = mulberry(9100 + ri);
@@ -387,7 +387,7 @@ function buildScenery() {
             pbush(px, pz, ty, 1.3 * sc, 1.0 * sc, gr[0], gr[1], gr[2], sr() * 6);
             St.bush++;
           }
-          /* (batch 46, High only) forested stretches close to the road where the noise field is high: the near trees flashing past are what makes a road feel fast; category 5, its own random stream, no colliders (they are not drawn on Low and Medium) */
+          /* (High only) forested stretches close to the road where the noise field is high: the near trees flashing past are what makes a road feel fast; category 5, its own random stream, no colliders (they are not drawn on Low and Medium) */
           if (dry0 < 0.5 && nz2 > 0.18) {
             const er = mulberry(((Math.round(cx) * 73856093) ^ (Math.round(cz) * 19349663) ^ (si * 83492791)) >>> 0);
             if (er() < 0.4 + 0.5 * sstep(0.2, 0.6, nz2)) {

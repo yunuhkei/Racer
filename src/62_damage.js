@@ -80,7 +80,7 @@ function dmgLamps() {
     for (let a = 0; a < 3; a++) DMG.lampD[i * 3 + a] = (B.f16[o + a] - DMG.pf16[o + a]) / 8192;
   }
 }
-/* (batch 89) THREE DAMAGE STAGES, from the health bar: LIGHT (below 97 %: dents and scuffs, panels at most a little loose, no smoke), MEDIUM (below 60 %: the side that has taken
+/* THREE DAMAGE STAGES, from the health bar: LIGHT (below 97 %: dents and scuffs, panels at most a little loose, no smoke), MEDIUM (below 60 %: the side that has taken
    the most is properly bent - a bumper or the bonnet hanging, cracked glass, a lamp can go out, grey steam from the engine), HEAVY (below 30 %: that side is smashed and the next one loose,
    the glass badly cracked, lamps out, thick dark smoke, a hanging bumper drags sparks, and a WEAK CAR warning). The looks follow the stage, whatever single hit got you there:
    a big first hit no longer leaves the bonnet flapping on a nearly healthy car, and a car worn down by many small hits looks like it. Driving is still never affected. */
@@ -111,7 +111,7 @@ function dmgZv() {
 }
 function dmgHp() {
   return Math.max(0, 1 - DMG.total / (DMG_POOL * (typeof UPG != 'undefined' ? UPG.arm : 1)));
-} /* (batch 20: armour makes the pool bigger) */
+} /* (armour makes the pool bigger) */
 /* damage is health and looks (dents, smoke) only: it NEVER changes how the car drives. The multipliers stay at 1 / 0 so the physics code does not have to know. */
 function dmgEffects() {
   const z = DMG.z,
@@ -124,7 +124,7 @@ function dmgEffects() {
   DMG.leak = 0;
   DMG.fire = DMG.hp < 0.3 ? 1 : 0;
   DMG.wrecked = DMG.hp <= 0.03 ? 1 : 0;
-  /* (batch 89) dropping into heavy damage: the WEAK CAR warning (a banner for 3.5 s and two warning beeps) */
+  /* dropping into heavy damage: the WEAK CAR warning (a banner for 3.5 s and two warning beeps) */
   {
     const st = dmgStage();
     if (st >= 3 && (DMG.stPrev | 0) < 3 && !DMG.wrecked && !(typeof CC != 'undefined' && CC.on)) {
@@ -185,13 +185,13 @@ function dmgApply(r) {
   let E = r.E * DMG.scale;
   if (r.src == 2) return;
   if (typeof CC != 'undefined' && CC.on)
-    E *= 2.2; /* (batch 53) the crash movie is a wild crash: it hurts about twice as much */ /* (batch 18: landing a jump, however big, does no damage; landing on the roof or a side is a tumble, src 5) */
+    E *= 2.2; /* the crash movie is a wild crash: it hurts about twice as much */ /* (landing a jump, however big, does no damage; landing on the roof or a side is a tumble, src 5) */
   else if (r.src != 4) {
     const k = r.src == 5 ? sstep(2.5, 7, r.vn) : r.src == 3 ? sstep(3, 10, r.vn) : sstep(4.5, 13, r.vn);
     E *= k * Math.sqrt(k);
     if (E < DMG.minE) return;
   } else if (E < DMG.minE)
-    return; /* batch 5: a tap is not a crash. Into a wall or a post the damage fades in from 16 to 47 km/h (a car from 11 to 36 km/h): a 20 km/h nudge leaves almost nothing */ /* (src 4, a rail scrape, counts by its energy alone) */ /* scrapes do nothing; a landing only hurts above 11 m/s */
+    return; /* a tap is not a crash. Into a wall or a post the damage fades in from 16 to 47 km/h (a car from 11 to 36 km/h): a 20 km/h nudge leaves almost nothing */ /* (src 4, a rail scrape, counts by its energy alone) */ /* scrapes do nothing; a landing only hurts above 11 m/s */
   const z = DMG.z;
   let zone = r.zone;
   if (r.src == 2) {
@@ -211,7 +211,7 @@ function dmgApply(r) {
     }
   }
   for (let i = 0; i < 5; i++) if (z[i] > 1) z[i] = 1;
-  /* (batch 27) one crash (every hit within 2 s of the last, or the whole crash movie) takes at most DMG_CRASH of the health bar: you live through four bad crashes, the fifth wrecks you */
+  /* one crash (every hit within 2 s of the last, or the whole crash movie) takes at most DMG_CRASH of the health bar: you live through four bad crashes, the fifth wrecks you */
   if (!(typeof CC != 'undefined' && CC.on) && Math.abs(C.t - DMG.lastHit) > 2) DMG.crashE = 0;
   const lim = (typeof CC != 'undefined' && CC.on ? 0.5 : DMG_CRASH) * DMG_POOL * (typeof UPG != 'undefined' ? UPG.arm : 1),
     add = Math.max(0, Math.min(E, lim - (DMG.crashE || 0)));
@@ -298,7 +298,7 @@ function dentApply(cx, cy, cz, dx, dy, dz, E) {
     R2 = 2.4 * sig * (2.4 * sig),
     ccD = typeof CC != 'undefined' && CC.on,
     depth = Math.min(ccD ? 0.5 : 0.36, (0.015 + 0.33 * Math.sqrt(E / 260e3)) * (ccD ? 1.6 : 1)),
-    hit = ++DMG.dentN; /* (batch 24: deeper in the crash cam) */
+    hit = ++DMG.dentN; /* (deeper in the crash cam) */
   for (let v = 0; v < nv; v++) {
     const o = v * 8,
       px = pf[o] / 8192,
@@ -341,7 +341,7 @@ function dentApply(cx, cy, cz, dx, dy, dz, E) {
       a = trHash(v, hit * 3 + 1) - 0.5,
       b = trHash(v, hit * 3 + 2) - 0.5,
       c = trHash(v, hit * 3 + 3) - 0.5,
-      k = Math.min(1, w * 1.4); /* (batch 23: on the road the creases are gentler) */
+      k = Math.min(1, w * 1.4); /* (on the road the creases are gentler) */
     let qx = i8[nb] / 127 + a * cr * k,
       qy = i8[nb + 1] / 127 + b * cr * k,
       qz = i8[nb + 2] / 127 + c * cr * k;
@@ -358,7 +358,7 @@ function dentApply(cx, cy, cz, dx, dy, dz, E) {
   DMG.dirty = 1;
   dmgLamps();
 }
-/* (batch 23) how deep a dent may go at a point of the body: the car must always look drivable, except while the crash cam shows a crash
+/* how deep a dent may go at a point of the body: the car must always look drivable, except while the crash cam shows a crash
    (then anything goes); the front (the model's -z end) may crumple a little more than the sides and the roof */
 function dmgCap(pz) {
   if (typeof CC != 'undefined' && CC.on) return 0.5;
@@ -388,7 +388,7 @@ function dmgSoften() {
         ml = Math.hypot(mx, my, mz) / 8192;
       if (ml < 1e-4) continue;
       const cap = pz / 8192 < -hl * 0.35 ? 0.015 : 0.008;
-      /* (batch 27: scratches, was 6 / 3 cm) */ if (ml > cap) {
+      if (ml > cap) {
         const s = cap / ml;
         f[o] = Math.round(px + mx * s);
         f[o + 1] = Math.round(py + my * s);
@@ -450,8 +450,8 @@ function dmgFx(dt) {
     s.fire = cc && (DMG.fire || DMG.wrecked) && Math.random() < 0.4 ? 1 : 0;
     s.dark = cc || st >= 3 ? 1 : 0;
   }
-} /* (batch 89) medium: light grey steam; heavy: thick dark smoke */
-/* (batch 89) heavy damage: a bumper hanging low drags on the road and throws sparks */
+} /* medium: light grey steam; heavy: thick dark smoke */
+/* heavy damage: a bumper hanging low drags on the road and throws sparks */
 function dmgSparks(dt, st) {
   if (st < 3 || !PP.length || !C.grounded || C.speed < 8 || (typeof CC != 'undefined' && CC.on)) return;
   for (const k of [5, 6]) {
@@ -466,7 +466,7 @@ function dmgSparks(dt, st) {
       sd = P.side * 0.7;
     sparkAt(C.x + fx * f + rx * sd, C.gs + 0.08, C.z + fz * f + rz * sd, -fx * 0.8, -fz * 0.8, 2, 3 + C.speed * 0.12);
   }
-} /* (batch 23: fire only in the crash cam) */
+} /* (fire only in the crash cam) */
 /* ---- the health bar (one bar for the whole car; the five zones only decide where the dents go) ---- */
 function dmgHud(c, x, y, w, u) {
   const h = u * 0.17,

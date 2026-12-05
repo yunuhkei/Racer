@@ -1,5 +1,5 @@
 'use strict';
-/* ===== batch 6: crashes that roll and flip =====
+/* ===== crashes that roll and flip =====
    THE PLAYER'S CAR becomes a free rigid body (TUM) when a crash is big enough: a heavy side hit from (or into) another car, a pole or a wall taken flat out, vaulting a guard rail, or tripping
    over a curb or the road edge while sliding sideways fast. It then has a full orientation (a 3 x 3 matrix TUM.R, model to world), a spin TUM.w and its centre of mass TUM.p, falls under gravity,
    and touches the ground with ten points (four at the sills, four at the roof, the nose and the tail): each contact pushes back with an impulse (bounce, friction) and, if it lands hard, dents that
@@ -82,12 +82,12 @@ function tumOrtho(R) {
   R[8] = R[0] * R[4] - R[1] * R[3];
 }
 /* start a tumble. w: a spin in the CAR's frame (x right: pitch, y up: yaw, z back: roll), vy: a kick upwards */
-/* (batch 27) the car only ever rolls in a crash big enough for the crash movie: at 25 m/s (56 mph) or more, and the movie starts with it; anything smaller does not roll it
+/* the car only ever rolls in a crash big enough for the crash movie: at 25 m/s (56 mph) or more, and the movie starts with it; anything smaller does not roll it
    (with the movie switched off, CC.enabled=false in the physics tests, every tumble plays as before) */
 function tumbleStart(wbx, wby, wbz, vy, why) {
   if (TUM.on || GAME.state || !CARM.body || C.shield > 0) return false;
   const big = Math.max(Math.hypot(C.vx, C.vz), TUM.preV || 0) >= 58;
-  /* (batch 54) the speed BEFORE the hit counts (a 150 mph head-on used to leave you at 50 mph, too slow to roll: no tumble at all, just a long coast) */ /* (batch 53) the car only rolls in a crash from about 130-140 mph up (it was 56 mph): these cars go 300 mph */ if (
+  /* the speed BEFORE the hit counts */ /* the car only rolls in a crash from about 130-140 mph up: these cars go 300 mph */ if (
     CC.enabled &&
     !big
   )
@@ -215,7 +215,7 @@ function tumbleStep(dt) {
     w[0] *= 7.5 / wl;
     w[1] *= 7.5 / wl;
     w[2] *= 7.5 / wl;
-  } /* (batch 53) a car is heavy: it cannot spin faster than about one turn a second (it was 14 rad/s: a pinwheel) */
+  } /* a car is heavy: it cannot spin faster than about one turn a second */
   /* the ground: each touch point below the surface gets an impulse along the up direction (bounce .2 on a hard hit) and friction along the ground */
   const P = tumPoints();
   let lift = 0,
@@ -266,7 +266,7 @@ function tumbleStep(dt) {
         vpz = C.vz + (w[0] * ry - w[1] * rx),
         vn = vpx * nx + vpy * ny + vpz * nz;
       if (vn >= 0) continue;
-      /* normal impulse: j = -(1+e) vn / (1/m + n . ((I^-1 (r x n)) x r)) */
+      /* normal impulse: j = -(1+e) vn / (1/m + n. ((I^-1 (r x n)) x r)) */
       const cx = ry * nz - rz * ny,
         cy = rz * nx - rx * nz,
         cz = rx * ny - ry * nx;
@@ -325,7 +325,7 @@ function tumbleStep(dt) {
       if (it == 0) TUM.touch[k] = 1;
     }
   if (lift > 0) p[1] += lift * 0.9;
-  if (nTouch && C.vy > 3.2) C.vy = 3.2; /* (batch 53) the ground does not launch it: a dug-in corner used to pole-vault the car 5-7 m up */
+  if (nTouch && C.vy > 3.2) C.vy = 3.2;
   {
     const wl2 = Math.hypot(w[0], w[1], w[2]);
     if (wl2 > 7.5) {
@@ -381,7 +381,7 @@ function tumbleStep(dt) {
   if (TUM.t > 0.5 && (up > 0.965 || (up > 0.9 && TUM.rest > 0.25)) && bottom >= 3 && Math.hypot(w[0], w[2]) < 1.4 && C.vy < 1.5) {
     tumbleEnd();
     return;
-  } /* (batch 54) it settles nearly flat before it drives again: it used to snap flat from up to 25 degrees */
+  }
   /* at rest on its side or roof: wait, then right it */
   if (nTouch && sp < 1.5 && wl < 1.5) TUM.rest += dt;
   else TUM.rest = Math.max(0, TUM.rest - dt * 2);
@@ -454,7 +454,7 @@ function tumbleEnd() {
 function tumbleFromCar(nx, nz, vn, E, mass) {
   if (TUM.on || vn < 13 || E < 110e3) return false;
   if (CC.enabled && E < 9e5) return false;
-  /* (batch 54) at 140 mph a scrape or a nudge (under ~100 mph closing speed) does not roll you */ const fx = Math.sin(C.yaw),
+  /* at 140 mph a scrape or a nudge (under ~100 mph closing speed) does not roll you */ const fx = Math.sin(C.yaw),
     fz = -Math.cos(C.yaw),
     rx = Math.cos(C.yaw),
     rz = Math.sin(C.yaw),
@@ -496,8 +496,7 @@ function trFlipKick(c, E) {
     lat = HIT.nx * Math.cos(c.yaw) + HIT.nz * Math.sin(c.yaw),
     lon = HIT.nx * Math.sin(c.yaw) - HIT.nz * Math.cos(c.yaw);
   c.vy = Math.max(c.vy || 0, (1.8 + 5 * k) * (0.3 + 0.7 * Math.abs(lat)));
-  /* (batch 53) only a hit in the side throws a car up and over; a hit from behind or head on used to somersault it onto its roof */ c.rr =
-    (c.rr || 0) + Math.sign(lat || 1) * Math.abs(lat) * (2 + 8 * k);
+  c.rr = (c.rr || 0) + Math.sign(lat || 1) * Math.abs(lat) * (2 + 8 * k);
   c.prr = (c.prr || 0) + Math.sign(lon || 1) * Math.abs(lon) * (0.25 + 0.7 * k);
   c.air = 1;
   c.rec = 0;
@@ -545,7 +544,7 @@ function trTumble(c, dt) {
   }
   return Math.abs(c.roll) > 0.6 || Math.abs(c.pitch) > 0.6;
 }
-/* ---- lamp posts you can knock down (batch 6) ----
+/* ---- lamp posts you can knock down ----
    Hitting a street lamp post at more than 15 km/h knocks it over instead of stopping the car: it falls the way you were going (it swings down over about 0.7 s and lies on the ground), its light goes out,
    the car loses a little speed and takes a small knock. Up to 8 fallen posts are kept (the vertex shader turns the post's own vertices: no extra draw call); one that is far behind you is stood up again. */
 const KO = {list: [], U1: new Float32Array(64), U2: new Float32Array(64), dark: new Uint8Array(65536), n: 0};
@@ -579,7 +578,7 @@ function lampHit(j, nx, nz) {
   C.vz *= k;
   C.shake = Math.min(1, C.shake + 0.25);
   C.bob = Math.min(C.bob, -0.04);
-  /* (batch 91) knocking a pole down does no damage to your car (it used to count as a crash) */ if (typeof sparkAt === 'function')
+  /* knocking a pole down does no damage to your car */ if (typeof sparkAt === 'function')
     sparkAt(L[0], L[2] + 0.6, L[1], C.vx * 0.05, C.vz * 0.05, 10, 5);
   if (typeof audioBang === 'function') audioBang(0.5);
   return true;

@@ -18,7 +18,7 @@ function evMarkers() {
     EV.card = evListCard();
   if (EV.card && EV.card.garage && !SAFE.at) EV.card = null;
 }
-/* (batch 54) DIFFICULTY: every event is EASY, MEDIUM or HARD. In races, death races and takedowns it picks the racers' cars (easy: the slow ones, up to 160 mph; medium: 160-200 mph; hard: 200 mph and up) and how hard they drive;
+/* DIFFICULTY: every event is EASY, MEDIUM or HARD. In races, death races and takedowns it picks the racers' cars (easy: the slow ones, up to 160 mph; medium: 160-200 mph; hard: 200 mph and up) and how hard they drive;
    in time trials it sets the car the medal times are made for (easy: a 124 mph car can take gold; hard: you need a 200 mph car); escapes go by their stars. Easy pays less, hard pays more. */
 const EV_DIFF = ['', 'EASY', 'MEDIUM', 'HARD'],
   EV_DCOL = ['#fff', '#3ddc84', '#ffc23a', '#ff4a3a'],
@@ -111,7 +111,7 @@ function evOfferCard(ev, fromGarage) {
     ]
   };
 }
-/* the garage card (batch 19): go inside, the events, or drive on */
+/* the garage card: go inside, the events, or drive on */
 function evListCard() {
   const nm = SAFE.at ? SAFE.at.name.toUpperCase() : 'GARAGE';
   return {
@@ -169,7 +169,7 @@ function evEventsCard() {
 function evHud(c, W_, H_, u) {
   const fs = (k, w) => (w || 700) + ' ' + Math.round(u * k) + 'px ' + UIF;
   c.save();
-  /* (batch 53) the events near you are pinned on the screen: a coloured tag with the kind of event and how far it is (they were only lights on the ground) */
+  /* the events near you are pinned on the screen: a coloured tag with the kind of event and how far it is */
   if (!EV.run && !EV.card && !GAME.state && !MENU.open && !UI.paused && !CC.on) {
     const V = R.VP,
       NM = {trial: 'TIME TRIAL', rage: 'TAKEDOWN', race: 'RACE', death: 'DEATH RACE', escape: 'ESCAPE'},
@@ -228,7 +228,7 @@ function evHud(c, W_, H_, u) {
       by = UI.mm.cy + UI.mm.r + u * 0.42;
     dLcdBox(c, bx, by, tw, u * 0.42, u * 0.06);
     dLcdText(c, t, UI.mm.cx, by + u * 0.31, u * 0.26, 'center');
-  } /* (batch 19: money on a small amber display under the map) */
+  } /* (money on a small amber display under the map) */
   EV.btns.length = 0;
   const r = EV.run;
   if (r) {
@@ -323,7 +323,7 @@ function evHud(c, W_, H_, u) {
       c.fillText(EV_DIFF[evDiff(ev)] + '  ·  ' + ev.name + '  ·  lose the police before the clock runs out', W_ / 2, u * 1.7);
     }
     c.shadowBlur = 0;
-  } /* (batch 27) QUIT EVENT lives in the pause console now */
+  } /* QUIT EVENT lives in the pause console now */
   const k = EV.card;
   if (k && !GAME.state) {
     const nc = k.cols || 2,
@@ -419,7 +419,7 @@ function evFx(quad, flat, sprite, stage) {
         if (d > 900) continue;
         const c3 = EV_FXC[ev.type] || EV_FXC.escape;
         {
-          /* (batch 53) a thin bright beam into the sky (220 m), a wider faint one round it, and a bright foot */
+          /* a thin bright beam into the sky (220 m), a wider faint one round it, and a bright foot */
           for (let k = 0; k < 44; k++) {
             const y = ev.s.y + 5 + k * 5,
               f = 1 - k / 44;
@@ -457,7 +457,7 @@ function evFx(quad, flat, sprite, stage) {
               last ? 0.3 : 0.6,
               al
             );
-        /* (batch 53) the gate is an arch: a bar of light across the road on top of the two pillars */
+        /* the gate is an arch: a bar of light across the road on top of the two pillars */
         for (let k = -6; k <= 6; k++)
           sprite(
             p.x + (p.nx * w * k) / 6,

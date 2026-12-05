@@ -1,5 +1,7 @@
 > **This is the Racer game's own repository** (moved out of `trading-bot`, with its history). Build: `npm install` once, then `python3 build.py` (writes `Racer_Prototype.html` here, minified). Tests: `node tests/<name>.js` (they open `Racer_Prototype.html` from here; `RFILE=<file>` to test another build). Older notes below still say `racer/...` for these same files.
 
+> **Cleanup (after the move)**: the seven biggest source files are split into named parts at top-level boundaries (`22_build1_kit` ... `22_build7_queries`, `60_traffic1_cars`/`2_collide`/`3_spawn`, `70_carmesh1_body`/`2_parts`/`3_wheels`, `20_map1_world`/`2_roads`, `69_racers1_drive`/`2_field`/`3_killcam`, `74_story1_script`/`2_logic`, `68_events1_defs`/`2_run`/`3_ui`); the build joins them in name order, so a part's number keeps its place. The code comments no longer carry the "(batch N)" tags or the "it used to..." history (this file and the git log keep that history); comments that explain how the code works now stay. Both steps proven code-identical (Terser output, comments stripped, byte for byte).
+
 # Racer prototype
 
 A free-roam arcade racer in **one self-contained HTML file** (`Racer_Prototype.html`, no libraries, no network).

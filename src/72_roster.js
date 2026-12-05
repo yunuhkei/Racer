@@ -1,7 +1,7 @@
 'use strict';
 /* ===== the cars: 30 made-up supercars, each in the spirit of a real one ===== */
 /* None of these is a real car or carries a real name. Each is a body made by cgBuild (70_carmesh.js) from a few numbers, and each drives like the kind of car it is inspired by:
-   `real` holds the figures of that kind of car (power hp, mass kg, which wheels drive, top speed km/h, 0-100 km/h seconds, best lateral g, braking distance from 100 km/h in m) and carHandling()
+   `real` holds the figures of that kind of car (power hp, mass kg, which wheels drive, top speed km/h, 0-100 km/h seconds, best lateral g, braking distance from 100 km/h in m) and carHandling
    turns them into the handling numbers (see below). The first car is the reference: every number in HND (40_car.js) is exactly what it was, so it drives as before. */
 const CARSEL = {cur: 0};
 const CARARCH = {
@@ -792,7 +792,7 @@ const CAR_EXTRA = {
   h2: {grille: 'horseshoe', chromeTrim: 1, shark: 1, gills: 1, int: [34, 28, 24]},
   h3: {drl: 1, canards: 1, buttress: 1, int: [22, 22, 24]}
 };
-/* BATCH 4: A FACE AND A TAIL OF ITS OWN FOR EVERY CAR. No two cars share the pair (head lamps, tail lamps), and each has its own nose and tail SHAPE and its own amount of crease:
+/* A FACE AND A TAIL OF ITS OWN FOR EVERY CAR. No two cars share the pair (head lamps, tail lamps), and each has its own nose and tail SHAPE and its own amount of crease:
    h head lamps (round, oval, slit, led, pop, twin, blade, tri, box), t tail lamps (bar, round, quad, slit, wide, ring, vert, dots, slim, slash, block),
    n = [noseP, capF, noseDrop]: how the nose closes in plan (1.3 a pointed wedge ... 8 a blunt brick), how far back the closing starts, how thin the tip is; r = the same three for the tail (a big tailP with a short cap is a
    cut-off Kamm tail), q the shoulder (4.5 soft and round ... 11 a box section), k how hard the creases are shaded (0-1), c the depth of the character line on the flank, sp a spine down the bonnet (m),
@@ -829,7 +829,7 @@ const CAR_STYLE = {
   h2: {h: 'box', t: 'wide', n: [3.6, 0.4, 0.4], r: [2.8, 0.55, 0.32], q: 4.6, k: 0.5, c: 0.8, f: 1},
   h3: {h: 'led', t: 'slit', n: [2, 0.6, 0.2], r: [4.5, 0.35, 0.42], q: 5.5, k: 0.75, c: 1.4, f: 3}
 };
-/* ===== (batch 53) THE MARQUES: Ferrari-, Lamborghini-, Porsche-, BMW- and Bugatti-like cars each get their own silhouette, and a BMW-like family and a Bugatti-like fastest car are added =====
+/* ===== THE MARQUES: Ferrari-, Lamborghini-, Porsche-, BMW- and Bugatti-like cars each get their own silhouette, and a BMW-like family and a Bugatti-like fastest car are added =====
    Made-up names, real kinds: every car is modelled on a real one (`like`) and shaped by what makes that make recognisable from behind and from the side:
    PORSCHE (Kestrel): round lamps, one long fastback, a full-width tail bar; FERRARI (Cavallo): round quad tail lamps, flying buttresses, side gills, a long low rear deck;
    LAMBORGHINI (Toro): cab-forward wedge, flat roof, hexagonal / Y-shaped lamps, sharp creases; BMW (Baron): notchback coupe, twin round lamps, two kidney grilles, L tail lamps;
@@ -1029,7 +1029,7 @@ const MARQUE = {
     gw: 0.66,
     gt: 0.5
   }
-}; /* (batch 53) curvier: round shoulders, swollen hips, a soft rounded nose and tail, a domed cabin, almost no hard creases */
+}; /* curvier: round shoulders, swollen hips, a soft rounded nose and tail, a domed cabin, almost no hard creases */
 for (const d of CAR_ROSTER) {
   const m = MARQUE[d.id];
   if (m) Object.assign(d.spec, m);
@@ -1071,7 +1071,7 @@ for (const d of CAR_ROSTER) {
   }
 }
 for (const d of CAR_ROSTER)
-  if (d._late) Object.assign(d.spec, d._late); /* (batch 53) the Bugatti-like car keeps its own lamps, nose and tail over the style table */
+  if (d._late) Object.assign(d.spec, d._late); /* the Bugatti-like car keeps its own lamps, nose and tail over the style table */
 /* ---------------- handling from the real figures ---------------- */
 /* Everything is measured against the first car, so it keeps exactly the old numbers. Top speed, acceleration, grip, braking and agility come from the figures; the drive layout changes how the tail behaves:
    all-wheel drive grips more and slides less, front-engine rear-drive cars light up the rear tyres under power (the more power for the weight, the more), mid-engine cars turn in sharply and let go suddenly. */
@@ -1087,7 +1087,7 @@ const HND0 = Object.assign({}, HND, {
   driftFric: HND.driftFric * 0.85,
   respondDrift: HND.respondDrift * 0.62,
   driftRelease: HND.driftRelease * 0.7
-}); /* (batch 53) drifts slide out further (a bigger angle at speed, less grip in the slide) and settle back more smoothly (a softer yaw response, a gentler release) */
+}); /* drifts slide out further (a bigger angle at speed, less grip in the slide) and settle back more smoothly (a softer yaw response, a gentler release) */
 const CAR_REF = {hp: 443, kg: 1530, top: 308, t100: 3.7, lat: 1.05, brk: 34, wb: 2.45};
 function carHandling(def) {
   const r = def.real,
@@ -1097,7 +1097,7 @@ function carHandling(def) {
   Object.assign(HND, B);
   const comp = x => 1 + (x - 1) * 0.75,
     vm = r.top / (CAR_REF.top * 0.9 * (0.997 - 0.000286 * r.top)),
-    /* (batch 53) TRUE TOP SPEED: every car reaches the top speed of the car it is modelled on (it was compressed: the 490 km/h car did 330); the drag leaves about 90 % of vmax, hence the .9 */ ac =
+    /* TRUE TOP SPEED: every car reaches the top speed of the car it is modelled on; the drag leaves about 90 % of vmax, hence the .9 */ ac =
       Math.pow(CAR_REF.t100 / r.t100, 0.8),
     gr = Math.pow(r.lat / CAR_REF.lat, 0.9),
     br = Math.pow(CAR_REF.brk / r.brk, 0.9),
@@ -1138,10 +1138,10 @@ function carHandling(def) {
     HND.driftFric = B.driftFric * 1.05;
     HND.powerOS = 0;
     HND.respondDrift = B.respondDrift * 0.9;
-  } /* (batch 52) front-wheel drive: it understeers and straightens up, the tail does not step out on power */
-  /* (batch 52) the body leans and pitches by how tall and heavy the car is: a supercar sits flat, an SUV rolls and dives (it was one number for every car) */
+  } /* front-wheel drive: it understeers and straightens up, the tail does not step out on power */
+  /* the body leans and pitches by how tall and heavy the car is: a supercar sits flat, an SUV rolls and dives */
   HND.rollK = _cl(Math.pow((S.H || 1.3) / 1.3, 1.3) * Math.pow(r.kg / 1500, 0.3), 0.55, 1.9);
-  upgApply(def); /* (batch 20: the car's upgrades) */
+  upgApply(def); /* (the car's upgrades) */
   return HND;
 }
 /* make car number i the car: body and handling */

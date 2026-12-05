@@ -208,7 +208,7 @@ function roadAt(x, z, yh) {
 }
 /* ground height under a point (road surface if on a road at that level, else terrain) */
 /* RQ.cb = 1 when the spot is up on a sidewalk (behind a curb) */
-/* (batch 27) RQ.soft: the car's wheels (gw in 40_car.js) take the curb as a gentle 1 m ramp, and no curb at all on another road's asphalt (a junction), so the car rolls onto a sidewalk with only a rumble */
+/* RQ.soft: the car's wheels (gw in 40_car.js) take the curb as a gentle 1 m ramp, and no curb at all on another road's asphalt (a junction), so the car rolls onto a sidewalk with only a rumble */
 const RQS = {soft: 0};
 function groundAt(x, z, yh) {
   const ty = terrainH(x, z);
@@ -230,8 +230,8 @@ function groundAt(x, z, yh) {
         y += CURB_H * RQ.mm * Math.min(1, dm / (RQS.soft ? 1.25 : 0.05));
         if (RQ.mm > 0.5) RQ.cb = 1;
       }
-    } /* (batch 33) the raised median: a gentle 1.25 m ramp for the wheels (RQS.soft; a curb's is 1 m, the median gets more because the car crosses two of them in a row), a rumble like a curb */
-    y += rampAt(x, z); /* (batch 54) the ramps in town (58_city.js) */
+    } /* the raised median: a gentle 1.25 m ramp for the wheels (RQS.soft; a curb's is 1 m, the median gets more because the car crosses two of them in a row), a rumble like a curb */
+    y += rampAt(x, z); /* the ramps in town (58_city.js) */
     if (y > ty - 2.2) {
       RQ.on = 1;
       return y;

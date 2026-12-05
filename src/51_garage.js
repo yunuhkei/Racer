@@ -18,7 +18,7 @@ const CAR_PAINTS = [
   _PT([64, 66, 70], 3)
 ];
 /* FOR NOW EVERY CAR IS UNLOCKED (CAR_ALL_DEFAULT): the game starts with all 30 open. The earning system will switch this off and call carUnlock(id) as cars are earned. */
-const CAR_ALL_DEFAULT = false; /* batch 10: cars are bought with money; the switch in the menu still opens them all, for testing */
+const CAR_ALL_DEFAULT = false; /* cars are bought with money; the switch in the menu still opens them all, for testing */
 const CAROWN = {owned: {cc_h_warden: true}, all: CAR_ALL_DEFAULT, color: {}, key: 'racer.cars'};
 const MENU = {open: 0, i: 0, t: 0, btns: [], pi: 0};
 function carLoad() {
@@ -26,10 +26,10 @@ function carLoad() {
   try {
     j = JSON.parse(localStorage.getItem(CAROWN.key) || 'null');
   } catch (e) {}
-  /* (batch 71) THE CAR LADDER: a save from before it is reset once to the Warden (it held the free Kestrel S, and cars bought at the old prices), with the test switch off */
+  /* THE CAR LADDER: a save from before it is reset once to the Warden, with the test switch off */
   if (j) {
     const v2 = (j.prog | 0) >= 2 || !(j.owned && j.owned.k1);
-    /* (batch 77) a save written in batches 71-76 had no prog mark either: it never owns the free Kestrel S, so it is kept (only a save from before the ladder is reset) */ if (
+    /* a save written in batches 71-76 had no prog mark either: it never owns the free Kestrel S, so it is kept (only a save from before the ladder is reset) */ if (
       v2 &&
       j.owned
     )
@@ -49,7 +49,7 @@ function carLoad() {
   }
   if (typeof STORY != 'undefined' && STORY.cars)
     for (const id in STORY.cars) if (CAR_ROSTER.some(d => d.id === id)) CAROWN.owned[id] = true;
-  /* (batch 77) a save from before the fix kept the car you drove BEFORE your newest story car: you are put in the story car once (if it is the faster one) */
+  /* a save from before the fix kept the car you drove BEFORE your newest story car: you are put in the story car once (if it is the faster one) */
   if (j && !j.f77 && typeof STORY != 'undefined' && STORY.car && CAROWN.owned[STORY.car]) {
     const si = carIndex(STORY.car);
     if (CAR_ROSTER[si] && CAR_ROSTER[si].id == STORY.car && carRank(si) > carRank(CARSEL.cur)) CARSEL.cur = si;
@@ -57,7 +57,7 @@ function carLoad() {
   if (!carOwned(CARSEL.cur)) CARSEL.cur = carIndex('cc_h_warden');
   carSave();
 }
-/* (batch 71) THE CAR LADDER: every car has a rank, slowest to fastest (top speed, nudged by 0-100 km/h). You may buy a car up to TWO rungs above the best car you own; the rest are LOCKED.
+/* THE CAR LADDER: every car has a rank, slowest to fastest (top speed, nudged by 0-100 km/h). You may buy a car up to TWO rungs above the best car you own; the rest are LOCKED.
    (and no higher than two rungs per event you have won). Prices climb with the rank (2,500 + 18 x rank^2: about 4,500 for the 3rd car, 19,000 for the 30th, 59,000 for the fastest). Everything you are given counts the same way (the story's cars). */
 let _CR = null;
 function carRanks() {
@@ -88,7 +88,7 @@ function carWins() {
   return n;
 }
 const carCap = () => 2 * carWins();
-/* (batch 74) THE STORY TIERS: the ladder is cut into five tiers, one per chapter. The best car of each tier is a STORY CAR: never for sale, it is the prize at the end of its chapter
+/* THE STORY TIERS: the ladder is cut into five tiers, one per chapter. The best car of each tier is a STORY CAR: never for sale, it is the prize at the end of its chapter
    (1 Surge Sport, 2 Kestrel RS, 3 Nightshade Super, 4 Stag Zero, 5 Veyra, the best car in the game). The other cars of a tier can be bought once you have reached its chapter. */
 const CAR_EXCL = {cc_n_nitro: 1, k3: 2, cc_h_widow: 3, s2: 4, h2: 5},
   CAR_TIER_TOP = [10, 21, 34, 45, 56];
@@ -124,7 +124,7 @@ function carSave() {
         f77: 1,
         prog: 2
       })
-    ); /* (batch 77) prog:2 was never written, so every visit read the save as one from before the ladder and reset the garage to the Warden */
+    ); /* prog:2 was never written, so every visit read the save as one from before the ladder and reset the garage to the Warden */
   } catch (e) {}
 }
 const carOwned = i => CAROWN.all || !!CAROWN.owned[CAR_ROSTER[i].id];
@@ -153,7 +153,7 @@ function carStats(d) {
     ['BRAKES', _cl((41 - r.brk) / 18, 0.05, 1), I ? Math.round(r.brk * 0.933 * 3.281) + ' ft from 60' : Math.round(r.brk) + ' m from 100'],
     ['LIGHTNESS', _cl((2000 - r.kg) / 1500, 0.05, 1), fmtMass(r.kg)]
   ];
-} /* (batch 21: miles or kilometres) */
+} /* (miles or kilometres) */
 const DRV = {RR: 'rear-engine RWD', MR: 'mid-engine RWD', FR: 'front-engine RWD', AWD: 'AWD', RWD: 'RWD'};
 function menuOpen() {
   if (MENU.open) return;
@@ -183,7 +183,7 @@ function menuClose() {
     return;
   }
   menuCloseNow();
-} /* (batch 19: out of the garage through the fade) */
+} /* (out of the garage through the fade) */
 function menuCloseNow() {
   if (!MENU.open) return;
   MENU.garage = null;
@@ -252,7 +252,7 @@ function menuUnlockAll() {
   carSave();
 }
 /* the camera: round the car, a little above */
-/* (batch 21) it turns slowly round the car until you drag: then it goes where you drag it (round and up and down; the mouse wheel moves it in and out) */
+/* it turns slowly round the car until you drag: then it goes where you drag it (round and up and down; the mouse wheel moves it in and out) */
 function menuCam(dt) {
   MENU.t += dt;
   if (!MENU.userCam) MENU.camA = MENU.t * 0.42 + 0.7;
@@ -317,7 +317,7 @@ function menuLayout(W_, H_, u) {
       MENU.tab = 1;
     });
     add('close', x0 + (bw + m) * 2, y, bw, u * 0.5, () => menuClose());
-  } /* (batch 20: UPGRADES, in a garage) */ else {
+  } /* (UPGRADES, in a garage) */ else {
     const bw = (iw - m) / 2;
     add('select', x0, y, bw, u * 0.5, () => menuChoose());
     add('close', x0 + bw + m, y, bw, u * 0.5, () => menuClose());
@@ -349,7 +349,7 @@ function menuDraw(c, W_, H_, u) {
       mw = c.measureText(mt).width + u * 0.5;
     dLcdBox(c, u * 0.3, u * 0.95, mw, u * 0.46, u * 0.07);
     dLcdText(c, mt, u * 0.55, u * 0.95 + u * 0.33, u * 0.26);
-  } /* (batch 21: your money under the garage name) */
+  } /* (your money under the garage name) */
   const x0 = L.x0,
     fs = (f, w) => (w || 700) + ' ' + Math.round(u * f) + 'px ' + UIF;
   c.fillStyle = '#fff';

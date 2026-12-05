@@ -1,6 +1,6 @@
 'use strict';
 /* ===== math, noise, small helpers (no per-frame allocation in anything the game loop calls) ===== */
-/* (batch 27) the UI fonts, embedded by build.py: RUI = Barlow Condensed (600, 700, 800, 800 italic), RLCD = Share Tech Mono; loaded at once so the canvas HUD can use them */
+/* the UI fonts, embedded by build.py: RUI = Barlow Condensed (600, 700, 800, 800 italic), RLCD = Share Tech Mono; loaded at once so the canvas HUD can use them */
 const UIF = '"RUI","Barlow Condensed","Arial Narrow",-apple-system,Roboto,sans-serif',
   LCDF = '"RLCD","Share Tech Mono",ui-monospace,Menlo,monospace';
 try {
@@ -235,7 +235,7 @@ function laneInfo(hw, style) {
   return {x0, nl, lw: (hw - EDGE_IN - x0) / nl, div};
 }
 
-/* (batch 53) the big HUD text treatment: slanted heavy italic, a dark outline, a light-to-colour fill and a glow, like a racing game (it was plain white text with a soft shadow) */
+/* the big HUD text treatment: slanted heavy italic, a dark outline, a light-to-colour fill and a glow, like a racing game */
 function fxText(c, t, x, y, px, col, al, glow) {
   c.save();
   c.textAlign = al || 'center';
@@ -244,7 +244,7 @@ function fxText(c, t, x, y, px, col, al, glow) {
   c.miterLimit = 2;
   c.translate(x, y);
   c.transform(1, 0, -0.16, 1, 0, 0);
-  /* (batch 82) no glow and no blur: a crisp dark outline and a hard drop shadow (the coloured glow and the soft shadow read as a haze round every word) */
+  /* no glow and no blur: a crisp dark outline and a hard drop shadow (the coloured glow and the soft shadow read as a haze round every word) */
   c.lineWidth = Math.max(2, px * 0.14);
   c.strokeStyle = 'rgba(0,0,0,.55)';
   c.strokeText(t, px * 0.03, px * 0.05);
@@ -253,4 +253,4 @@ function fxText(c, t, x, y, px, col, al, glow) {
   c.fillStyle = col || '#fff';
   c.fillText(t, 0, 0);
   c.restore();
-} /* (batch 82) a flat colour (the white-to-colour fade read as a glow too) */
+} /* a flat colour (the white-to-colour fade read as a glow too) */

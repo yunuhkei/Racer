@@ -1,11 +1,10 @@
 'use strict';
-/* ===== the DASHBOARD look (batch 19): the HUD, the pause console and the garage door, drawn on the HUD canvas =====
+/* ===== the DASHBOARD look: the HUD, the pause console and the garage door, drawn on the HUD canvas =====
    The HUD is a car's instrument cluster: an analog speedometer (bottom left; its needle springs and settles, the scale fits the car's top speed, the face glows amber on nitro),
    two small gauges for health and nitro, a hazard-light button for pause (top right), the minimap in a chrome bezel, ribbed pedals for gas and brake that tilt down when pressed,
    a round metal DRIFT button, and nitro under a red flip-up guard.
    PAUSE opens a centre console that rises from the bottom: an amber trip-computer screen, a big round DRIVE button (resume), rocker switches with green lights (FPS, assist),
-   two clicky knobs (graphics, sky) and push keys (garage, map, reset car). Everything that used to sit along the top right lives here now.
-   GARAGE: cars are changed inside a garage. Park on the pad of a garage you own and ENTER GARAGE; the screen fades and you are inside (the car menu). The pause console's GARAGE key
+   two clicky knobs (graphics, sky) and push keys (garage, map, reset car). Park on the pad of a garage you own and ENTER GARAGE; the screen fades and you are inside (the car menu). The pause console's GARAGE key
    takes you in when you are on the pad, otherwise it sets the route to the nearest garage you own. */
 const DASH = {
   amber: '#ffad1f',
@@ -100,7 +99,7 @@ function dashLayout(add, w, h, u, m) {
     '#ff3b2b',
     {guard: 1}
   );
-  /* (batch 53) steering arrows, an option: two big keys either side of the middle at the bottom */
+  /* steering arrows, an option: two big keys either side of the middle at the bottom */
   {
     const aw = u * 1.15,
       ah = u * 1.05,
@@ -108,8 +107,8 @@ function dashLayout(add, w, h, u, m) {
       ax = m;
     add('arL', '', ax, ay, aw, ah, v => {}, '#e9e6dc', {arrow: -1});
     add('arR', '', ax + aw + u * 0.14, ay, aw, ah, v => {}, '#e9e6dc', {arrow: 1});
-  } /* (batch 53) on the left, bottom */
-  /* (batch 53) the speedometer is only numbers now, above the arrow keys at the bottom centre (the dial is gone); the health and nitro gauges move into its corner */
+  } /* on the left, bottom */
+  /* the speedometer is only numbers now, above the arrow keys at the bottom centre (the dial is gone); the health and nitro gauges move into its corner */
   const R = u * 1.2,
     rw = u * 1.9,
     rh = u * 0.62;
@@ -143,13 +142,13 @@ function dKey(c, x, y, w, h, r, down, top, bot) {
   }
   c.restore();
   return d;
-} /* (batch 54) keys in the cards and the console are see-through holo keys (a coloured key keeps its colours) */
+} /* keys in the cards and the console are see-through holo keys (a coloured key keeps its colours) */
 function dLcdBox(c, x, y, w, h, r) {
   c.save();
   c.fillStyle = 'rgba(4,10,14,.55)';
   rr(c, x, y, w, h, r);
   c.fill();
-  /* (batch 54) see-through like the holo panels */ c.strokeStyle = 'rgba(255,173,31,.18)';
+  /* see-through like the holo panels */ c.strokeStyle = 'rgba(255,173,31,.18)';
   c.lineWidth = 1;
   rr(c, x + 0.5, y + 0.5, w - 1, h - 1, r);
   c.stroke();
@@ -473,7 +472,7 @@ function dashDraw(c, W_, H_, u) {
   dashGauge(c, G.x, G.y1, G.w, G.h, hp, 'HEALTH', hp > 0.3 ? DASH.ink : DASH.red, hp < 0.3);
   dashGauge(c, G.x, G.y2, G.w, G.h, C.nos, 'NITRO', DASH.amber, UI.nosFlash > C.t);
   dashMapRing(c, UI.mm);
-  /* (batch 89) the damage stage over the health gauge, and the WEAK CAR warning */
+  /* the damage stage over the health gauge, and the WEAK CAR warning */
   {
     const st = typeof dmgStage == 'function' ? dmgStage(hp) : 0;
     if (st > 0 && !CC.on) {
@@ -517,7 +516,7 @@ function dashDraw(c, W_, H_, u) {
     c.globalAlpha = C.laneOn ? 1 : 0.35;
     dLcdText(c, 'LANE', lx + lw / 2, ly + lh * 0.74, lh * 0.62, 'center');
     c.restore();
-  } /* (batch 22: bright while lane assist is steering) */
+  } /* (bright while lane assist is steering) */
   for (const b of UI.btn) {
     if (b.arrow) {
       if (IN.arrows) dashArrow(c, b, u);
@@ -533,7 +532,7 @@ function dashToast(c, W_, H_, u, msg, al) {
   c.globalAlpha = al;
   fxText(c, msg, W_ / 2, H_ * 0.52, u * 0.42, '#ffc23a', 'center', 'rgba(255,150,30,.55)');
   c.restore();
-} /* (batch 53) in the game's big text style (it was a monospace LCD box) */
+} /* in the game's big text style */
 
 /* ================= the pause console ================= */
 const PAUSE = {btns: [], k: {gfx: 0, sky: 0}, ka: {gfx: 0, sky: 0}};
@@ -593,7 +592,7 @@ function pauseLayout(W_, H_, u) {
       },
       {rocker: 1, lw: rw}
     )
-  ); /* (batch 22: 'assist' is the auto gas; LANE is lane assist) */
+  ); /* ('assist' is the auto gas; LANE is lane assist) */
   const ky = L.left.y + L.left.h - u * 0.62,
     kw = (L.left.w - u * 0.3 * 2) / 3;
   (EV.run ? ['quit', 'map', 'reset'] : ['garage', 'map', 'reset']).forEach((id, i) =>
@@ -795,7 +794,7 @@ function pauseDraw(c, W_, H_, u) {
       }
       c.textAlign = 'center';
       c.fillText(tx, b.x + b.w / 2, b.y + b.h + u * 0.24);
-    } /* (batch 55) labels shrink to fit their slot (six switches now) */ else if (b.key) {
+    } /* labels shrink to fit their slot (six switches now) */ else if (b.key) {
       const d = dKey(c, b.x, b.y, b.w, b.h, u * 0.1, pr(b.id));
       c.fillStyle = b.id == 'reset' || b.id == 'quit' ? '#ff8a70' : DASH.ink;
       c.font = dFont(u * 0.19, 700);

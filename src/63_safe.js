@@ -2,7 +2,7 @@
 /* ===== safe houses, the economy hooks (a stub), and what happens when you are wrecked or busted ===== */
 /* THE MONEY SYSTEM IS NOT DECIDED. Nothing here invents a price or a payout: ECON is a set of hooks that do nothing yet, SAFE.price is null (unknown) for every house but the free first one, and
    repairs cost nothing. Once there are numbers, fill in SAFE.price[id], ECON.money, ECON.buy and ECON.repairCost; the game already calls them at the right moments. */
-/* MONEY (batch 10): you start with 5,000. Events pay (68_events.js); cars cost money in the car menu (a price from the car's top speed: 1,500 + 6 x (top - 240 km/h)^2, the Kestrel S is free);
+/* MONEY: you start with 5,000. Events pay (68_events.js); cars cost money in the car menu (a price from the car's top speed: 1,500 + 6 x (top - 240 km/h)^2, the Kestrel S is free);
    garages other than the first cost 15,000 (stop on the pad of a locked one); repairs are free; BUSTED costs 8 % of your money (at most 10,000). Saved in localStorage. */
 const ECON = {
   money: 5000,
@@ -46,7 +46,7 @@ const ECON = {
     const r = carRank(i);
     if (r == 0) return 0;
     return Math.round((2500 + 18 * r * r) / 500) * 500;
-  } /* (batch 71) by the car's rank on the ladder (51_garage.js) */,
+  } /* by the car's rank on the ladder (51_garage.js) */,
   buyCar(id) {
     const p = this.carPrice(id);
     if (this.money < p) return false;
@@ -81,7 +81,7 @@ function safeInit() {
       hl = 4.6,
       hw = 4.4,
       cx = s.x + dx * 3.2,
-      cz = s.z + dz * 3.2; /* (batch 27) the pad is the bay inside the garage building */
+      cz = s.z + dz * 3.2; /* the pad is the bay inside the garage building */
     /* pad axes: along the door direction (dd) and along the wall (t) */
     s.dd = [dx, dz];
     s.t = [s.cs, s.sn];
@@ -142,7 +142,7 @@ function safeToast(t, sec, evMsg) {
   if (EV.run && !evMsg) return;
   SAFE.msg = t;
   SAFE.msgT = sec || 2.6;
-} /* (batch 27) mid-event, nothing pops up but the event's own messages */
+} /* mid-event, nothing pops up but the event's own messages */
 /* is the car on the pad, and slow enough? */
 function safeOnPad(s) {
   const dx = C.x - s.pad.x,
@@ -152,7 +152,7 @@ function safeOnPad(s) {
   return Math.abs(a) < s.pad.hl - 0.4 && Math.abs(b) < s.pad.hw - 0.4 && Math.abs(C.y - s.y) < 2.5;
 }
 /* called every fixed step: servicing while parked on a pad */
-/* drive-through repair (batch 7): inside the bay of a repair shop the car is fixed at once (body, dents, parts, lamps, tyres), at any speed; once per pass */
+/* drive-through repair: inside the bay of a repair shop the car is fixed at once (body, dents, parts, lamps, tyres), at any speed; once per pass */
 function repairStep(dt) {
   if (GAME.state || TUM.on) return;
   for (const p of REPAIRS) {
@@ -176,7 +176,7 @@ function repairStep(dt) {
     C.flatT = 0;
     C.nos = 1;
     SAFE.rpT = 1.2;
-    /* (batch 27: a repair shop fills the nitro too) */ SAFE.repairs = (SAFE.repairs || 0) + 1;
+    /* (a repair shop fills the nitro too) */ SAFE.repairs = (SAFE.repairs || 0) + 1;
     safeToast(hurt ? 'REPAIRED' : 'ALL GOOD', 2);
     if (hurt && typeof sparkAt === 'function') for (let k = 0; k < 3; k++) sparkAt(C.x, C.y + 1, C.z, 0, 0, 8, 3);
   }
@@ -242,7 +242,7 @@ function gameEnd(state, msg) {
 }
 function gameWrecked() {
   gameEnd(1, EV.run && (C.t - (C.hitByT ?? -9) < 2.5 || (CC.tdn && C.t - (CC.crashT ?? -99) < 12)) ? 'TAKEN DOWN' : 'WRECKED');
-} /* (batch 53) a racer put you out: say so */
+} /* a racer put you out: say so */
 function gameBusted() {
   gameEnd(2, 'BUSTED');
 }
@@ -280,7 +280,6 @@ function gameRespawn() {
   safeToast('Back at ' + (s ? s.name : 'the garage'), 3);
 }
 /* inputs are taken away while the end screen runs */
-/* (batch 26) brake only while still rolling forward: held at a stop, the brake pedal is reverse, so the car used to back away on the WRECKED/BUSTED screen; once stopped the handbrake holds it */
 function gameLockInputs() {
   const f = C.vx * Math.sin(C.yaw) - C.vz * Math.cos(C.yaw);
   IN.thr = 0;
@@ -359,7 +358,7 @@ function safeHud(c, W_, H_, u) {
     c.fillText('slow down to use the garage', W_ * 0.5, H_ * 0.62);
     c.restore();
   }
-  if (SAFE.msgT > 0) dashToast(c, W_, H_, u, SAFE.msg, Math.min(1, SAFE.msgT * 1.5)); /* (batch 19: an amber trip-computer line) */
+  if (SAFE.msgT > 0) dashToast(c, W_, H_, u, SAFE.msg, Math.min(1, SAFE.msgT * 1.5)); /* (an amber trip-computer line) */
   /* wrecked / busted screen */
   if (GAME.state) {
     const k = Math.min(1, GAME.t / 1.2),

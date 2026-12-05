@@ -54,7 +54,7 @@ const COPD = {
     passV: 53.64,
     thr: [0, 25, 70, 140, 250, 400]
   },
-  /* (batch 63) the HARD difficulty's police */
+  /* the HARD difficulty's police */
   brutal: {
     name: 'Brutal',
     top: 92,
@@ -104,7 +104,7 @@ const COPD = {
     thr: [0, 22, 60, 120, 220, 350]
   }
 };
-/* WHAT EACH STAR ADDS (batch 3; the difficulty presets above set the speeds, the number of chasers and how often they ram):
+/* WHAT EACH STAR ADDS (the difficulty presets above set the speeds, the number of chasers and how often they ram):
    1 a couple of patrol cars follow you, no contact; 2 more cars and they RAM you (interceptors join); 3 PIT manoeuvres (they aim at your rear quarter), bigger roadblocks (4 cars across, 5 at four stars, 6 at five; one fewer on Forgiving, which leaves a gap; fewer on a narrow road);
    4 a HELICOPTER with a spotlight follows you (it always knows where you are) and SPIKE STRIPS are laid on the road ahead; 5 SWAT trucks block, two or three helicopters, near-constant PIT
    attempts, roadblocks of 6 with heavy trucks. types: the police vehicles that chase at that level (4 patrol, 20 interceptor, 21 SUV, 22 SWAT truck). */
@@ -115,17 +115,17 @@ const STARS = [
   {types: [4, 20, 21], pit: 1, block: 4, heli: 0, spikes: 0, ramMul: 0.85},
   {types: [20, 21, 4], pit: 1, block: 5, heli: 1, spikes: 1, ramMul: 0.7},
   {types: [20, 21, 4], pit: 1, block: 6, heli: 2, spikes: 1, ramMul: 0.4}
-]; /* (batch 68) the helicopter is back at four stars (two at five), and it drops spike strips ahead of you */
-/* (batch 67) police per star (the difficulty picks within it): 1 star 1-2 cars, 2 stars 2-4, 3 stars 4-5, 4 stars 5, a SWAT truck and the helicopter (batch 68), 5 stars 5-6, two SWAT trucks and two helicopters */
+]; /* the helicopter is back at four stars (two at five), and it drops spike strips ahead of you */
+/* police per star (the difficulty picks within it): 1 star 1-2 cars, 2 stars 2-4, 3 stars 4-5, 4 stars 5, a SWAT truck and the helicopter, 5 stars 5-6, two SWAT trucks and two helicopters */
 const COP_SWAT = [0, 0, 0, 0, 1, 2];
-/* (batch 27) LOCK-ON: cops have to be close to see you (a crime counts only with a cop within 60 m, or 120 m in clear sight; a patrol notices you the same way), but once they
+/* LOCK-ON: cops have to be close to see you (a crime counts only with a cop within 60 m, or 120 m in clear sight; a patrol notices you the same way), but once they
    are after you they always know where you are while any police car (chasing, wrecked or in a roadblock) is within a mile (COP_LOCK); reinforcements come only while one is within
    600 m. Put a mile between you and the nearest one and within about 5 s the heat is gone. */
 const COP_LOCK = 560,
   COP_SEE = 190,
   COP_NEAR = 60,
-  COP_ZR = 402; /* (batch 69) COP_ZR: the SEARCH AREA, a circle half a mile across round the last place they saw you (drawn on the map) */
-/* (batch 53) lock-on was a whole mile (they always knew where you were); now 560 m, then they drive to the last place they saw you; they see further in clear sight (190 m) */
+  COP_ZR = 402; /* COP_ZR: the SEARCH AREA, a circle half a mile across round the last place they saw you (drawn on the map) */
+/* lock-on was a whole mile (they always knew where you were); now 560 m, then they drive to the last place they saw you; they see further in clear sight (190 m) */
 /* the call that goes out with a crime: when and where it happened (for 20 s they know you are near there; reinforcements are sent there for 15 s) */
 function copCall() {
   COP.callT = 0;
@@ -183,7 +183,7 @@ function copTrigger(level, why, keep) {
   if (COP.crimes.length > 40) COP.crimes.shift();
   const t = COP.D.thr;
   if (COP.w < t[level] + 1) COP.w = t[level] + 1;
-  else if (!keep) COP.w += (t[Math.min(5, level + 1)] - t[level]) * 0.3; /* keep (batch 70): it holds the stars you have but adds nothing */
+  else if (!keep) COP.w += (t[Math.min(5, level + 1)] - t[level]) * 0.3; /* keep: it holds the stars you have but adds nothing */
   if (COP.w > t[5] * 1.3) COP.w = t[5] * 1.3;
   const L = copLevelOf();
   if (L > COP.heat) {
@@ -194,7 +194,7 @@ function copTrigger(level, why, keep) {
   copCall();
 }
 /* how fast a chaser may go: it matches you (a little more), never less than the difficulty's top, and gets a boost the further behind it falls, so it keeps coming */
-/* how fast a police car can go (batch 5): its own top speed, the difficulty's top (Forgiving 58 m/s, 130 mph) times its type (interceptor 1.25, SUV 0.95, SWAT truck 0.8). They no longer match your speed: a fast car
+/* how fast a police car can go: its own top speed, the difficulty's top (Forgiving 58 m/s, 130 mph) times its type (interceptor 1.25, SUV 0.95, SWAT truck 0.8). They no longer match your speed: a fast car
    driven flat out pulls away, and out of sight you lose them. Within 45 m and in sight one may push a little past it to make a ram. */
 function copTop(c) {
   const D = COP.D;
@@ -284,9 +284,9 @@ function copHorizon(c) {
   c.hend = 0;
 }
 const _ct = {x: 0, z: 0, v: 0};
-/* (batch 87) a cop's tyres: the same sideways grip as a player's car (a base grip and aero grip that grows with speed), a little less (they used to turn on 1.3 g at any speed and ran wide everywhere) */
+/* a cop's tyres: the same sideways grip as a player's car (a base grip and aero grip that grows with speed), a little less */
 const copA = v => 0.95 * (22 + 0.0042 * v * v);
-/* (batch 87) YOUR TRAIL: where you have driven (a point every 6 m, the last ~300 m). A cop whose straight line to you runs into a building follows your trail round the corner, cutting as much of it as it can */
+/* YOUR TRAIL: where you have driven (a point every 6 m, the last ~300 m). A cop whose straight line to you runs into a building follows your trail round the corner, cutting as much of it as it can */
 const COPBC = {x: new Float32Array(52), z: new Float32Array(52), n: 0, h: 0, t: -1};
 function copCrumb() {
   if (COPBC.t === C.t) return;
@@ -406,7 +406,6 @@ function copTarget(c) {
       ram = false;
     }
   }
-  /* (batch 87) how fast to close in is worked out on its real place in the chase (the slot), not on the point it steers at (that is led ahead of you): it used to arrive 25-30 mph too fast and shoot past you */
   const sy = Math.sin(c.yaw),
     cy = -Math.cos(c.yaw),
     qx = ram ? tx : slx,
@@ -416,11 +415,10 @@ function copTarget(c) {
   let tv = ps + Math.max(-12, Math.min(22, dl * 0.9));
   if (ram) tv = ps + Math.sqrt(D.ramV * D.ramV + 2 * 9 * Math.max(0, dist - 4));
   else {
-    /* (batch 87) a ram arrives at its ram speed (it used to hit you at whatever speed it came in at, 30+ mph faster than you, and wreck itself) */ const cl =
-      Math.min(34, Math.sqrt(2 * 8 * Math.max(0, dd - 2)));
+    /* a ram arrives at its ram speed */ const cl = Math.min(34, Math.sqrt(2 * 8 * Math.max(0, dd - 2)));
     tv = ps + (dl >= 0 ? cl : -cl);
   } /* come up to the slot at a speed it can still stop from */
-  /* (batch 87) the turn it needs to make to get there: no faster than its tyres can take it round (the circle from its nose through the target), so it brakes for a bend instead of running wide */
+  /* the turn it needs to make to get there: no faster than its tyres can take it round (the circle from its nose through the target), so it brakes for a bend instead of running wide */
   {
     const er = Math.abs(angd(Math.atan2(tx - c.x, -(tz - c.z)), c.yaw)),
       de = Math.hypot(tx - c.x, tz - c.z);
@@ -443,7 +441,7 @@ function copFree(c, dt) {
   if (c.ramCd > 0) c.ramCd -= dt;
   copTarget(c);
   copAvoid(c);
-  /* stuck against something: back off for a moment, turning away, then go again (it used to grind into the wall until it was replaced) */
+  /* stuck against something: back off for a moment, turning away, then go again */
   if (c.rev > 0) {
     c.rev -= dt;
     const sy = Math.sin(c.yaw),
@@ -477,10 +475,7 @@ function copFree(c, dt) {
   c.yaw += yr * dt;
   const a = _ct.v < v ? Math.max(-12, (_ct.v - v) * 4) : Math.min(D.accel, (_ct.v - v) * 1.6),
     top = copTop(c);
-  /* (batch 87) it brakes as hard as it needs to (the brake used to come on in proportion to the overspeed) */ c.v = Math.max(
-    0,
-    Math.min(top, v + a * dt)
-  );
+  /* it brakes as hard as it needs to */ c.v = Math.max(0, Math.min(top, v + a * dt));
   c.brake = a < -2.5 ? 1 : 0;
   const sy = Math.sin(c.yaw),
     cy = Math.cos(c.yaw);
@@ -505,7 +500,7 @@ function copFree(c, dt) {
     const gv = Math.max(26, (HND.vmaxG || 40) * 0.9);
     if (!RQ.on && c.v > gv) c.v = gv;
   }
-  /* (batch 30) off the road nearly as fast as you are on grass (it was 26 m/s) */ c.y += (g - c.y) * Math.min(1, dt * 18);
+  /* off the road nearly as fast as you are on grass */ c.y += (g - c.y) * Math.min(1, dt * 18);
   if (c.y < g) c.y = g;
   const gf = groundAt(c.x + sy * 1.6, c.z - cy * 1.6, c.y + 0.5),
     gb = groundAt(c.x - sy * 1.6, c.z + cy * 1.6, c.y + 0.5);
@@ -514,8 +509,7 @@ function copFree(c, dt) {
   if (c.v < 1.5 && Math.hypot(C.x - c.x, C.z - c.z) > 14) c.stk += dt;
   else if (c.stk > 0) c.stk = Math.max(0, c.stk - dt * 0.5);
 }
-/* (batch 87) a car in its way (traffic, a wreck, another cop): it steers round it on the side with more room, and only slows to its speed when it cannot get past (it used to drive
-   straight into it, and at chase speeds that wrecked it) */
+/* a car in its way (traffic, a wreck, another cop): it steers round it on the side with more room, and only slows to its speed when it cannot get past */
 function copAvoid(c) {
   const v = c.v;
   if (v < 6) return;
@@ -700,7 +694,7 @@ function trSpawnCop(chase, far) {
     uz /= l;
   }
   /* a chaser: straight back along the road you are on (so it always finds a road and comes up behind you), 120-220 m behind (260-350 when it replaces one that fell behind) */
-  /* (batch 30) a chaser only ever appears BEHIND you: more than 120 degrees off the way you are going, and on the road you are on only once you are lined up with it (just after a turn the
+  /* a chaser only ever appears BEHIND you: more than 120 degrees off the way you are going, and on the road you are on only once you are lined up with it (just after a turn the
      snapped road can still be the one you left, and 'behind on it' was off to the side or ahead of you) */
   const behind = (sx, sz) => {
     const dx = sx - P.x,
@@ -775,8 +769,7 @@ function trSpawnCop(chase, far) {
     const sx = _pt.x,
       sz = _pt.z,
       d = Math.hypot(sx - P.x, sz - P.z);
-    if (d < (TR.boot ? 90 : TR.visMin * 0.7) || trSeen(sx, sz) || (chase && !behind(sx, sz)))
-      continue; /* never pops up in view (batch 5: patrols used to appear 230 m ahead) */
+    if (d < (TR.boot ? 90 : TR.visMin * 0.7) || trSeen(sx, sz) || (chase && !behind(sx, sz))) continue; /* never pops up in view */
     let ok = true;
     for (const c of TR.cars)
       if (c.alive && Math.hypot(c.x - sx, c.z - sz) < 18) {
@@ -827,7 +820,7 @@ function copAhead(D, ux, uz) {
   }
   return !!trProbe(C.x + ux * D, C.z + uz * D);
 }
-/* (batch 67) a police car on the road AHEAD of you (220-330 m along it), in the lane coming towards you, already after you: it comes at you and pulls across your path */
+/* a police car on the road AHEAD of you (220-330 m along it), in the lane coming towards you, already after you: it comes at you and pulls across your path */
 function copSpawnAhead(type) {
   const rng = TR.rng;
   let ux = C.vx,
@@ -885,7 +878,7 @@ function copSpawnAhead(type) {
   }
   return null;
 }
-/* (batch 67) a police car searching: on a road 120-280 m from the last place they saw you, out of your sight and at least 250 m from you */
+/* a police car searching: on a road 120-280 m from the last place they saw you, out of your sight and at least 250 m from you */
 function copSpawnSearch(type) {
   const rng = TR.rng,
     lx = COP.lkx,
@@ -1022,7 +1015,7 @@ function copTick(dt) {
     {
       const d = Math.hypot(c.x - C.x, c.z - C.z);
       if (c.cm >= 1 && d < lockD) lockD = d;
-    } /* (batch 27) the nearest police car that is after you, of any kind */
+    } /* the nearest police car that is after you, of any kind */
     if (c.cm == 3) {
       if (c.life !== undefined && Math.hypot(c.x - C.x, c.z - C.z) > 330 && (c.x - C.x) * C.vx + (c.z - C.z) * C.vz < 0) trKill(c, 0);
       continue;
@@ -1039,7 +1032,7 @@ function copTick(dt) {
     if (c.cm >= 1 && d > COP_LOCK + 250) {
       trKill(c, 0);
       continue;
-    } /* (batch 69) a chaser you left behind is gone, but its place is NOT refilled: only a wrecked one is replaced */ /* (batch 27) a chaser more than a mile behind has lost you for good (it is no longer replaced by a fresh one close behind you) */
+    } /* a chaser you left behind is gone, but its place is NOT refilled: only a wrecked one is replaced */ /* a chaser more than a mile behind has lost you for good */
     if (c.cm == 0 && ps >= D.passV && d < 55 && COP.t - (c.clk || -99) > 14) {
       c.clk = COP.t;
       copTrigger(1, 'speeding past a cop');
@@ -1048,9 +1041,7 @@ function copTick(dt) {
     if (c.state == 3) nFree++;
     /* alert: a patrol within earshot joins the chase once the heat has been on for a moment */
     if (COP.heat > 0 && c.cm == 0 && COP.heatT > D.react && (d < COP_NEAR || (c.los && d < COP_SEE)))
-      copAlert(
-        c
-      ); /* a patrol joins when it sees you (it used to join from anywhere within 520 m, so a patrol ahead of you always turned into a chaser) */
+      copAlert(c); /* a patrol joins when it sees you */
     if (c.cm >= 1) {
       if (COP.heat == 0 || COP.sightT > D.loseT + 2) {
         copStandDown(c);
@@ -1058,12 +1049,11 @@ function copTick(dt) {
       }
       if (c.state == 0) {
         if ((d < 115 && c.los) || d < 40 || (!C.onRoad && d < 350)) copDetach(c);
-      } /* (batch 30) you left the road: it comes after you across the grass */ else if (c.state == 3) {
+      } /* you left the road: it comes after you across the grass */ else if (c.state == 3) {
         if ((d > 210 && C.onRoad) || c.stk > 3.2) copAttach(c);
       }
     }
   }
-  /* (batch 67) they know where you are only while a police car can SEE you (clear line of sight within 190 m, or right on you within 60 m), the helicopter is over you, or for 8 s after a crime near where it happened; any police car within 560 m used to be enough, so they always knew */
   {
     let saw = false;
     for (let i = 0; i < TRN && !saw; i++) {
@@ -1074,7 +1064,7 @@ function copTick(dt) {
         if (d < 40 && c.cm != 3) saw = true;
         continue;
       }
-      /* (batch 69) a wrecked police car right beside you still knows where you are: drive away from it */ if (
+      /* a wrecked police car right beside you still knows where you are: drive away from it */ if (
         d < COP_NEAR ||
         (c.los && d < COP_SEE * (1 + 0.12 * Math.max(0, COP.heat - 1)))
       )
@@ -1106,7 +1096,7 @@ function copTick(dt) {
       COP.roadRi = NAV.pl.ri;
       COP.roadT = COP.t;
     }
-  } /* (batch 30: when you last turned onto another road) */ /* where you are on the road network, for the chasers' routes and spawns */
+  } /* (when you last turned onto another road) */ /* where you are on the road network, for the chasers' routes and spawns */
   if (seen) COP.sightT = 0;
   else COP.sightT += dt;
   if (COP.sightT < 1 || COP.lkx === undefined) {
@@ -1119,19 +1109,19 @@ function copTick(dt) {
   if (COP.heat > 0 && COP.sightT > 2 && !inZone && COP.inZone) safeToast('OUT OF THE SEARCH AREA', 2.2);
   COP.inZone = inZone;
   if (COP.heat > 0 && COP.sightT > (inZone ? D.loseT * (0.35 + 0.1 * COP.heat) : 5)) {
-    /* (batch 83) 5 s out of the search area before it fades (was 3) */ /* (batch 69) out of the search area and unseen, the heat starts to fade after 3 s */ /* unseen for longer the more stars you have */ COP.w =
+    /* 5 s out of the search area before it fades */ /* out of the search area and unseen, the heat starts to fade after 3 s */ /* unseen for longer the more stars you have */ COP.w =
       Math.max(0, COP.w - Math.max(D.decay * 0.6, COP.w * 0.35) * dt);
     if (COP.w < 1) COP.w = 0;
     COP.heat = copLevelOf();
-  } /* (batch 67) out of their sight for 7-9 s, then the heat fades over several seconds (it went in 3 s + 2 s once a mile clear) */
+  } /* out of their sight for 7-9 s, then the heat fades over several seconds */
   if (COP.heat == 0 && (COP.kills || COP.gone)) {
     COP.kills = 0;
     COP.gone = 0;
-  } /* (batch 70) the wreck count and the used places end with the chase */
+  } /* the wreck count and the used places end with the chase */
   /* spawns */
   if (COP.spawnT <= 0) {
     if (COP.heat > 0) {
-      /* (batch 67) a few at a time, every 5-7 s: while they can see you a new car comes AT you from the road ahead (so you can dodge it or wreck it, whatever you drive); once they have lost you it turns up near the last place they saw you, not near you */
+      /* a few at a time, every 5-7 s: while they can see you a new car comes AT you from the road ahead (so you can dodge it or wreck it, whatever you drive); once they have lost you it turns up near the last place they saw you, not near you */
       const want = D.chaseN[COP.heat],
         ws = COP_SWAT[COP.heat] || 0;
       let nS = 0;
@@ -1145,7 +1135,7 @@ function copTick(dt) {
           COP.gone--;
           COP.goneT = 0;
         }
-      } /* (batch 69) one left-behind place frees up every 45 s */
+      } /* one left-behind place frees up every 45 s */
       if (nC + (COP.gone || 0) < want + ws) {
         const type = nS < ws ? 22 : copType(true);
         let c = null;
@@ -1153,7 +1143,7 @@ function copTick(dt) {
         else if (COP.sightT < D.loseT && inZone) c = copSpawnSearch(type);
         COP.spawnT = c ? (nC == 0 ? 4 : 9 + 4 * TR.rng()) : 1;
       }
-    } /* (batch 69) the cap is a cap: a car you left behind is not replaced (only a wrecked one is); a new car comes from ahead only while one can see you, every 9-13 s; once they have lost you new cars turn up only inside the search area, and only while you are still in it */ else if (
+    } /* the cap is a cap: a car you left behind is not replaced (only a wrecked one is); a new car comes from ahead only while one can see you, every 9-13 s; once they have lost you new cars turn up only inside the search area, and only while you are still in it */ else if (
       nP < D.patrol &&
       TR.nAlive < TRN - 8 &&
       COP.t - (COP.lastPatrol || -99) > 110 &&
@@ -1164,7 +1154,7 @@ function copTick(dt) {
         COP.lastPatrol = COP.t;
       } else COP.spawnT = 1;
     }
-  } /* patrols are rare (batch 9): one at a time (two on Hard), a new one at most every 110 s, and only in or near a town or city: none on the country highways */
+  } /* patrols are rare: one at a time (two on Hard), a new one at most every 110 s, and only in or near a town or city: none on the country highways */
   /* roadblock */
   if (COP.heat >= D.blockLevel && COP.t - COP.lastBlock > 75 && COP.t - (COP.roadT || -99) > 12 && COP.sightT < 1.5 && ps > 16) {
     let nb = 0;
@@ -1183,8 +1173,8 @@ function copTick(dt) {
   COP.sirenVol = COP.heat > 0 && minChase < 260 ? Math.pow(1 - minChase / 260, 1.4) : 0;
 }
 /* a ram or a collision with a cop: called from the player collision code */
-/* (batch 69) the search area on the map: while they can see you it rides with you, flashing red and blue; once they have lost you it stays where they last saw you, dashed */
-/* (batch 70) the police and the racers on the world map, live */
+/* the search area on the map: while they can see you it rides with you, flashing red and blue; once they have lost you it stays where they last saw you, dashed */
+/* the police and the racers on the world map, live */
 function copMapDots(ctx, px, pz, r) {
   if (!TR.on) return;
   const fl = ((R.time * 6) | 0) & 1;
@@ -1245,8 +1235,8 @@ function copRammed(c, e, fault) {
     TR.stat.wrecks++;
     if (fault) copKill();
   }
-} /* (batch 70) ramming a car that is already after you holds your stars but adds none (each hit used to add almost a third of a star) */
-/* (batch 70) wrecking police cars: the 3rd raises the stars by one, 5 more (the 8th) by one more, 6 more (the 14th) by one more; a single wreck used to put you at four stars at once. Counted until the heat is gone */
+} /* ramming a car that is already after you holds your stars but adds none */
+/* Counted until the heat is gone */
 const COP_KILLS = [3, 8, 14];
 function copKill() {
   if (!COP.on || GAME.state || !TR.on) return;
@@ -1266,7 +1256,7 @@ function copKill() {
     const nx = COP_KILLS.find(k => k > COP.kills);
     if (nx && COP.heat < 5) safeToast('COPS WRECKED: ' + COP.kills + '  ·  ' + (nx - COP.kills) + ' MORE FOR A STAR', 2);
   }
-} /* (batch 15: only when it was your fault; a chaser that wrecks itself on you used to add two stars) */ /* a cop that runs into you is not your crime */
+} /* a cop that runs into you is not your crime */
 /* ---- HUD: stars, the bust meter, the losing-them bar ---- */
 function copStar(c, x, y, r, fill, col) {
   c.beginPath();
@@ -1299,7 +1289,7 @@ function copHud(c, W_, H_, u) {
     for (let i = 0; i < 5; i++)
       copStar(c, x0 + i * gap, y, r, i < L, i < L ? (COP.sightT < 0.4 ? (flash ? '#ff4a3a' : '#4a7aff') : '#ffd24a') : 'rgba(0,0,0,0)');
     c.restore();
-    /* (batch 27) the bar: how far you are from the nearest police car, out of the mile it takes */ if (L > 0) {
+    /* the bar: how far you are from the nearest police car, out of the mile it takes */ if (L > 0) {
       const ld = Math.min(COP.lockD || 0, COP_LOCK),
         k = COP.sightT > 3 ? 1 : ld / COP_LOCK,
         w = u * 2.6,

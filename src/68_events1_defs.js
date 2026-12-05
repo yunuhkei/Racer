@@ -1,9 +1,9 @@
 'use strict';
-/* ===== batch 10: events, records and money =====
+/* ===== events, records and money =====
    EVENTS start from markers on the map (drive into one and stop: a card offers it) or from a garage (park on your garage's pad: the card lists every event; choosing one takes you to its start).
    TIME TRIALS: a route between two places along the roads, checkpoints every 300 m (gates of light), the route drawn on the road and the minimap, a 3-2-1 start, bronze / silver / gold times,
      the ghost of your best run (the same car only), no police while it runs.
-   TAKEDOWN (batch 27, was ROAD RAGE): a pack of racers sets off ahead of you; wreck as many as you can before they get away; +5 s a takedown; no police.
+   TAKEDOWN (was ROAD RAGE): a pack of racers sets off ahead of you; wreck as many as you can before they get away; +5 s a takedown; no police.
    ESCAPE THE COPS: you start with 2 to 5 stars and a clock; lose them (heat back to 0) before it runs out. Busted, wrecked or out of time: failed.
    MONEY (ECON in 63_safe.js): events pay (a medal pays its full prize the first time it is won, then the difference when you beat it, and a tenth of the prize for a repeat), it buys cars (the car menu) and
    garages (park on a locked garage's pad), and BUSTED costs 8 % of it (at most 10,000). Records (best times, medals, the ghost) are saved in localStorage. */
@@ -17,12 +17,12 @@ const EV_DEF = [
   {id: 't_pass', diff: 1, type: 'trial', name: 'Mountain Pass', from: ['nh1', 0.08], to: ['bigp', 0.5]},
   {id: 't_vegas', diff: 1, type: 'trial', name: 'Vegas Run', from: ['sh3', 0.88], to: ['vegm', 0.99]},
   {id: 't_south', diff: 1, type: 'trial', name: 'Southern Cross', from: ['sh', 0.12], to: ['sh', 0.88]},
-  /* (batch 27) longer clocks: getting away now means a mile between you and the nearest police car */
+  /* longer clocks: getting away now means a mile between you and the nearest police car */
   {id: 'e_2', type: 'escape', name: 'Hot Pursuit', stars: 2, secs: 180, from: ['ring', 0.55]},
   {id: 'e_3', type: 'escape', name: 'Roadblocks', stars: 3, secs: 210, from: ['bv', 0.5]},
   {id: 'e_4', type: 'escape', name: 'Eye in the Sky', stars: 4, secs: 240, from: ['eh', 0.55]},
   {id: 'e_5', type: 'escape', name: 'Most Wanted', stars: 5, secs: 280, from: ['sfp', 0.3]},
-  /* (batch 27) TAKEDOWN (type 'rage'; it replaced ROAD RAGE, which counted any traffic you wrecked): a pack of 6 AI racers sets off ahead of you along a route; wreck as many as you can
+  /* TAKEDOWN (type 'rage'; it replaced ROAD RAGE, which counted any traffic you wrecked): a pack of 6 AI racers sets off ahead of you along a route; wreck as many as you can
     before they reach the end of it or the clock runs out; every takedown adds 5 s; medals by the number taken down */
   {
     id: 'k_ring',
@@ -60,7 +60,7 @@ const EV_DEF = [
     from: ['sh', 0.1],
     to: ['sh', 0.88]
   },
-  /* batch 12: RACES against 4 AI racers (prizes for 1st / 2nd / 3rd) and DEATH RACES against 5 that ram you (points for every racer you wreck and for your place) */
+  /* RACES against 4 AI racers (prizes for 1st / 2nd / 3rd) and DEATH RACES against 5 that ram you (points for every racer you wreck and for your place) */
   {id: 'x_coast', diff: 3, type: 'race', name: 'Coast Race', from: ['cr', 0.15], to: ['btp', 0.5], n: 4, prize: 9000},
   {id: 'x_desert', diff: 2, type: 'race', name: 'Desert Race', from: ['eh', 0.15], to: ['barp', 0.75], n: 4, prize: 8000},
   {id: 'x_north', diff: 1, type: 'race', name: 'Northern Race', from: ['nt1', 0.12], to: ['nt2', 0.94], n: 4, prize: 8000},
@@ -87,7 +87,7 @@ const EV_DEF = [
     goals: [1000, 2000, 3200]
   }
 ];
-/* (batch 54) MORE EVENTS, in every city and town and all over the east side: each starts in a town (on its main street) and runs to another */
+/* MORE EVENTS, in every city and town and all over the east side: each starts in a town (on its main street) and runs to another */
 {
   const P = n => (PLACES.find(q => q.name == n) || {}).road,
     UZ = {},

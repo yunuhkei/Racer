@@ -114,7 +114,7 @@ function sigProps() {
         az = pz - nz * arm;
       const kid = kpoleBegin();
       ptrunk(0, px, y - 0.3, pz, 0.11, 6.1, 96, 100, 104);
-      pbar(0, px, y + 5.95, pz, ax, y + 5.95, az, 0.12, 96, 100, 104); /* (batch 90) the pole and its heads can be knocked down */
+      pbar(0, px, y + 5.95, pz, ax, y + 5.95, az, 0.12, 96, 100, 104); /* the pole and its heads can be knocked down */
       for (const [hx, hy, hz] of [
         [ax, y + 5.35, az],
         [px - nx * 0.25, y + 2.8, pz - nz * 0.25]

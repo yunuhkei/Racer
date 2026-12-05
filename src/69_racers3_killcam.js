@@ -1,5 +1,5 @@
 /* ===== the kill cam (split out of 69_racers.js; the build joins the files in name order) ===== */
-/* ===== (batch 53) KILL CAM: when you wreck a racer the game drops into slow motion for a moment and the camera cuts to the wreck; the takedown fills a third of the nitro tank at once ===== */
+/* ===== KILL CAM: when you wreck a racer the game drops into slow motion for a moment and the camera cuts to the wreck; the takedown fills a third of the nitro tank at once ===== */
 const KC = {t: 0, c: null, cam: [0, 0, 0]};
 function killCamStart(c) {
   if (CC.on || KC.t > 0 || TUM.on) return;

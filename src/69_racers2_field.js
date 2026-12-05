@@ -15,10 +15,8 @@ function racerCarNear(want, used) {
   if (used) used.add(b.id);
   return b;
 }
-/* (batch 72) a racer's nitro shows as a flame from its exhausts; (batch 84) +26 % top speed, as yours, from a tank it has to earn (see racerStep) */
-const RACER_NZ = 1.26; /* (batch 84) exactly yours (it was 18 %) */
-/* (batch 92) STORY RACERS DRIVE FOR REAL: a lineup's skill (written as .55-.78) used to be their share of their car's top speed and grip, so a story rival did 55-78 % of what
-   its car could; now .77-.88 in chapter 1 (keeping who is faster than whom) plus 3 % a chapter (up to ~1.0 by chapter 5): in your stock car the later races are a fight, and upgrades are how you win them */
+/* a racer's nitro shows as a flame from its exhausts; +26 % top speed, as yours, from a tank it has to earn (see racerStep) */
+const RACER_NZ = 1.26; /* exactly yours */
 /* per race, measured (a steady bot at 75 % of its car's cornering, with nitro, on Normal): stock you lose, fully upgraded you win; these races were out of line */
 const STORY_SKK = {
   fennec: 0.75,
@@ -48,7 +46,7 @@ function racerSkillFor(pc, sk, nitro) {
   const ak = Math.max(0.7, Math.min(2, 1 + (r.lat - 1.05) * 2.2)),
     gk =
       [0.7, 0.97, 1.04][typeof DIFF != 'undefined' ? DIFF.lv : 1] ||
-      0.97; /* (batch 87) Easy racers take a bend ~16 % slower than you can, Normal ~1.5 %, Hard 2 % past your limit (batch 90) */
+      0.97; /* Easy racers take a bend ~16 % slower than you can, Normal ~1.5 %, Hard 2 % past your limit */
   return {
     grip: 15 * gr * sk,
     a0: 22 * gr * sk * gk,
@@ -84,7 +82,7 @@ const racerSkill = (k, n, hard) => {
     Math.min(1.02, ((hard ? 1 : 0.99) - 0.018 * k - [0, 0.07, 0.025, 0][d]) * (typeof DIFF != 'undefined' ? DIFF.racer[dl] : 1)),
     1
   );
-}; /* (batch 63) the difficulty setting */ /* (batch 54) easy racers drive a little below their best too */ /* (batch 53) they drive their cars almost flat out */
+}; /* the difficulty setting */ /* easy racers drive a little below their best too */ /* they drive their cars almost flat out */
 /* the field for an event: n racers on the grid behind the start line, two abreast */
 function racerGrid(Rt, n, aggr) {
   /* you are on the front row on the right (24 m along the route); the racers: beside you on the left, then two by two behind */ const G = [
@@ -104,7 +102,6 @@ function racerGrid(Rt, n, aggr) {
   const ev = EV._starting,
     LU = ev && ev.lineup;
   if (LU) n = LU.length;
-  /* (batch 66) no two cars on the grid overlap: on a narrow road the two of a row used to be squeezed onto each other (they touched from the first frame); a slot that would overlap a car already there is skipped and the racer goes to the next row back */
   const p0 = Rt.pts,
     tx = p0[3] - p0[0],
     tz = p0[5] - p0[2],
@@ -122,7 +119,7 @@ function racerGrid(Rt, n, aggr) {
       });
   let gi = 0;
   for (let k = 0; k < n; k++) {
-    /* (batch 58) a story event names its racers and their cars */ const lu = LU && LU[k],
+    /* a story event names its racers and their cars */ const lu = LU && LU[k],
       pc = lu && RACER_POOL.find(p => p.id == lu.car);
     let c = null;
     for (; gi < G.length && !c; gi++) {
@@ -152,12 +149,12 @@ function racerGrid(Rt, n, aggr) {
       c.race.who = lu.who;
       if (lu.ally) c.race.ally = 1;
     }
-    /* (batch 53) every racer tries to take you down, in every mode */ if (c) out.push(c);
+    /* every racer tries to take you down, in every mode */ if (c) out.push(c);
   }
   return out;
 }
-/* (batch 27) TAKEDOWN: the pack sets off 70-300 m ahead of you, two abreast, a little slower than race racers (top 50-60 m/s), not ramming */
-/* (batch 53) TAKEDOWN waves: three racers, each a different playable car a little slower than yours, already rolling S0 metres along the route (ahead of you); when you have wrecked or passed them the next three appear further on */
+/* TAKEDOWN: the pack sets off 70-300 m ahead of you, two abreast, a little slower than race racers (top 50-60 m/s), not ramming */
+/* TAKEDOWN waves: three racers, each a different playable car a little slower than yours, already rolling S0 metres along the route (ahead of you); when you have wrecked or passed them the next three appear further on */
 let _pkUsed = new Set();
 function racerPack(Rt, n, S0, wave) {
   const out = [];
@@ -179,22 +176,21 @@ function racerPack(Rt, n, S0, wave) {
       racerSkillFor(pc, Math.min(1.02, (0.97 - 0.02 * k - [0, 0.06, 0.02, 0][d]) * (typeof DIFF != 'undefined' ? DIFF.racer[dl] : 1)), 1),
       1
     );
-    /* (batch 64) the pack drives cars about as fast as yours (they were 8-16 % slower) */ if (c) out.push(c);
+    /* the pack drives cars about as fast as yours */ if (c) out.push(c);
   }
   return out;
 }
-/* (batch 53) a racer that has crashed in a plain race is back on the road after 2.2 s (further on, on a clear spot), not out for the rest of the race; takedowns and death races keep their wrecks */
+/* a racer that has crashed in a plain race is back on the road after 2.2 s (further on, on a clear spot), not out for the rest of the race; takedowns and death races keep their wrecks */
 function racerRecover(c, dt) {
   const R = c.race,
     ev = EV.run && EV.run.ev;
   if (!R || !ev || (ev.type != 'race' && ev.type != 'death' && ev.type != 'rage') || R.done >= 0 || !R.go) return false;
   if (ev.type == 'rage' && c.byP) return false;
-  /* (batch 53) in a takedown a racer that crashed on its own comes back too; one YOU took down stays down */ c.recT = (c.recT || 0) + dt;
-  /* (batch 76) one YOU took down in a race or a death race is out for 5 s (6 s) and comes back where it crashed or behind it, with no catch-up push: it used to be back in 2.2 s, up to 145 m AHEAD of its wreck and pushed on for 12 s, so a takedown won you nothing */
+  /* in a takedown a racer that crashed on its own comes back too; one YOU took down stays down */ c.recT = (c.recT || 0) + dt;
   if (c.recT > (c.byP ? (ev.type == 'death' ? 4.5 : 3.5) : ev.type == 'death' ? 3.5 : 2.2) && racerRespot(c, !!c.byP)) {
     c.recT = 0;
     R.catchT = c.byP ? 8 : 12;
-    /* (batch 92) taken down: out 3.5 s (was 5) and then it chases you back */ c.byP = 0;
+    /* taken down: out 3.5 s and then it chases you back */ c.byP = 0;
     c.state = 3;
     c.kind = 2;
     c.dmg = Math.min(c.dmg || 0, 0.45);
@@ -231,7 +227,7 @@ function racerRespot(c, back) {
           lt = Math.abs((x - C.x) * Math.cos(C.yaw) + (z - C.z) * Math.sin(C.yaw));
         if (al > 0 && al < (back ? 80 : 60) && lt < 12) continue;
       }
-      /* (batch 76) never dropped back in just ahead of you, in your path (one came back 30 m in front of you) */ if (
+      /* never dropped back in just ahead of you, in your path (one came back 30 m in front of you) */ if (
         TR.cars.some(o => o.alive && o !== c && Math.hypot(o.x - x, o.z - z) < 9)
       )
         continue;

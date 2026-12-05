@@ -1,8 +1,7 @@
-/* (batch 54) GUARD RAILS as real, breakable barriers.
-   Every rail section (one road sample, about 4 m, one side of the road) is a line segment in a grid. Your car and the racers collide with it from EITHER side (it used to be a check against
-   the nearest road only: racers ignored rails completely, and you could pass through where the nearest road was another one, e.g. the far side of a divided highway).
+/* GUARD RAILS as real, breakable barriers.
+   Every rail section (one road sample, about 4 m, one side of the road) is a line segment in a grid. Your car and the racers collide with it from EITHER side.
    A glancing hit scrapes and slides along it (as before). A really hard hit (more than ~67 mph straight into it) BREAKS the section: it vanishes with sparks and a bang and the car goes through
-   (off the bridge or the cliff it was guarding, which is how a rail still kills you); above ~89 mph into it the next section goes too; breaking through always wrecks your car (a tumble and the crash movie).
+; above ~89 mph into it the next section goes too; breaking through always wrecks your car (a tumble and the crash movie).
    A racer that hits a rail hard is wrecked (and if you touched it in the last 4 s it is your takedown). Broken sections come back after 90 s once you are well away.
    The section's vertices (beam and post) are collapsed in the GPU buffer to hide it, from a small CPU copy kept for each section. */
 const railNow = () => performance.now() / 1000,
@@ -186,7 +185,7 @@ function railCollide(dt) {
       C.bob = -0.08;
       if (typeof audioBang == 'function') audioBang(1);
       if (!PHYS.classic && !TUM.on) {
-        /* (batch 54) it kills you: through the rail is always a crash, whatever the speed */ TUM.preV = 99;
+        /* it kills you: through the rail is always a crash, whatever the speed */ TUM.preV = 99;
         if (!tumbleFromStatic(nx, nz, Math.max(vn, 30), false)) {
           const rl = nx * Math.cos(C.yaw) + nz * Math.sin(C.yaw);
           tumbleTrip((rl >= 0 ? -1 : 1) * Math.max(vn, 20), 'guard rail');
@@ -245,7 +244,7 @@ function railRacer(c) {
       vx = c.vx || fx * c.v,
       vz = c.vz || fz * c.v,
       vn = -(vx * nx + vz * nz);
-    const mine = C.t - (c.pHitT ?? -99) < 2; /* (batch 78) 2 s after a real slam of yours (was 4 s after any tap) */
+    const mine = C.t - (c.pHitT ?? -99) < 2; /* 2 s after a real slam of yours */
     if (vn > (mine ? 8 : 16)) {
       /* a hard hit: wrecked, through the rail if it was hard enough */ if (vn > RAIL_BRK) railBreak(i, vn, cx, cz);
       else {
@@ -279,7 +278,7 @@ function railRacer(c) {
   return false;
 }
 
-/* (batch 54) the rails stay solid in a crash too: your tumbling car (from the tumble step) and a wrecked car sliding or flying (from trWreck) bounce off them; nothing breaks them then */
+/* the rails stay solid in a crash too: your tumbling car (from the tumble step) and a wrecked car sliding or flying (from trWreck) bounce off them; nothing breaks them then */
 function railTumble() {
   if (!RAILSEG.length) return;
   for (let it = 0; it < 2; it++) {

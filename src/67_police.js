@@ -1,9 +1,9 @@
 'use strict';
-/* ===== batch 3: police helicopters and spike strips =====
+/* ===== police helicopters and spike strips =====
    HELICOPTERS (from 4 stars, STARS[heat].heli of them): a navy and white helicopter with a cabin, a tail boom and fin, skids, a main rotor and a tail rotor that blur into discs, a spotlight that
    follows you (a beam and a pool of light), and the chop of the rotor. It flies 32-45 m above the ground, holds a slot behind or beside you and keeps you in its light: while it is within
-   220 m you cannot lose the police. It has fuel for 75 s (55 s at four stars, batch 68), then it peels off; the next one comes 25 s later, and (batch 68) only if a police car can see you then (that gap is your chance to escape). Drawn with the car program (one draw each).
-   (batch 68) THE HELICOPTER DROPS SPIKES: about 10 s after it arrives, then every 13-17 s, it speeds up past you, and once it is 50 m or more ahead of you it throws a spike
+   220 m you cannot lose the police. It has fuel for 75 s (55 s at four stars, batch 68), then it peels off; the next one comes 25 s later, and only if a police car can see you then (that gap is your chance to escape). Drawn with the car program (one draw each).
+    THE HELICOPTER DROPS SPIKES: about 10 s after it arrives, then every 13-17 s, it speeds up past you, and once it is 50 m or more ahead of you it throws a spike
    strip down onto the lane you are in (it lands 90 m + 1.2 s of your speed ahead of you, falling for 1.2 s, with sparks where it lands): "HELICOPTER DROPPED SPIKES AHEAD". Swerve
    round it like any strip. If it cannot get ahead in 10 s (you are too fast), it gives up and tries again later. It waits if a strip was laid in the last 6 s.
    SPIKE STRIPS (from 4 stars): every 16-20 s a strip is laid 150-230 m ahead of you across ONE lane, the one you are in (one and a half lanes at five stars, plus a second strip 30 m on over the other side): swerve round it. A police car stands beside it. It lies there for 40 s. Driving over it bursts the tyres: a bang, sparks from the rims,
@@ -43,20 +43,18 @@ function heliInit() {
   const B = heliMesh();
   HELI.mesh = _mkMesh(G.gl, B, m => (m == CGM.paint ? [255, 255, 255] : CGCOL[m]));
 }
-/* (batch 79) what the helicopter can do: lose you beyond HELI_LOSE m, pick you up again within HELI_FIND m, fly at HELI_VMAX */
+/* what the helicopter can do: lose you beyond HELI_LOSE m, pick you up again within HELI_FIND m, fly at HELI_VMAX */
 const HELI_LOSE = 260,
   HELI_FIND = 190,
   HELI_VMAX = () =>
-    COP.heat >= 5
-      ? 68
-      : 60; /* (batch 83) a little keener: 260 / 190 m, 134 mph (152 at five stars); it was 230 / 160 m and 125 / 143 mph */
+    COP.heat >= 5 ? 68 : 60; /* a little keener: 260 / 190 m, 134 mph (152 at five stars); it was 230 / 160 m and 125 / 143 mph */
 function heliSpawn(i) {
   const ux = C.speed > 3 ? C.vx / C.speed : Math.sin(C.yaw),
     uz = C.speed > 3 ? C.vz / C.speed : -Math.cos(C.yaw);
   HELI.list.push({
     x: C.x - ux * 150 + (i & 1 ? 40 : -40),
     z: C.z - uz * 150,
-    /* (batch 79) arrives 150 m behind you, inside the distance at which it can see you (it came from 260 m) */ y: C.y + 60,
+    /* arrives 150 m behind you, inside the distance at which it can see you */ y: C.y + 60,
     yaw: Math.atan2(ux, -uz),
     vx: ux * 40,
     vz: uz * 40,
@@ -86,7 +84,7 @@ function copHeliTick(dt) {
   if (active < want && HELI.nextT <= 0 && COP.sightT < 2) {
     heliSpawn(HELI.list.length);
     HELI.nextT = active + 1 < want ? 4 : 0;
-  } /* (batch 68) a helicopter is only called in while a police car can see you: lose them while it refuels and none comes back */
+  } /* a helicopter is only called in while a police car can see you: lose them while it refuels and none comes back */
   for (const h of HELI.list) {
     h.px = h.x;
     h.py = h.y;
@@ -107,8 +105,8 @@ function copHeliTick(dt) {
       ty =
         Math.max(terrainH(tx, tz), C.y) +
         14 +
-        3 * (h.slot % 3); /* (batch 69) lower (14-20 m, was 32-45) and ahead to one side, so you see it in the windscreen doing its job */
-    /* (batch 79) it has to SEE you: while it does (you within 230 m) it follows you; out of its sight it flies to the last place it saw you and circles there, its light sweeping the ground; it finds you again within 160 m */
+        3 * (h.slot % 3); /* lower and ahead to one side, so you see it in the windscreen doing its job */
+    /* it has to SEE you: while it does (you within 230 m) it follows you; out of its sight it flies to the last place it saw you and circles there, its light sweeping the ground; it finds you again within 160 m */
     const dd0 = Math.hypot(h.x - C.x, h.z - C.z);
     if (h.lock && dd0 > HELI_LOSE) h.lock = 0;
     else if (!h.lock && dd0 < HELI_FIND) h.lock = 1;
@@ -128,7 +126,7 @@ function copHeliTick(dt) {
       tz = h.z + h.vz * 10;
       ty = h.y + 40;
     }
-    /* (batch 68) a spike run: fly out ahead of you, then throw a strip down onto your lane */
+    /* a spike run: fly out ahead of you, then throw a strip down onto your lane */
     if (!h.leave && h.lock) {
       h.dropT -= dt;
       if (!h.run && h.dropT <= 0) {
@@ -156,10 +154,7 @@ function copHeliTick(dt) {
       dz = tz - h.z,
       d = Math.hypot(dx, dz),
       vmax = Math.min(h.run ? HELI_VMAX() + 10 : HELI_VMAX(), h.lock ? ps * 1.25 + 30 : 42),
-      /* (batch 79) a top speed a fast car can beat (125 mph at four stars, 143 at five; it was 190-270 mph) */ vw = Math.min(
-        vmax,
-        d * 0.9
-      ),
+      /* a top speed a fast car can beat */ vw = Math.min(vmax, d * 0.9),
       ax = ((dx / (d || 1)) * vw - h.vx) * 1.3,
       az = ((dz / (d || 1)) * vw - h.vz) * 1.3,
       al = Math.hypot(ax, az),
@@ -250,7 +245,7 @@ function heliFx(quad, flat, stage) {
           gz = z + fz * 18;
         flat(gx, terrainH(gx, gz) + 0.06, gz, 8, 8, 1, 0.97, 0.85, 0.35);
       }
-    } /* (batch 79) searching: the light sweeps the ground ahead of it, not you */ else if (!h.leave && stage == 6) {
+    } /* searching: the light sweeps the ground ahead of it, not you */ else if (!h.leave && stage == 6) {
       const sx = x + fx * 2.6,
         sz = z + fz * 2.6,
         sy = y + 0.3,
@@ -332,7 +327,7 @@ function heliFx(quad, flat, stage) {
     }
 }
 /* the glints of the spikes (sprites) */
-/* (batch 68) the helicopter throws a strip down onto the lane you are in, far enough ahead to swerve round it */
+/* the helicopter throws a strip down onto the lane you are in, far enough ahead to swerve round it */
 function heliDrop(h, ux, uz) {
   const dd = 90 + C.speed * 1.2;
   if (!copAhead(dd, ux, uz)) return false;
@@ -435,7 +430,7 @@ function copSpikeTick(dt) {
           t = _tan(r, i),
           nx = -t[1],
           nz = t[0];
-        /* batch 9: a strip covers one lane (one and a half at five stars) where YOU are driving, so you can swerve round it; at five stars a second strip 30 m on covers the other side.
+        /* a strip covers one lane (one and a half at five stars) where YOU are driving, so you can swerve round it; at five stars a second strip 30 m on covers the other side.
            A police car stands at the road's edge beside it. */
         roadAt(C.x, C.z, C.y);
         const myLat = RQ.ri === TRP.ri ? RQ.lat * (RQ.nx * nx + RQ.nz * nz > 0 ? 1 : -1) : 0,

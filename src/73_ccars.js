@@ -1,8 +1,8 @@
 'use strict';
-/* ===== the Close Call cars, ported (batch 2) =====
+/* ===== the Close Call cars, ported =====
    Close_Call.html describes each of its cars as a short table (its DZN designs): stations along the car [x, half width, height] in decimetres (front is +x), the ground clearance y0, the cabin
    [rear base x, front base x, rear roof x, front roof x, roof height, half width at the base, half width at the top], the wheels {fx, rx, r, w, hr (rim / tyre)}, the roof (rc: G glass, k black),
-   open cars (op) and armoured ones (gl 0). ccBuild() turns a table into this game's car mesh: the same loft as Close Call (a monotone spline through the stations, a section with a flat top,
+   open cars (op) and armoured ones (gl 0). ccBuild turns a table into this game's car mesh: the same loft as Close Call (a monotone spline through the stations, a section with a flat top,
    a shoulder and a tucked sill, rounded nose and tail, the sill lifted over each wheel into an arch), a glass cabin with a body-colour, glass or black roof and dark pillars, lamps, a grille,
    plates and mirrors, and the game's own wheels; materials are this game's (CGM), so the cars take the same paint, glass and lights as the rest. About 1.5-2.5k triangles a body.
    They are used for traffic (60_traffic / 61_trafficgl) and as cars you can drive (added to the roster below, names marked CC: working names to be decided). */
@@ -596,9 +596,7 @@ function ccBuild(key, opt) {
   const X = [],
     step = d.bus ? 6 : lo ? 3.2 : 1.15;
   for (let x = xe0; x < xe1; x += step) X.push(x);
-  X.push(
-    xe1
-  ); /* (batch 50) the player's bodies: rows every 11 cm (were 22), 6 samples a span (were 3), rounder ends and arches: about 12k vertices, the limit is 65k */
+  X.push(xe1); /* the player's bodies: rows every 11 cm, 6 samples a span, rounder ends and arches: about 12k vertices, the limit is 65k */
   const ne = lo ? 4 : 14;
   for (let k = 0; k <= ne; k++) {
     const t = Math.sin((k / ne) * 1.5708);
@@ -635,10 +633,7 @@ function ccBuild(key, opt) {
       const dx = x - q.x;
       if (Math.abs(dx) <= q.ra + 1e-6) yb = Math.max(yb, Math.min(q.R + Math.sqrt(Math.max(0, q.ra * q.ra - dx * dx)), hc + bp - 0.55));
     }
-    yb = Math.min(
-      yb,
-      hc + bp * 0.92 - 0.8
-    ); /* the arch never cuts above the middle of the bonnet (it used to, over a low nose, and the dark underbody showed through the bonnet) */
+    yb = Math.min(yb, hc + bp * 0.92 - 0.8); /* the arch never cuts above the middle of the bonnet */
     const sec = ccSec(w, hc, bp, yb, kk),
       L = sec
         .slice(1)
@@ -653,9 +648,7 @@ function ccBuild(key, opt) {
     ctr = new Float32Array(ni * 3);
   rows.forEach((r, i) => {
     ctr[i * 3 + 1] = Math.min(r.yb, (y0 + r.hc) / 2) * K;
-    /* the point the normals face away from: low in the section (over a wheel the section's bottom is high up, and normals on the bonnet used to point down) */ ctr[
-      i * 3 + 2
-    ] = Z(r.x);
+    /* the point the normals face away from: low in the section */ ctr[i * 3 + 2] = Z(r.x);
     r.ring.forEach((p, j) => {
       const o = (i * nj + j) * 3;
       P[o] = p[0] * K;
@@ -696,7 +689,7 @@ function ccBuild(key, opt) {
       body.t(c, va, vb);
     }
   }
-  /* the underbody: flat at the ground clearance (it used to follow the arches up and could show through a low bonnet) */
+  /* the underbody: flat at the ground clearance */
   for (let i = 0; i < ni - 1; i++) {
     const p = (ii, j) => {
       const o = (ii * nj + j) * 3;
@@ -830,7 +823,7 @@ function ccBuild(key, opt) {
     const x = surf(sg, lat) + (sg > 0 ? -0.06 : 0.06);
     cgBox(body, lat * K, y * K, Z(x), hx * K, hy * K, 0.05, m, 0);
   };
-  /* (batch 50) on the player's cars the lamps are the generator's: a trim ring, chrome, a reflector and a lens (round), or a framed lens with a chrome highlight (slim, wide, bar); the traffic keeps its cheap boxes */
+  /* on the player's cars the lamps are the generator's: a trim ring, chrome, a reflector and a lens (round), or a framed lens with a chrome highlight (slim, wide, bar); the traffic keeps its cheap boxes */
   const lampH = (sg, lat, y, hx, hy, m, kind) => {
     if (lo) {
       lamp(sg, lat, y, hx, hy, m);
@@ -971,7 +964,7 @@ const CC_REAL = {
   hatch: {hp: 230, kg: 1250, drive: 'AWD', top: 240, t100: 5.6, lat: 0.95, brk: 36},
   suv: {hp: 400, kg: 2200, drive: 'AWD', top: 240, t100: 5.3, lat: 0.85, brk: 39}
 };
-/* (batch 52) each of the 24 cars has its own real-world counterpart and figures (it was one set of numbers per class, so all the hypercars, all the GTs, both SUVs drove the same). Made-up names; `like` says what it is modelled on.
+/* each of the 24 cars has its own real-world counterpart and figures. Made-up names; `like` says what it is modelled on.
    hp, kg, drive (FF front, FR, RWD, MR mid, AWD), top km/h, 0-100 s, best lateral g, braking from 100 km/h in m */
 const CC_FIG = {
   coupe: {like: 'compact sports coupe (Mini Cooper S)', hp: 192, kg: 1200, drive: 'FF', top: 235, t100: 6.7, lat: 0.95, brk: 38},
@@ -999,7 +992,7 @@ const CC_FIG = {
   h_wraith: {like: 'Mercedes-AMG GT', hp: 523, kg: 1615, drive: 'FR', top: 310, t100: 3.8, lat: 1.05, brk: 34},
   h_hellfire: {like: 'Hennessey Venom GT', hp: 1244, kg: 1244, drive: 'MR', top: 435, t100: 2.6, lat: 1.15, brk: 31}
 };
-/* (batch 52) real size of each car's counterpart: length, width, height, wheelbase, front and rear wheel radius (m). The Close Call dimensions were off (supercars 5.5 m long, the SUV 2.3 m wide, wheel radii up to .57), which made every one of them look wrong. */
+/* real size of each car's counterpart: length, width, height, wheelbase, front and rear wheel radius (m). The Close Call dimensions were off (supercars 5.5 m long, the SUV 2.3 m wide, wheel radii up to .57), which made every one of them look wrong. */
 const CC_DIM = {
   coupe: [3.88, 1.73, 1.42, 2.5, 0.31, 0.31],
   hyper: [4.74, 2.15, 1.2, 2.7, 0.35, 0.37],
@@ -1040,7 +1033,7 @@ const CC_CLS = {
   hatch: 'Hot hatch',
   suv: 'Off-roader'
 };
-/* (batch 51) the 24 Close Call cars you can drive are rebuilt by the supercar generator: each class maps to the nearest generator body (CARARCH), scaled to that car's own length, width, height, wheelbase and wheels, so they have the generator's shoulders, arches, lamps and details instead of the soft Close Call loft (which the traffic still uses) */
+/* the 24 Close Call cars you can drive are rebuilt by the supercar generator: each class maps to the nearest generator body (CARARCH), scaled to that car's own length, width, height, wheelbase and wheels, so they have the generator's shoulders, arches, lamps and details instead of the soft Close Call loft (which the traffic still uses) */
 const CC_ARCH = {
   coupe: 'light',
   hyper: 'hyper',
@@ -1107,7 +1100,7 @@ function ccSpec(key) {
   o.rimR = (S.rr * A.rimR) / A.rr;
   o.head = CC_HEAD[d.hd] || A.head;
   o.tail_ = CC_TAIL[d.tl] || A.tail_;
-  /* (batch 52) family cars are three-box / two-box / tall-box bodies with a high blunt nose and a clean body-coloured lower half (the supercar valances and skirts read as dirty smudges on them) */
+  /* family cars are three-box / two-box / tall-box bodies with a high blunt nose and a clean body-coloured lower half (the supercar valances and skirts read as dirty smudges on them) */
   if (d.ty == 'sedan') {
     Object.assign(o, {
       cowl: S.L * 0.3,
@@ -1262,7 +1255,7 @@ for (const key of Object.keys(CC_DES)) {
       grille: 'wide',
       drl: d.ty == 'suv' || d.ty == 'sedan' ? 1 : 0,
       chromeTrim: d.ty == 'sedan' || d.ty == 'suv' ? 1 : 0
-    }); /* (batch 52) a grille on the family cars, softer creases */
+    }); /* a grille on the family cars, softer creases */
   CAR_ROSTER.push({
     id: 'cc_' + key,
     name: d.n,
@@ -1306,8 +1299,8 @@ TTYPES[4].cc = 't_cop';
 TTYPES[4].vtop = 1;
 TTYPES[20].vtop = 1.25;
 TTYPES[21].vtop = 0.95;
-TTYPES[22].vtop = 0.8; /* the patrol car: Close Call's police cruiser body (it used to be the plain sedan) */
-/* batch 5: the car menu runs from the slowest car to the fastest (top speed, then 0-100 km/h). Saves keep the car by its id, so a saved choice survives the new order; the default car is still the Kestrel S */
+TTYPES[22].vtop = 0.8; /* the patrol car: Close Call's police cruiser body */
+/* the car menu runs from the slowest car to the fastest (top speed, then 0-100 km/h). Saves keep the car by its id, so a saved choice survives the new order; the default car is still the Kestrel S */
 CAR_ROSTER.sort((a, b) => a.real.top - b.real.top || b.real.t100 - a.real.t100 || a.real.hp - b.real.hp);
 function carIndex(id) {
   const i = CAR_ROSTER.findIndex(d => d.id === id);
@@ -1315,9 +1308,9 @@ function carIndex(id) {
 }
 CARSEL.cur = carIndex(
   typeof window != 'undefined' && window.__testK1 ? 'k1' : 'cc_h_warden'
-); /* (batch 71) a new player starts in the slowest car, the Warden SUV (the tests keep the Kestrel S they were written for) */
+); /* a new player starts in the slowest car, the Warden SUV */
 
-/* ===== (batch 53) THE RACERS DRIVE THE PLAYABLE CARS: twelve roster cars, from a hot hatch to the Bugatti-like hypercar, are traffic types of their own (built the first time one is seen); a racer is picked to be about as fast as your own car, and drives with that car's real figures (see 69_racers.js) ===== */
+/* ===== THE RACERS DRIVE THE PLAYABLE CARS: twelve roster cars, from a hot hatch to the Bugatti-like hypercar, are traffic types of their own (built the first time one is seen); a racer is picked to be about as fast as your own car, and drives with that car's real figures (see 69_racers.js) ===== */
 const RACER_POOL = [];
 for (const id of [
   'cc_h_warden',
@@ -1348,7 +1341,7 @@ for (const id of [
   'h3',
   'h2'
 ]) {
-  /* (batch 54) more slow and middle cars, for the easy and medium events */ const def = CAR_ROSTER.find(d => d.id == id);
+  /* more slow and middle cars, for the easy and medium events */ const def = CAR_ROSTER.find(d => d.id == id);
   if (!def) continue;
   const S = def.spec;
   /* the traffic palette colour nearest the car's paint */ let bc = 0,

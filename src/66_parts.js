@@ -69,7 +69,7 @@ function partHinge(out, k, a, drop) {
   return out;
 }
 /* how far a part can swing, per direction: [lowest, highest] angle */
-/* (batch 23) on the road the parts hang but the car still looks drivable: the bonnet and the lid lift a little, the doors stand ajar, the bumpers sag a little; the full range is for the crash cam */
+/* on the road the parts hang but the car still looks drivable: the bonnet and the lid lift a little, the doors stand ajar, the bumpers sag a little; the full range is for the crash cam */
 const _PROAD = [0, 0.28, 0.28, 0.42, 0.42, 0.2, 0.2, 9, 9];
 function _plim(k, P) {
   const L = _plim0(k, P);
@@ -140,7 +140,7 @@ function partsHit(zone, E, src) {
   if (typeof CC != 'undefined' && CC.on) E *= 1.8;
   const z = DMG.z,
     kj = Math.min(1, E / 200e3),
-    big = E > 40e3; /* (batch 24: in the crash cam the parts fly off more easily) */
+    big = E > 40e3; /* (in the crash cam the parts fly off more easily) */
   const kick = (k, dir) => {
     const P = PP[k];
     if (P && P.d && !P.off) P.v += dir * (2 + 9 * kj) * (0.6 + 0.8 * _prn(k + PDM.n++));
@@ -152,7 +152,7 @@ function partsHit(zone, E, src) {
   const maybe = (k, cond) => {
     const P = PP[k];
     if (P && P.d && !P.off && cond && (k >= 7 || (typeof CC != 'undefined' && CC.on))) partDetach(k);
-  }; /* (batch 23: only mirrors come off on the road; the bonnet, lid, doors and bumpers hang, and come off only in the crash cam) */
+  }; /* (only mirrors come off on the road; the bonnet, lid, doors and bumpers hang, and come off only in the crash cam) */
   if (zone == 0) {
     kick(1, 1);
     kick(5, PP[5].side);
@@ -341,7 +341,7 @@ function partsStep(dt) {
   if (!(typeof CC != 'undefined' && CC.on)) {
     const cm = dmgStage() >= 3 ? 0.75 : 0.45;
     for (let i = 0; i < 4; i++) cr[i] = Math.min(cr[i], cm);
-  } /* (batch 23: on the road the glass is cracked, never shattered) */
+  } /* (on the road the glass is cracked, never shattered) */
   /* lights go out one side at a time; they are in the bumper, so they leave with it */
   PDM.head[0] = z[0] > 0.38 + 0.25 * PP[1].r[1] || PP[5].off ? 1 : 0;
   PDM.head[1] = z[0] > 0.5 + 0.25 * PP[1].r[2] || PP[5].off ? 1 : 0;

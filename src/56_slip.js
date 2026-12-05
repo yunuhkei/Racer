@@ -1,4 +1,4 @@
-/* (batch 54) SLIPSTREAM (batch 72: behind a RACER only, at 100 mph or more, shown only as air streaming off its tail): tucked in behind a moving car, 3-30 m back and within about a car's width of its line, above 50 mph, the air it pushes aside
+/* SLIPSTREAM (behind a RACER only, at 100 mph or more, shown only as air streaming off its tail): tucked in behind a moving car, 3-30 m back and within about a car's width of its line, above 50 mph, the air it pushes aside
    tows you (3-40 m back): up to 70 % less drag, a pull of 4.5 m/s2 and 10 % more top speed, and your nitro fills (a tank in about 8 s). It builds over half a second and fades over a second when you pull out.
    Wind streaks stream past the car and SLIPSTREAM shows with a bar. Racers get it too, behind you or each other (up to +6 % speed). */
 const SLIP = {k: 0, src: null, t: 0};
@@ -7,7 +7,7 @@ function slipTick(dt) {
     src = null;
   if (C.speed >= 44.7 && !TUM.on && !CC.on && TR.on) {
     const fx = C.vx / C.speed,
-      fz = C.vz / C.speed; /* (batch 72) only at 100 mph or more, and only behind a RACER (traffic and police no longer tow you) */
+      fz = C.vz / C.speed; /* only at 100 mph or more, and only behind a RACER */
     for (const c of TR.cars) {
       if (!c.alive || c.state == 1 || c.kind !== 2) continue;
       const dx = c.x - C.x,
@@ -45,7 +45,7 @@ function slipRacer(c) {
     c.slip = (c.slip || 0) * 0.95;
     return 1;
   }
-  /* (batch 85) like yours: only at 100 mph or more */ const fx = Math.sin(c.yaw),
+  /* like yours: only at 100 mph or more */ const fx = Math.sin(c.yaw),
     fz = -Math.cos(c.yaw);
   let best = 0;
   const test = (x, z, vx, vz) => {
@@ -64,8 +64,8 @@ function slipRacer(c) {
   for (const o of (EV.run && EV.run.racers) || []) if (o !== c && o.alive && o.state == 3) test(o.x, o.z, o.vx || 0, o.vz || 0);
   c.slip = (c.slip || 0) + (best - (c.slip || 0)) * 0.05;
   return 1 + 0.1 * c.slip;
-} /* (batch 85) +10 % in your slipstream (or another racer's), as you get in theirs (it was 6 %) */
-/* (batch 72) the slipstream you can SEE: streaks of air peeling off the back of the racer you are tucked in behind, streaming back past you. No words, no bar */
+} /* +10 % in your slipstream (or another racer's), as you get in theirs */
+/* the slipstream you can SEE: streaks of air peeling off the back of the racer you are tucked in behind, streaming back past you. No words, no bar */
 function slipFx(quad, time) {
   const s = SLIP.src;
   if (!(SLIP.k > 0.05) || !s || !s.alive) return;
@@ -79,7 +79,7 @@ function slipFx(quad, time) {
     tz = s.z - hz * hl,
     D = Math.max(8, (tx - C.x) * hx + (tz - C.z) * hz + 10),
     n = Math.round(12 * SLIP.k),
-    y0 = s.y || C.y; /* (batch 85) subtle: fewer, thinner, fainter streaks */
+    y0 = s.y || C.y; /* subtle: fewer, thinner, fainter streaks */
   for (let i = 0; i < n; i++) {
     const h = (i * 0.618 + 0.13) % 1,
       h2 = (h * 13) % 1,
@@ -100,4 +100,4 @@ function slipFx(quad, time) {
     quad(x0, y - w, z0, x0, y + w, z0, x1, y + w, z1, x1, y - w, z1, 0.85, 0.95, 1, al);
   }
 }
-function slipHud() {} /* (batch 72) the SLIPSTREAM label, its bar and the screen-edge lines are gone */
+function slipHud() {} /* the SLIPSTREAM label, its bar and the screen-edge lines are gone */

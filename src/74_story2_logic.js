@@ -13,7 +13,7 @@ function storyLoad() {
         STORY.cars.cc_n_drifter = 1;
         if (STORY.car == 'cc_n_magnet') STORY.car = 'cc_n_drifter';
       }
-      /* (batch 71) the old prize */ STORY.pos = j.pos || null;
+      /* the old prize */ STORY.pos = j.pos || null;
       STORY.done = !!j.done;
       STORY.open = !!j.open;
       STORY.flags = j.flags || {};
@@ -21,7 +21,6 @@ function storyLoad() {
     }
   } catch (e) {}
 }
-/* (batch 74) an older save: 'done' used to mean chapter 1 was done; and every prize car of the chapters (and steps) already passed is yours, with the newest as the story car */
 function storyFixOld() {
   if (STORY.done && STORY_CH[STORY.ch + 1]) STORY.done = false;
   let last = null;
@@ -141,7 +140,7 @@ function storyBegin(fresh) {
   STORY.title = 3.2;
   COP.on = true;
 }
-/* (batch 61) back to free roam from the pause menu: the story is saved where it is; your free-roam car comes back */
+/* back to free roam from the pause menu: the story is saved where it is; your free-roam car comes back */
 function storyLeave() {
   if (!STORY.on) return;
   if (EV.run && EV.run.ev.story) evQuit();
@@ -165,7 +164,7 @@ function storyLeave() {
   }
   safeToast('FREE ROAM  ·  story saved', 2.5);
 }
-/* (batch 73) a step can depend on a choice: if:'flag' (only when it was chosen) / ifNot:'flag' */
+/* a step can depend on a choice: if:'flag' / ifNot:'flag' */
 const storyOk = s => !s || ((!s.if || STORY.flags[s.if]) && (!s.ifNot || !STORY.flags[s.ifNot]));
 function storyAdvance() {
   const ch = STORY_CH[STORY.ch];
@@ -439,7 +438,7 @@ function storyStartEv(step, retry) {
       carSelect(si);
     }
   }
-  /* (batch 63) story jobs are driven in your story car */ if (d.medalK) {
+  /* story jobs are driven in your story car */ if (d.medalK) {
     ev.gold *= d.medalK;
     ev.silver *= d.medalK;
     ev.bronze *= d.medalK;
@@ -660,7 +659,7 @@ function storyTick(dt) {
       STORY.freeCar = i;
       carSave();
     }
-    /* (batch 77) the new car is the one you drive from now on, in free roam too, and it is saved as such (the save kept the OLD car, so after leaving and coming back you were switched between the two) */ safeToast(
+    /* the new car is the one you drive from now on, in free roam too, and it is saved as such (the save kept the OLD car, so after leaving and coming back you were switched between the two) */ safeToast(
       'NEW CAR  ·  ' + step.name,
       3.5
     );
@@ -698,7 +697,7 @@ function storyTick(dt) {
             }
           ]
         };
-      } /* (batch 73) on to the next chapter */ else {
+      } /* on to the next chapter */ else {
         STORY.done = true;
         storySave();
         EV.card = {
@@ -937,7 +936,7 @@ function storyLineBox(c, W_, H_, u, l, t, scene, bh) {
   }
 }
 
-/* (batch 63) while the story is guiding you (until the first race is won) the map events, garages' event lists and street racers stay hidden */
+/* while the story is guiding you (until the first race is won) the map events, garages' event lists and street racers stay hidden */
 const storyGuided = () => typeof STORY != 'undefined' && STORY.on && !STORY.open;
 /* the next story job on the world map and the minimap: a gold diamond */
 function storyMapIcons(ctx, px, pz, r) {

@@ -56,7 +56,7 @@ const PEAKS = [
   [-1500, -3950, 330, 700],
   [600, -3750, 300, 500],
   [4300, -2700, 370, 750],
-  /* (batch 56) hills on the new north-west peninsula, the south-west headland and the west island */
+  /* hills on the new north-west peninsula, the south-west headland and the west island */
   [-3150, -1900, 150, 480],
   [-2750, 2350, 90, 380],
   [-3500, 350, 70, 260]
@@ -103,7 +103,7 @@ const CITY_SJ = {
   x1: 240,
   z1: -450
 }; /* San Jose: glass tech campuses round a ring-shaped headquarters, inside the ring */
-/* batch 8: four more towns on the long empty highways (each joined to the network at two points, so the highway runs through a town instead of past nothing) */
+/* four more towns on the long empty highways (each joined to the network at two points, so the highway runs through a town instead of past nothing) */
 const TOWN_GIL = {x0: -900, z0: 1750, x1: -560, z1: 2050}; /* Gilroy: a farm town between the ring and the coast road */
 const TOWN_IND = {x0: 1950, z0: 1950, x1: 2250, z1: 2250}; /* Indio: a desert town between the southern highway and the east loop */
 const TOWN_HES = {x0: 2380, z0: -300, x1: 2720, z1: 40}; /* Hesperia: on the east highway to Barstow, on a levelled shelf */
@@ -145,10 +145,10 @@ const FIELDS = []; /* farm fields: {b,c:[[r,g,b],[r,g,b]]} (filled in with the f
 const FARMS = []; /* {x,z,cs,sn}: a barn, silo, house and shed */
 const SAFEHOUSES = [],
   REPAIRS = [],
-  RSTOPS = []; /* RSTOPS (batch 8): roadside stops on the long empty roads: gas stations, diners, motels, a few houses */
-//   /* REPAIRS: the drive-through repair shops (batch 7), picked beside the main roads by pickRepairs() */                                    /* {id,name,x,z,yaw} filled in by defineWorld */
+  RSTOPS = []; /* RSTOPS: roadside stops on the long empty roads: gas stations, diners, motels, a few houses */
+// /* REPAIRS: the drive-through repair shops, picked beside the main roads by pickRepairs */ /* {id,name,x,z,yaw} filled in by defineWorld */
 const inBox = (x, z, B, m) => x > B.x0 - m && x < B.x1 + m && z > B.z0 - m && z < B.z1 + m && (!B.pl || polySd(B.pl, x, z) > -m);
-/* batch 16: the old districts get an irregular outline: the box with its corners cut at different angles and an edge or two pushed out (convex, so the street grids still clip
+/* the old districts get an irregular outline: the box with its corners cut at different angles and an edge or two pushed out (convex, so the street grids still clip
    with planes). B.poly: the corners, clockwise from the north-west; B.pl: the planes [nx,nz,c] (outward normal). Every point where a road joins stays on an uncut stretch of the edge. */
 function polyPlanes(V) {
   let ax = 0,
@@ -223,7 +223,7 @@ setPoly(RESORT, [
   [1380, 1810],
   [1380, 1565]
 ]);
-/* (batch 56) the coastline: the shore's distance from the middle of the land (1250, -900) every half degree (in 5 m units), designed so that every road, town and
+/* the coastline: the shore's distance from the middle of the land (1250, -900) every half degree (in 5 m units), designed so that every road, town and
    garage keeps at least 260 m of land round it and the beach town and the harbour stay on the shore: a peninsula to the north-west, a cove on the west coast,
    a headland to the south-west, a long point to the south, bays in the east, a fjord and a bay in the north, the corners rounded off. Plus three islands. */
 const COAST_C = [1250, -900],
@@ -312,7 +312,7 @@ function baseH(x, z) {
       w = d / q[5];
     if (w < 3) h += q[4] * Math.exp(-w * w) * (0.55 + 0.9 * fbm(x * 0.004, z * 0.004, 41, 3)) * sstep(0, 0.4, t) * (1 - sstep(0.6, 1, t));
   }
-  /* (batch 56) THE COAST: one natural outline all round instead of the old straight cuts (the land was a square): coastD gives the distance inland from the shore;
+  /* THE COAST: one natural outline all round instead of the old straight cuts (the land was a square): coastD gives the distance inland from the shore;
      a sandy slope where the shore is gentle, a short steep drop (cliffs) where cliffNoise says so, then the sea bed */
   {
     const dc = coastD(x, z);

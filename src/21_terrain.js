@@ -150,7 +150,7 @@ async function carveRoads(prog) {
   for (let k = 0; k < N * N; k++) D8[k] = D[k] > 250 ? 250 : D[k] < 0 ? 0 : (D[k] + 0.5) | 0;
   return D;
 }
-/* (batch 27) the ground under each garage building is levelled to the height in front of its door (blended out over 10 m), so the bay inside is flat even on a hillside */
+/* the ground under each garage building is levelled to the height in front of its door (blended out over 10 m), so the bay inside is flat even on a hillside */
 function flattenGarages() {
   const N = W.N,
     T = W.T,
@@ -186,13 +186,13 @@ function flattenGarages() {
   }
 }
 /* guardrails: continuous on the divided highways (except around junctions), wherever the ground falls away steeply beside a road, and always on bridges */
-/* DRIVE-THROUGH REPAIR SHOPS (batch 7): a roofed bay open at both ends, beside a main road out of town, parallel to it: leave the road, drive through, and the car is fixed.
+/* DRIVE-THROUGH REPAIR SHOPS: a roofed bay open at both ends, beside a main road out of town, parallel to it: leave the road, drive through, and the car is fixed.
    Picked here (the terrain and the roads are known): every 600 m along the wide roads outside the towns, on whichever side the ground is level with the road for the whole bay and its two
    approaches, away from junctions (120 m), garages (150 m), water, bridges and other asphalt; at least 1.1 km apart. */
 function pickRepairs() {
   REPAIRS.length = 0;
   const L = 17,
-    W2 = 8.6; /* (batch 61) 8.6 m wide (was 7.5): coming off a bend you can enter a little crooked without scraping the wall */
+    W2 = 8.6; /* 8.6 m wide: coming off a bend you can enter a little crooked without scraping the wall */
   const far = (x, z, d) =>
     REPAIRS.every(p => Math.hypot(p.x - x, p.z - z) > d) &&
     SAFEHOUSES.every(s => Math.hypot(s.x - x, s.z - z) > 150) &&
@@ -249,7 +249,7 @@ function pickRepairs() {
     }
   }
 }
-/* ROADSIDE STOPS (batch 8): something every 650 m along the long roads outside the towns, where the land beside the road is level: a gas station, a diner, a motel or a few houses,
+/* ROADSIDE STOPS: something every 650 m along the long roads outside the towns, where the land beside the road is level: a gas station, a diner, a motel or a few houses,
    set back from the road on a gravel lot, with a sign you can see from far away. Away from towns (450 m), junctions, garages, repair shops, farms and each other. */
 function pickStops() {
   RSTOPS.length = 0;
@@ -331,7 +331,7 @@ function railPass() {
     if (r.style == 5) {
       r.rail.fill(0);
       continue;
-    } /* (batch 30) no rails on a dirt trail */
+    } /* no rails on a dirt trail */
     for (let i = 0; i < n; i++) {
       const a = i + 1 < n ? i + 1 : i,
         b = i > 0 ? i - 1 : i;

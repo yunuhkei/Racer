@@ -123,7 +123,7 @@ function trWreck(c, dt) {
   if (typeof railWreck == 'function') railWreck(c);
   const sp = Math.hypot(c.vx, c.vz);
   if (sp > 0) {
-    /* (batch 53) a wreck is a ton and a half of metal on its tyres and belly: it scrubs off speed hard, harder still going sideways (it used to slide as if on ice, 6.5 m/s2) */ const hs =
+    /* a wreck is a ton and a half of metal on its tyres and belly: it scrubs off speed hard, harder still going sideways */ const hs =
         Math.abs((c.vx * Math.cos(c.yaw) + c.vz * Math.sin(c.yaw)) / sp),
       fr = (9 + 5 * hs) * dt;
     if (sp > fr) {
@@ -217,7 +217,7 @@ function trKill(c, why) {
   if (c.kind === 1 && c.cm >= 1 && c.cm != 3 && c.state != 1 && COP.heat > 0)
     COP.gone =
       (COP.gone || 0) +
-      1; /* (batch 69) a chaser removed without being wrecked (left behind, recycled, stuck) keeps its place used: it is not replaced */
+      1; /* a chaser removed without being wrecked (left behind, recycled, stuck) keeps its place used: it is not replaced */
   c.alive = 0;
   TR.nAlive--;
   TR.stat.despawn++;
@@ -397,17 +397,15 @@ const TDCAP = [
 ]; /* energy that finishes a sedan / hatch / SUV / van / police car (J) */
 function trDent(c, wx, wz, E) {
   if (E < 2500 || (TR.hitP && (c.kind === 2 || c.kind === 0) && E < 12000)) return;
-  /* (batch 67) you leaning on a racer or a traffic car at low speed does not wear it (a slow shove used to grind a racer down until it blew up: a takedown at 29 mph) */ c.dmg =
-    Math.min(
-      1,
-      (c.dmg || 0) +
-        (c.kind == 1 && !(TR.hitP && TR.hitF)
-          ? Math.max(0, E - 40000) * 0.5
-          : E * (c.kind == 0 ? 1.6 : c.kind == 2 ? (TR.rRam ? 0.1 : 0.4) : 1)) /
-          (TDCAP[c.type] || 180000)
-    );
-  /* (batch 64) racers wear 20 % slower */ /* (batch 53) traffic cars take 1.6x the wear: they used to shrug off crashes */ /* (batch 24: a cop that rams you wears only from hard rams, at half the rate; pushing and pinning does not wear it; (batch 26) nor do the bumps of a pack of cops among themselves and the traffic, which used to wreck the whole pack before it reached you) */ const sy =
-      Math.sin(c.yaw),
+  /* you leaning on a racer or a traffic car at low speed does not wear it */ c.dmg = Math.min(
+    1,
+    (c.dmg || 0) +
+      (c.kind == 1 && !(TR.hitP && TR.hitF)
+        ? Math.max(0, E - 40000) * 0.5
+        : E * (c.kind == 0 ? 1.6 : c.kind == 2 ? (TR.rRam ? 0.1 : 0.4) : 1)) /
+        (TDCAP[c.type] || 180000)
+  );
+  /* racers wear 20 % slower */ const sy = Math.sin(c.yaw),
     cy = Math.cos(c.yaw),
     dx = wx - c.x,
     dz = wz - c.z;
@@ -459,10 +457,10 @@ function trDent(c, wx, wz, E) {
 }
 function trBack(B, c, E) {
   if (c.kind == 2 && c.race && !TR.hitP)
-    E *= 0.2; /* (batch 53) racers bump each other and the traffic without being wrecked: only YOU take a racer out */
+    E *= 0.2; /* racers bump each other and the traffic without being wrecked: only YOU take a racer out */
   trDent(c, HIT.cx, HIT.cz, E);
   if (c.state == 3 && (c.kind == 1 || c.kind == 2) && (c.dmg || 0) >= 0.92) {
-    /* (batch 24) a chasing cop or a racer worn down by hits is destroyed, like a car taken out by one big hit */ E = Math.max(
+    /* a chasing cop or a racer worn down by hits is destroyed, like a car taken out by one big hit */ E = Math.max(
       E,
       c.kind == 1 || TR.hitP ? 140000 : 230000
     );
@@ -482,7 +480,7 @@ function trBack(B, c, E) {
         vn = Math.max(0, B.vx * hx + B.vz * hz);
       c.v = c.kind == 2 && TR.hitP && !(c.spinT > 0) ? Math.max(vn, C.t - (c.hitT || -9) > 0.4 ? v0 * 0.68 : v0 - 0.025) : vn;
     }
-    /* (batch 64) a hit costs a racer 32 % of its speed (was 45 %) */ /* (batch 54) the racer too: it loses the speed the hit takes (it was given back 97 %) */ /* (batch 53) a racer leaning on you does not grind to a halt either */ c.vx =
+    /* a hit costs a racer 32 % of its speed */ /* the racer too: it loses the speed the hit takes */ /* a racer leaning on you does not grind to a halt either */ c.vx =
       B.vx;
     c.vz = B.vz;
     {
@@ -494,18 +492,18 @@ function trBack(B, c, E) {
       c.jpv = (c.jpv || 0) + Math.max(-2.6, Math.min(2.6, fn * (0.3 * f1 + dv * 0.6)));
     }
     if (c.kind == 2) {
-      /* (batch 53) a racer that is hit is shoved sideways and slews round smoothly (a knock speed and a spin that die away), never snapped */ const lat =
+      /* a racer that is hit is shoved sideways and slews round smoothly (a knock speed and a spin that die away), never snapped */ const lat =
           B.vx * Math.cos(c.yaw) + B.vz * Math.sin(c.yaw),
         kl = Math.max(-11, Math.min(11, lat * (TR.hitP ? 0.8 : 0.6)));
-      /* (batch 93) heavier: your hits move it 20 % less (it flew off like paper) */ c.kx = Math.cos(c.yaw) * kl;
+      /* heavier: your hits move it 20 % less */ c.kx = Math.cos(c.yaw) * kl;
       c.kz = Math.sin(c.yaw) * kl;
       c.ks = Math.max(-2.6, Math.min(2.6, (c.ks || 0) + B.om * (TR.hitP ? 0.35 : 0.12)));
       if (TR.hitP && !TR.rRam)
         c.loose = Math.max(
           c.loose || 0,
           Math.min(1.3, 0.35 + (TR.pin || 0) * 0.05 + Math.abs(kl) * 0.04)
-        ); /* (batch 54) YOUR hits move it for real: it takes all the sideways speed you give it (up to 31 mph), slews round with the hit, and its tyres are loose for a moment (it cannot just steer straight back) */
-      /* (batch 53) SPIN-OUT: a hard hit on its rear quarter (from you) sends it spinning for a moment, sliding on along its old path */ if (
+        ); /* YOUR hits move it for real: it takes all the sideways speed you give it (up to 31 mph), slews round with the hit, and its tyres are loose for a moment (it cannot just steer straight back) */
+      /* SPIN-OUT: a hard hit on its rear quarter (from you) sends it spinning for a moment, sliding on along its old path */ if (
         TR.hitP &&
         !TR.rRam
       ) {
@@ -515,8 +513,10 @@ function trBack(B, c, E) {
         const latn = Math.abs(HIT.nx * Math.cos(c.yaw) + HIT.nz * Math.sin(c.yaw));
         if (along < -0.15 && latn > 0.4 && ((TR.pin || 0) > 4 || Math.abs(kl) > 5) && !(c.spinT > 0)) {
           c.spinT = 1 + Math.min(0.8, ((TR.pin || 0) + Math.abs(kl)) * 0.03);
-          /* (batch 54) a real PIT: a nudge on its back corner at 9 mph or a push sideways there is enough to spin it */ c.sdir =
-            Math.atan2(B.vx, -B.vz);
+          /* a real PIT: a nudge on its back corner at 9 mph or a push sideways there is enough to spin it */ c.sdir = Math.atan2(
+            B.vx,
+            -B.vz
+          );
           c.ks = (B.om >= 0 ? 1 : -1) * Math.min(4.5, 2.4 + ((TR.pin || 0) + Math.abs(kl)) * 0.08);
         }
       }
@@ -534,7 +534,7 @@ function trBack(B, c, E) {
       !TR.hitP &&
       C.t - (c.pHitT ?? -99) < 2 &&
       (HIT.vn || 0) >
-        12; /* (batch 78) within 2 s of your slam (it was 4 s after any tap) */ /* (batch 67) and the crash after it is a real one (was 8 m/s) */ /* (batch 54) AFTERTOUCH: a racer you hit that then slams into traffic or another racer within 4 s is wrecked, and it is your takedown */
+        12; /* within 2 s of your slam */ /* and the crash after it is a real one */ /* AFTERTOUCH: a racer you hit that then slams into traffic or another racer within 4 s is wrecked, and it is your takedown */
     if (
       c.kind == 2 &&
       (TR.hitP
@@ -548,12 +548,11 @@ function trBack(B, c, E) {
         c.wt = 0;
         TR.stat.wrecks++;
         trFlipKick(c, Math.max(E, 1.6e5));
-        /* (batch 67) flipped as hard as the crash was (it was always thrown as by a 400 kJ hit) */ if (typeof evTakedown == 'function')
-          evTakedown(c);
+        /* flipped as hard as the crash was */ if (typeof evTakedown == 'function') evTakedown(c);
         if (typeof boostTakedown == 'function') boostTakedown(c);
         return;
       }
-      /* (batch 54) easier: a side slam at 38 mph closing speed or a hit from behind at 54 mph takes a racer out (it took 85 mph), and so does wearing it down */ /* (batch 53) you wreck a racer by driving into it at 85 mph or more (your own speed into it), not by a tap; its own ram into you never wrecks it */ /* (batch 53) a racer takes a much bigger hit to wreck (it was 70 kJ: a tap), and never wrecks itself ramming you */ c.state = 1;
+      /* easier: a side slam at 38 mph closing speed or a hit from behind at 54 mph takes a racer out, and so does wearing it down */ /* you wreck a racer by driving into it at 85 mph or more (your own speed into it), not by a tap; its own ram into you never wrecks it */ /* a racer takes a much bigger hit to wreck, and never wrecks itself ramming you */ c.state = 1;
       c.wt = 0;
       TR.stat.wrecks++;
       trFlipKick(c, E);
@@ -561,9 +560,7 @@ function trBack(B, c, E) {
     return;
   } /* a racer wrecked by a big hit is out of the race */
   if (c.state == 0 && E < (TR.hitP ? 9000 : 2500)) {
-    /* (batch 67) a gentle tap from you just pushes a traffic car (it used to spin it out of its lane at 16 mph) */ const hx = Math.sin(
-        c.yaw
-      ),
+    /* a gentle tap from you just pushes a traffic car */ const hx = Math.sin(c.yaw),
       hz = -Math.cos(c.yaw);
     c.v = Math.max(0, B.vx * hx + B.vz * hz);
     c.x = B.x;
@@ -585,7 +582,7 @@ function trBack(B, c, E) {
   c.om = B.om > 5 ? 5 : B.om < -5 ? -5 : B.om;
   c.v = Math.hypot(c.vx, c.vz);
   trFlipKick(c, E);
-} /* batch 6: a big hit throws it up and rolls it */
+} /* a big hit throws it up and rolls it */
 /* the player against every car near it (called from the fixed-step loop, 120 Hz) */
 function trPlayerCollide() {
   if (!TR.on || !TR.nAlive) return;
@@ -610,12 +607,12 @@ function trPlayerCollide() {
         if (c.kind == 2 && c.state == 3) {
           BB.m *= 1.6;
           BB.I *= 1.6;
-        } /* (batch 93) a racer is HEAVY in a fight with you: it trades blows as a car 60 % heavier (it bounced off you like a light car and barely moved you) */
+        } /* a racer is HEAVY in a fight with you: it trades blows as a car 60 % heavier */
         if (!trObb(BA, BB)) continue;
         const pvx = C.vx,
           pvz = C.vz;
         const e = trResolve(BA, BB, 0.1, 0.45);
-        /* (batch 53) cars crumple into each other instead of bouncing off (restitution .26 -> .1), and grind along each other more (friction .32 -> .45) */ if (
+        /* cars crumple into each other instead of bouncing off (restitution .26 -> .1), and grind along each other more (friction .32 -> .45) */ if (
           HIT.vn > 0
         ) {
           /* the player: velocity and a share of the spin (the driving model keeps its own yaw) */
@@ -629,8 +626,8 @@ function trPlayerCollide() {
               fn = HIT.nx * Math.sin(C.yaw) - HIT.nz * Math.cos(C.yaw);
             C.jrv = (C.jrv || 0) + clamp(-ln * (0.45 * f1 + dv * 0.9), -4, 4);
             C.jpv = (C.jpv || 0) + clamp(fn * (0.3 * f1 + dv * 0.6), -2.6, 2.6);
-          } /* (batch 54) the body rocks with the hit */
-          /* (batch 53) a bump from a racer or a cop does not stop you: you keep at least 90 % of your forward speed unless you hit it nose first */ if (
+          } /* the body rocks with the hit */
+          /* a bump from a racer or a cop does not stop you: you keep at least 90 % of your forward speed unless you hit it nose first */ if (
             c.kind == 1 ||
             c.kind == 2
           ) {
@@ -646,7 +643,7 @@ function trPlayerCollide() {
               C.vx += hf * add;
               C.vz += hz * add;
             }
-            /* (batch 54) WEIGHT: a bump trades momentum by the two cars' real masses (you lose speed into a car you hit, a heavier car shoves you harder); only a loss of more than 45 % in one touch is stopped, and leaning on each other costs almost nothing (it used to give you back 92-100 % of your speed every time: like hitting paper) */ if (
+            /* WEIGHT: a bump trades momentum by the two cars' real masses (you lose speed into a car you hit, a heavier car shoves you harder); only a loss of more than 45 % in one touch is stopped, and leaning on each other costs almost nothing */ if (
               fresh &&
               HIT.vn > 0.8
             ) {
@@ -663,8 +660,8 @@ function trPlayerCollide() {
                   Math.min(22, 4 + Math.round(HIT.vn * 1.2)),
                   Math.min(12, 2 + HIT.vn * 0.6)
                 );
-            } /* (batch 54) small low-speed bumps thud too (from 2 mph closing speed; it took 6 mph) */ else if (!fresh) {
-              /* (batch 54) GRINDING: cars rubbing side by side throw a stream of sparks and scrape (every 0.1 s), however fast you are going */ const rvx =
+            } /* small low-speed bumps thud too (from 2 mph closing speed; it took 6 mph) */ else if (!fresh) {
+              /* GRINDING: cars rubbing side by side throw a stream of sparks and scrape (every 0.1 s), however fast you are going */ const rvx =
                   pvx - c.vx,
                 rvz = pvz - c.vz,
                 slide = Math.abs(rvx * -HIT.nz + rvz * HIT.nx);
@@ -686,21 +683,20 @@ function trPlayerCollide() {
               }
             }
           }
-          /* only the first touch of a contact costs a little; leaning on each other costs nothing (it used to cost 10 % a step: a dead stop) */ C.x =
-            BA.x;
+          /* only the first touch of a contact costs a little; leaning on each other costs nothing */ C.x = BA.x;
           C.z = BA.z;
           const vn = HIT.vn;
           if (c.kind == 0 && vn > 3 && C.t - (c.hitT || -9) > 0.4 && typeof audioBang == 'function') audioBang(vn / 16);
           C.hit = Math.max(C.hit, vn);
           C.shake = Math.min(1, C.shake + vn * 0.04);
           C.flash = Math.max(C.flash, Math.min(0.25, vn * 0.01));
-          /* (batch 29) RAMMING a racer or a cop (you drive into it) costs you nothing, at any speed: no damage, no roll, no crash movie; their rams on you still hurt */
+          /* RAMMING a racer or a cop (you drive into it) costs you nothing, at any speed: no damage, no roll, no crash movie; their rams on you still hurt */
           const ram = (c.kind == 1 || c.kind == 2) && -(C.vx * HIT.nx + C.vz * HIT.nz) > 2.5;
           if (!ram) impactAdd(3, vn, e, c.m, HIT.cx, HIT.cz, HIT.nx, HIT.nz);
           if (C.t - c.hitT > 0.5) TR.stat.hits++;
           const hnx = HIT.nx,
             hnz = HIT.nz;
-          /* WHO WAS AT FAULT: only a crash YOU drive into is a crime. The normal points from the car to you: your speed into it against its speed into you (being rear-ended, or a patrol nudging you at a standstill, used to make you wanted) */
+          /* WHO WAS AT FAULT: only a crash YOU drive into is a crime. The normal points from the car to you: your speed into it against its speed into you */
           const pin = -(pvx * HIT.nx + pvz * HIT.nz) + 0,
             cin = c.state == 0 ? Math.sin(c.yaw) * c.v * HIT.nx - Math.cos(c.yaw) * c.v * HIT.nz : c.vx * HIT.nx + c.vz * HIT.nz,
             fault =
@@ -717,7 +713,7 @@ function trPlayerCollide() {
           TR.hitP = 1;
           TR.hitF = fault ? 1 : 0;
           TR.rRam = c.kind == 2 && cin > pin + 8 && cin > pin * 1.5;
-          /* (batch 93) A RACER THAT LEANS OR SWINGS INTO YOU PUSHES YOU: away from it by how hard it came in (a door slam moves you over most of a lane), and a car leaning on you keeps shoving you while it does */
+          /* A RACER THAT LEANS OR SWINGS INTO YOU PUSHES YOU: away from it by how hard it came in (a door slam moves you over most of a lane), and a car leaning on you keeps shoving you while it does */
           const nsg = (C.x - c.x) * HIT.nx + (C.z - c.z) * HIT.nz < 0 ? -1 : 1,
             pnx = HIT.nx * nsg,
             pnz = HIT.nz * nsg; /* the contact normal, turned to point from it to you (its sign is not to be trusted here) */
@@ -743,8 +739,10 @@ function trPlayerCollide() {
           }
           TR.pin = HIT.vn;
           if (TR.rRam) {
-            /* (batch 53) a racer that rams YOU knocks you about the way you knock it: a real shove sideways and a spin */ const k =
-                Math.min(1, cin / 18),
+            /* a racer that rams YOU knocks you about the way you knock it: a real shove sideways and a spin */ const k = Math.min(
+                1,
+                cin / 18
+              ),
               rx = Math.cos(C.yaw),
               rz = Math.sin(C.yaw),
               fx2 = Math.sin(C.yaw),
@@ -782,8 +780,8 @@ function trPlayerCollide() {
           if (e > 50000) {
             c.pHitT = C.t;
             c.pHitE = e;
-          } /* (batch 78) a real slam (50 kJ: about 30 mph into its side or its tail), not a tap (a 20 mph side bump is 21 kJ and armed it) */ /* (batch 67) only a real hit (not a brush) arms the aftertouch */
-          /* (batch 54) when you last touched it: if it crashes in the next 4 s, that is your takedown */ if (was !== 1 && c.state == 1) {
+          } /* a real slam (50 kJ: about 30 mph into its side or its tail), not a tap (a 20 mph side bump is 21 kJ and armed it) */ /* only a real hit (not a brush) arms the aftertouch */
+          /* when you last touched it: if it crashes in the next 4 s, that is your takedown */ if (was !== 1 && c.state == 1) {
             c.byP = 1;
             evTakedown(c);
             boostTakedown(c);
@@ -832,8 +830,6 @@ function trCarCollide() {
             if (TR.onCrash) TR.onCrash(a, b);
           }
           const e = trResolve(BA, BB, 0.1, 0.42);
-          /* a bump at walking pace between two cars that are both driving (one creeping out of a side road into one waiting on the main road): they are eased apart, slow to the speed the bump leaves them and carry on.
-           It used to count as a wreck whenever a van or a bus was involved (the rule went by energy, and a heavy vehicle has a lot of it at 2 m/s) */
           if (HIT.vn > 0 && HIT.vn < 4 && a.state == 0 && b.state == 0 && a.kind == 0 && b.kind == 0) {
             for (const [c, B] of [
               [a, BA],

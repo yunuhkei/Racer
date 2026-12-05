@@ -567,7 +567,7 @@ function trBoxVehicle(kind) {
     cgBox(bb, 0, 0.98, 1.62, 0.82, 0.02, 1.0, M.under, 0);
     return R;
   }
-  /* (batch 51) the work trucks were plain blocks: bumpers, dark wheel-arch panels, mirrors on stalks, door and cargo seams */
+  /* the work trucks were plain blocks: bumpers, dark wheel-arch panels, mirrors on stalks, door and cargo seams */
   {
     const hw = S.W / 2,
       zf = -S.L / 2,
@@ -604,7 +604,7 @@ function trBodyOf(i) {
   if (T.rc) {
     const def = CAR_ROSTER.find(d => d.id == T.rc);
     return cgBuild(Object.assign({noSkirt: 1}, def.spec), {lo: 1, mid: 1});
-  } /* (batch 53) a racer is one of the playable cars */
+  } /* a racer is one of the playable cars */
   if (T.cc) {
     const gen = !!CC_ARCH[CC_DES[T.cc].ty],
       sp = Object.assign({noSkirt: 1}, gen ? ccSpec(T.cc) : {});
@@ -631,7 +631,7 @@ function trFarOf(i) {
   if (T.cc)
     return CC_ARCH[CC_DES[T.cc].ty]
       ? trGenType(i, 1)
-      : trBuildType(ccFar(T.cc), T.hw); /* (batch 51) the generator's own low body, so the far car has the near car's shape */
+      : trBuildType(ccFar(T.cc), T.hw); /* the generator's own low body, so the far car has the near car's shape */
   if (T.box == 'garbage')
     return trBuildType(
       {
@@ -697,7 +697,7 @@ function trGenType(i, far) {
               : m,
         pt = mb === R.body ? mb.Pt[v] || 0 : 0;
       M.push(mm + (isW ? 80 : pt >= 1 && pt <= 4 ? pt * 16 : 0));
-    } /* part 5 = a wheel: the vertex shader spins it round its axle (batch 35) */
+    } /* part 5 = a wheel: the vertex shader spins it round its axle */
     for (let k = 0; k < mb.I.length; k++) I.push(mb.I[k] + o);
     o += n;
   };
@@ -838,7 +838,7 @@ function trGLInit() {
   R.trDraw = trDraw;
   TRM.ready = true;
 }
-/* (batch 53) a racer car's meshes are built the first time one is seen (twelve playable cars would cost about half a second at load) */
+/* a racer car's meshes are built the first time one is seen (twelve playable cars would cost about half a second at load) */
 function trEnsure(i) {
   if (!TRM.lazy || !TRM.lazy[i]) return;
   TRM.lazy[i] = 0;

@@ -170,7 +170,7 @@ function buildRoadMeshes() {
         }
       }
     }
-    /* (batch 33) the raised median of a divided road: r.mm[i] is how much of the full CURB_H it has at sample i (0 in a junction box, across another road's asphalt, and at a U-turn gap, a short ramp each side) */
+    /* the raised median of a divided road: r.mm[i] is how much of the full CURB_H it has at sample i (0 in a junction box, across another road's asphalt, and at a U-turn gap, a short ramp each side) */
     if (med) {
       r.mm = new Float32Array(n);
       const fo = new Uint8Array(n);

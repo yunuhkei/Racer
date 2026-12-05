@@ -1,5 +1,5 @@
 'use strict';
-/* ===== batch 21: units, the map's legend and its clickable icons, a random start =====
+/* ===== units, the map's legend and its clickable icons, a random start =====
    UNITS: miles (mph, miles, feet, pounds) by default; the MPH rocker in the pause console switches to kilometres (km/h, km, metres, kg). Saved ('racer.units').
    Everything the player reads goes through fmtSpd / fmtKmh / fmtLen / fmtShort / fmtMass; what the game stores (records, physics) stays metric.
    MAP: a legend of every kind of icon (bottom left); tapping an icon opens a card with what it is and a SET ROUTE key.
@@ -46,7 +46,7 @@ const MAPKEY = [
   ['SPEED TRAP', 'rgb(76,153,255)', 'dot'],
   ['POLICE', '#ff3a3a', 'dot'],
   ['RACER', '#ffd23a', 'dot']
-]; /* (batch 70) the police and the racers move on the map live; JUMP left out (the jumps are secrets) */
+]; /* the police and the racers move on the map live; JUMP left out (the jumps are secrets) */
 function mapKeyIcon(c, x, y, r, col, shape) {
   c.fillStyle = col;
   c.beginPath();
@@ -120,7 +120,7 @@ function mapBlips() {
       lines: ['Drive straight through the bay: the car is fixed', 'at once, for free.']
     });
   const TN = {trial: 'TIME TRIAL', race: 'RACE', death: 'DEATH RACE', rage: 'TAKEDOWN', escape: 'ESCAPE'};
-  /* (batch 72) the story mission is a blip like the rest: tap it for its name, what to do and the prize */
+  /* the story mission is a blip like the rest: tap it for its name, what to do and the prize */
   if (typeof STORY != 'undefined' && STORY.on && STORY.st && STORY.st.ev) {
     const step = storyStep(),
       e = STORY.st.ev;
@@ -326,7 +326,7 @@ function randomStart() {
   }
   return null;
 }
-/* lane assist (batch 22), now with a strength (batch 53): 0 off, 1 low, 2 medium, 3 high (what it used to be: it was too strong). Saved; the game starts on medium. */
+/* lane assist, now with a strength: 0 off, 1 low, 2 medium, 3 high. Saved; the game starts on medium. */
 const LANE_LBL = ['OFF', 'LOW', 'MED', 'HIGH'],
   LANE_K = [0, 0.3, 0.6, 1];
 function laneSet(lv) {
@@ -347,7 +347,7 @@ function laneLoad() {
   } catch (e) {}
   laneSet(v == null ? 2 : +v);
 }
-/* on-screen steering arrows (batch 53): an option, saved; the stick still works */
+/* on-screen steering arrows: an option, saved; the stick still works */
 function arrowsSet(on) {
   IN.arrows = !!on;
   try {
@@ -362,8 +362,8 @@ function arrowsLoad() {
   IN.arrows = v === '1';
 }
 
-/* (batch 63) DIFFICULTY: EASY / NORMAL / HARD, in the pause console (DIFF rocker), saved. It sets the story racers' skill, the map events' racers (their cars and how hard they drive),
-   the medal times of time trials and the police preset. NORMAL is harder than the game was before batch 63 (EASY is about what it was). */
+/* DIFFICULTY: EASY / NORMAL / HARD, in the pause console (DIFF rocker), saved. It sets the story racers' skill, the map events' racers (their cars and how hard they drive),
+   the medal times of time trials and the police preset. NORMAL is harder than the game was before batch 63. */
 const DIFF = {
   lv: 1,
   N: ['EASY', 'NORMAL', 'HARD'],

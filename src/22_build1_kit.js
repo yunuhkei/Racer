@@ -74,7 +74,7 @@ class MB {
   }
 }
 /* a set of meshes keyed by 128 m cell + category; splits automatically before the 16-bit index limit */
-/* (batch 45) the High-only detail (categories 3 and 4) is not built at load: the calls of the six primitives are recorded as numbers (about 4 MB) and replayed the first time the High tier is used, so Low and Medium phones never hold the ~55 MB of extra buffers */
+/* the High-only detail (categories 3 and 4) is not built at load: the calls of the six primitives are recorded as numbers (about 4 MB) and replayed the first time the High tier is used, so Low and Medium phones never hold the ~55 MB of extra buffers */
 const DET = {a: new Float32Array(1 << 16), n: 0, pos: 0, now: false, want: false};
 function detRec(op, args) {
   const d = DET,
@@ -137,7 +137,7 @@ function buildDetailProps() {
   if (GFX.fixed) while (!detStep(1e9));
 }
 const PCELL = 128,
-  PCATS = 6; /* 0 street furniture, 1 buildings, 2 trees, 3 detail (batch 45: piers, bands, crowns, extra leaf cards; High only, no triangle cap), 4 fine detail (window fins, doors, fire escapes: High only, near), 5 near-road trees (batch 46: High only, 520 m) */
+  PCATS = 6; /* 0 street furniture, 1 buildings, 2 trees, 3 detail (piers, bands, crowns, extra leaf cards; High only, no triangle cap), 4 fine detail (window fins, doors, fire escapes: High only, near), 5 near-road trees (High only, 520 m) */
 const PSET = new Map();
 /* buildings are merged per 256 m cell (a quarter of the draw calls of 128 m cells: draw calls, not triangles, are what the new cities cost), furniture and trees per 128 m */
 const PCELLS = [PCELL, PCELL * 2, PCELL, PCELL, PCELL, PCELL];
@@ -416,7 +416,7 @@ const TGREEN = [
     [190, 100, 46],
     [156, 90, 52]
   ];
-let TC = 2; /* the category ptree builds its base meshes in: 2, or 5 for the High-only near-road trees (batch 46) */
+let TC = 2; /* the category ptree builds its base meshes in: 2, or 5 for the High-only near-road trees */
 function ptree(x, z, rng, y, hero) {
   if (inGarageLot(x, z)) return;
   const t = rng(),
@@ -435,7 +435,7 @@ function ptree(x, z, rng, y, hero) {
       pstar(TC, x, y + 1.5 * sc, z, 3 * sc, h * 0.5, g[0] * 0.9, g[1] * 0.9, g[2] * 0.9, 12, rot);
       pstar(TC, x, y + h * 0.32, z, 2.35 * sc, h * 0.46, g[0], g[1], g[2], 12, rot + 0.3);
       pstar(TC, x, y + h * 0.56, z, 1.6 * sc, h * 0.46, g[0] * 1.12, g[1] * 1.12, g[2] * 1.1, 10, rot + 0.6);
-      /* (batch 45, High only) two more tiers between the three, a fuller skirt, a leader at the top */
+      /* (High only) two more tiers between the three, a fuller skirt, a leader at the top */
       pstar(3, x, y + h * 0.2, z, 2.7 * sc, h * 0.34, g[0] * 0.95, g[1] * 0.95, g[2] * 0.95, 12, rot + 0.8);
       pstar(3, x, y + h * 0.45, z, 2 * sc, h * 0.34, g[0] * 1.05, g[1] * 1.05, g[2] * 1.05, 10, rot + 1.1);
       pstar(3, x, y + h * 0.74, z, 1 * sc, h * 0.3, g[0] * 1.18, g[1] * 1.18, g[2] * 1.12, 8, rot + 0.2);
@@ -503,7 +503,7 @@ function ptree(x, z, rng, y, hero) {
       pbar(TC, x, y + 2.6 * sc, z, x + Math.cos(a) * 1.8 * sc, y + 4.6 * sc, z + Math.sin(a) * 1.8 * sc, 0.16, 66, 50, 36);
       pbar(TC, x, y + 3 * sc, z, x - Math.cos(a) * 1.4 * sc, y + 4.8 * sc, z - Math.sin(a) * 1.4 * sc, 0.14, 66, 50, 36);
       pcrown(TC, x, y + 5.2 * sc, z, 3.6 * sc, 2.9 * sc, 3.6 * sc, 12, 3.1 * sc, seed, c[0], c[1], c[2], 0);
-      /* (batch 45, High only) root flare, two more boughs, finer leaf clumps all round and a lower skirt: a real silhouette close up */
+      /* (High only) root flare, two more boughs, finer leaf clumps all round and a lower skirt: a real silhouette close up */
       ptrunk(3, x, y - 0.3, z, 0.42, 1.1 * sc, 66, 50, 36);
       pbar(3, x, y + 3.4 * sc, z, x + Math.cos(a + 2.1) * 1.6 * sc, y + 5 * sc, z + Math.sin(a + 2.1) * 1.6 * sc, 0.13, 66, 50, 36);
       pbar(
@@ -529,7 +529,7 @@ function ptree(x, z, rng, y, hero) {
   }
 }
 /* a tuft of tall grass: two crossed cards of the blade tile, darker at the root, swaying in the wind */
-/* (batch 27) no grass, bush or tree inside or against a garage building */
+/* no grass, bush or tree inside or against a garage building */
 const inGarageLot = (x, z) => SAFEHOUSES.some(s => (s.x - x) ** 2 + (s.z - z) ** 2 < 17 * 17);
 function ptuft(x, y, z, yaw, w, h, r, g, b) {
   if (inGarageLot(x, z)) return;

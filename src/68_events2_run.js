@@ -39,9 +39,7 @@ function evRoute(s, gx, gz) {
   const e = la.e,
     u0 = e.closed ? (la.u + 2) % e.n : Math.min(e.n - 1, la.u + 2),
     ch = navAStar(e, u0, {ri: g.ri, i: g.i, x: g.x, z: g.z}, 60000, 260);
-  /* (batch 54) event routes avoid sharp junction turns: a 90-degree turn costs as much as ~290 m more road */ return ch
-    ? navPolyline(ch)
-    : null;
+  /* event routes avoid sharp junction turns: a 90-degree turn costs as much as ~290 m more road */ return ch ? navPolyline(ch) : null;
 }
 /* the medal times come from the route itself: the time of a good driver who takes every bend at 9.5 m/s2 of grip, never goes over 72 m/s, pulls away at 6 m/s2 and brakes at 11 */
 function evRefTime(R, cap) {
@@ -75,7 +73,7 @@ function evRefTime(R, cap) {
   }
   return t;
 }
-/* (batch 83) LONGER RACES. A lap race goes round a town's boulevard (a closed road) d.laps times, in the right-hand lane. A point-to-point race or death race shorter than 5.5 km
+/* LONGER RACES. A lap race goes round a town's boulevard (a closed road) d.laps times, in the right-hand lane. A point-to-point race or death race shorter than 5.5 km
    carries on through another town further along (one or two more legs, each a new route from where the last ended), so a race lasts 2.5-4 minutes, long enough to fight the racers. */
 function evLapRoute(d, s) {
   const r = ROADS.find(q => q.id == d.from[0]);
@@ -152,7 +150,7 @@ function evExtend(d, s, R) {
         dz = m[1] - ez,
         dl = Math.hypot(dx, dz);
       if (dl < 1200 || dl > 4500 || R.len + dl * 1.25 > 9000) continue;
-      /* (batch 83) never past about 9 km (5.6 mi) in all */ const dot = (dx * hx + dz * hz) / (dl * hl);
+      /* never past about 9 km (5.6 mi) in all */ const dot = (dx * hx + dz * hz) / (dl * hl);
       if (dot < 0.1) continue;
       const sc = dot * 2000 - Math.abs(dl - 2600);
       if (sc > bs) {
@@ -170,16 +168,15 @@ function evExtend(d, s, R) {
   }
   return R;
 }
-/* (batch 58) one event built from its definition (the map events, and the story's own events) */
+/* one event built from its definition (the map events, and the story's own events) */
 function evBuild(d) {
   let s = d.at ? Object.assign({}, d.at) : evAt(d.from[0], d.from[1]);
   if (!d.at) {
-    /* (batch 54) never on top of a garage pad or a repair shop (the marker used to hide the garage card): slide along the street */ const busy =
-      q =>
-        q &&
-        ((SAFE.pads || []).some(p => Math.hypot(p.pad.x - q.x, p.pad.z - q.z) < 70) ||
-          (typeof REPAIRS != 'undefined' && REPAIRS.some(p => Math.hypot(p.x - q.x, p.z - q.z) < 70)) ||
-          (!d.story && EV.list.some(e => Math.hypot(e.s.x - q.x, e.s.z - q.z) < 40)));
+    /* never on top of a garage pad or a repair shop: slide along the street */ const busy = q =>
+      q &&
+      ((SAFE.pads || []).some(p => Math.hypot(p.pad.x - q.x, p.pad.z - q.z) < 70) ||
+        (typeof REPAIRS != 'undefined' && REPAIRS.some(p => Math.hypot(p.x - q.x, p.z - q.z) < 70)) ||
+        (!d.story && EV.list.some(e => Math.hypot(e.s.x - q.x, e.s.z - q.z) < 40)));
     for (let k = 1; k < 12 && busy(s); k++) {
       const f = d.from[1] + (k & 1 ? 1 : -1) * Math.ceil(k / 2) * 0.07;
       if (f < 0.03 || f > 0.97) continue;
@@ -201,7 +198,7 @@ function evBuild(d) {
       if (!t) return null;
       R = evRoute(s, t.x, t.z);
       {
-        /* (batch 53) start facing whichever way along the road gives the shorter route: one event set off the wrong way and made a U-turn after 280 m */ const s2 =
+        /* start facing whichever way along the road gives the shorter route: one event set off the wrong way and made a U-turn after 280 m */ const s2 =
             Object.assign({}, s, {yaw: s.yaw + Math.PI}),
           R2 = evRoute(s2, t.x, t.z);
         if (R2 && (!R || R2.len < R.len - 30)) {
@@ -212,7 +209,7 @@ function evBuild(d) {
       }
       if (R && (d.type == 'race' || d.type == 'death') && !d.short) R = evExtend(d, s, R);
       if (R && R.len < 4000 && (d.type == 'race' || d.type == 'death') && !d.story && !d.at) {
-        /* (batch 83) nowhere further to go: laps of its own town instead */ const rd = ROADS.find(q => q.id == d.from[0]);
+        /* nowhere further to go: laps of its own town instead */ const rd = ROADS.find(q => q.id == d.from[0]);
         if (rd && rd.closed) {
           const s3 = Object.assign({}, s),
             R3 = evLapRoute(Object.assign({}, d, {laps: Math.min(5, Math.max(3, Math.ceil(5500 / rd.len)))}), s3);
@@ -263,7 +260,7 @@ function evInit() {
     if (ev) EV.list.push(ev);
   }
 }
-const evMK = () => (typeof DIFF != 'undefined' ? DIFF.trial[DIFF.lv] : 1); /* (batch 63) the difficulty scales the medal times */
+const evMK = () => (typeof DIFF != 'undefined' ? DIFF.trial[DIFF.lv] : 1); /* the difficulty scales the medal times */
 const evMedal = (ev, t) => {
   const k = evMK();
   return t <= ev.gold * k ? 3 : t <= ev.silver * k ? 2 : t <= ev.bronze * k ? 1 : 0;
@@ -369,8 +366,8 @@ function evRejoin(r) {
   evPullRacers(r);
   safeToast('BACK IN THE RACE', 1.6, 1);
 }
-/* (batch 53) after you crash in an event with racers, the ones that got away are brought back to within 60 m ahead of you; crash again before you have caught up and the gap doubles (120 m, 240 m ... at most 480 m) */
-/* (batch 54) put the car on the event route at distance S, facing along it, at speed v */
+/* after you crash in an event with racers, the ones that got away are brought back to within 60 m ahead of you; crash again before you have caught up and the gap doubles (120 m, 240 m ... at most 480 m) */
+/* put the car on the event route at distance S, facing along it, at speed v */
 function evPlaceAt(r, S, v) {
   const R = r.ev.R,
     p = R.pts;
@@ -394,15 +391,15 @@ function evPlaceAt(r, S, v) {
   r.fi = j;
   r.ps = R.S[j];
 } /* (the clock and the nitro carry on) */
-/* (batch 54) when you crash in an event: where you were along the route and where every racer was, relative to you (from crashStart) */
+/* when you crash in an event: where you were along the route and where every racer was, relative to you (from crashStart) */
 function evCrashMark(r) {
   if (!r || !r.ev.R) return;
   r.crashPs = r.ps;
   r.crashGaps = new Map();
   for (const c of r.racers || []) if (c.alive && c.race && c.state == 3) r.crashGaps.set(c, c.race.s - r.ps);
 }
-/* (batch 54) after a crash the racers are put back round you IN THE ORDER THEY HAD when you crashed: the ones that were ahead are 30-80 m ahead (spread out, at least 22 m apart),
-   the ones that were behind are 30-80 m behind (it used to put every racer ahead of you); crash again before you have caught up and the 80 m doubles (160, 320, at most 480) */
+/* after a crash the racers are put back round you IN THE ORDER THEY HAD when you crashed: the ones that were ahead are 30-80 m ahead (spread out, at least 22 m apart),
+   the ones that were behind are 30-80 m behind; crash again before you have caught up and the 80 m doubles (160, 320, at most 480) */
 function evPullRacers(r) {
   if (!r || !r.racers || !r.racers.length || !r.ev.R) return;
   const R = r.ev.R,
@@ -413,7 +410,7 @@ function evPullRacers(r) {
     const k0 = R.laps ? Math.max(0, (r.fi || 0) - 150) : 0,
       k1 = R.laps ? Math.min(R.n, (r.fi || 0) + 400) : R.n;
     for (let k = k0; k < k1; k++) {
-      /* (batch 83) on a lap route only near where you are (the same spot is on every lap) */ const d =
+      /* on a lap route only near where you are (the same spot is on every lap) */ const d =
         (p[k * 3] - C.x) ** 2 + (p[k * 3 + 2] - C.z) ** 2;
       if (d < bd) {
         bd = d;
@@ -431,7 +428,7 @@ function evPullRacers(r) {
     .map(c => {
       const g0 = G.has(c) ? G.get(c) : c.race.s - r.ps;
       return {c, g: g0 >= -45 ? Math.max(30, Math.min(D, Math.max(g0, 30))) : Math.min(-30, Math.max(-D, g0))};
-    }); /* (batch 65) a racer that was close behind or beside you when you crashed (the one that took you down) got past while you were wrecked: it comes back ahead of you */
+    }); /* a racer that was close behind or beside you when you crashed (the one that took you down) got past while you were wrecked: it comes back ahead of you */
   const ah = list.filter(q => q.g >= 0).sort((a, b) => a.g - b.g),
     bh = list.filter(q => q.g < 0).sort((a, b) => b.g - a.g);
   for (let k = 1; k < ah.length; k++) ah[k].g = Math.max(ah[k].g, ah[k - 1].g + 22);
@@ -495,8 +492,8 @@ function evTick(dt) {
     evMarkers();
     return;
   }
-  /* (batch 53) WRECKED in an event (not busted, not an escape): after the wreck screen you are put back on the route where you crashed, repaired, and the event goes on (it used to end it and send you to a garage) */
-  /* (batch 54) wrecked completely (no health left): the event is over, you do not carry on (it used to put you back in the race) */
+  /* WRECKED in an event (not busted, not an escape): after the wreck screen you are put back on the route where you crashed, repaired, and the event goes on */
+  /* wrecked completely (no health left): the event is over, you do not carry on */
   if (GAME.state) {
     /* busted or wrecked: the event is lost */ COP.on = r.copsWas;
     navClear();
@@ -538,7 +535,7 @@ function evTick(dt) {
   r.t += dt;
   if (r.crashN && r.racers && r.racers.some(c => c.alive && c.race && c.state == 3 && Math.abs(c.race.s - (r.ps || 0)) < 25))
     r.crashN = 0; /* caught up with a racer: the next crash starts from 60 m again */
-  /* (batch 53) the GPS never drops out in an event: if the route to the next checkpoint (or the end) could not be found, or got lost, it is looked for again every half second */
+  /* the GPS never drops out in an event: if the route to the next checkpoint (or the end) could not be found, or got lost, it is looked for again every half second */
   if (ev.cps && ev.type != 'escape') {
     r.navT = (r.navT || 0) - dt;
     if ((!NAV.wp || !NAV.route) && r.navT <= 0) {
@@ -608,7 +605,7 @@ function evTick(dt) {
     }
     if (r.t > Math.max(ev.bronze * 2.2, ev.bronze + 120)) evFinishFail('TOO SLOW');
   } else if (ev.type == 'rage') {
-    /* (batch 53) waves of three: over when the clock runs out, you reach the end of the route, or you have the gold number of takedowns; when none of the wave is left ahead of you (wrecked or passed) the next three appear 190 m further on */
+    /* waves of three: over when the clock runs out, you reach the end of the route, or you have the gold number of takedowns; when none of the wave is left ahead of you (wrecked or passed) the next three appear 190 m further on */
     if (r.t >= ev.secs + r.bonus || r.ps >= ev.R.len - 45 || r.wrecks >= ev.goals[2]) {
       evFinish(true);
       return;
@@ -659,7 +656,7 @@ function evTakedown(c) {
   r.bonus += 5;
   r.pop = 1.2;
   evBeep(700 + r.wrecks * 20, 0.1);
-} /* (batch 27) only racers count: a takedown adds 5 s */
+} /* only racers count: a takedown adds 5 s */
 function evFinishFail(why) {
   const r = EV.run;
   COP.on = r.copsWas;
@@ -672,7 +669,7 @@ function evFinishFail(why) {
 }
 function evPlace(r) {
   return 1 + r.racers.filter(c => c.race && c.race.done >= 0 && !c.race.ally).length;
-} /* (batch 73) a racer on your side (Jules in the finale) does not beat you */
+} /* a racer on your side (Jules in the finale) does not beat you */
 function evFinish(ok) {
   const r = EV.run,
     ev = r.ev;

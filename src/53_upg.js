@@ -1,9 +1,9 @@
 'use strict';
-/* ===== upgrades (batch 20): bought in the garage, per car, three stages each =====
-   ENGINE  +4 % top speed and +7 % pull per stage        TYRES   +4 % grip per stage        BRAKES  +9 % braking per stage
-   NITRO   +25 % tank (it lasts longer) and +12 % push    ARMOUR  +20 % health per stage (damage still never changes how the car drives)
+/* ===== upgrades: bought in the garage, per car, three stages each =====
+   ENGINE +4 % top speed and +7 % pull per stage TYRES +4 % grip per stage BRAKES +9 % braking per stage
+   NITRO +25 % tank (it lasts longer) and +12 % push ARMOUR +20 % health per stage (damage still never changes how the car drives)
    Prices follow the car's value (a tenth of it, at least 2,500, for stage 1; stage 2 costs twice that, stage 3 three and a half times), tyres, brakes, nitro and armour cost less
-   than the engine. The levels are saved per car (localStorage 'racer.upg'); carHandling() applies them to the car you drive (upgApply). In the garage the car menu has an
+   than the engine. The levels are saved per car (localStorage 'racer.upg'); carHandling applies them to the car you drive (upgApply). In the garage the car menu has an
    UPGRADES page: a row per part with its stage lights and a BUY key; the figures on the page show the gain. */
 const UPG_DEF = [
   {k: 'eng', name: 'ENGINE', per: '+4 % top speed, +7 % pull', m: 1},
@@ -143,7 +143,7 @@ function upgDraw(c, W_, H_, u) {
       mw = c.measureText(mt).width + u * 0.5;
     dLcdBox(c, u * 0.3, u * 0.95, mw, u * 0.46, u * 0.07);
     dLcdText(c, mt, u * 0.55, u * 0.95 + u * 0.33, u * 0.26);
-  } /* (batch 21: your money under the garage name) */
+  } /* (your money under the garage name) */
   c.textAlign = 'left';
   c.fillStyle = '#fff';
   c.font = dFont(u * 0.44, 700);
