@@ -1,0 +1,796 @@
+/* ===== events: building and running them (split out of 68_events.js; the build joins the files in name order) ===== */
+function evLoad() {
+  try {
+    EV.rec = JSON.parse(localStorage.getItem(EV.key) || '{}') || {};
+  } catch (e) {
+    EV.rec = {};
+  }
+}
+function evSave() {
+  try {
+    localStorage.setItem(EV.key, JSON.stringify(EV.rec));
+  } catch (e) {}
+}
+const evFmt = t => {
+  t = Math.max(0, t);
+  const m = Math.floor(t / 60),
+    s = t - m * 60;
+  return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2);
+};
+const evMoney = n => '$' + Math.round(n).toLocaleString('en-US');
+/* a point on a road (fraction f along it), the heading along it, a little to the right of the centre (the lane you drive in) */
+function evAt(id, f) {
+  const r = ROADS.find(q => q.id == id);
+  if (!r) return null;
+  const i = Math.max(2, Math.min(r.n - 3, Math.round(f * (r.closed ? r.n : r.n - 1)))),
+    t = _tan(r, i),
+    yaw = Math.atan2(t[0], -t[1]),
+    o = r.style == 1 || r.style == 4 ? r.hw * 0.55 : r.hw * 0.4;
+  return {x: r.X[i] + Math.cos(yaw) * o, z: r.Z[i] + Math.sin(yaw) * o, y: r.Y[i], yaw, ri: ROADS.indexOf(r), i};
+}
+/* a route along the roads from a start (position and heading) to a point */
+function evRoute(s, gx, gz) {
+  const sn = navSnap(s.x, s.z, 40);
+  if (!sn) return null;
+  const la = navLane(sn, s.x, s.z, Math.sin(s.yaw), -Math.cos(s.yaw));
+  if (!la) return null;
+  const g = navSnap(gx, gz, 80);
+  if (!g) return null;
+  const e = la.e,
+    u0 = e.closed ? (la.u + 2) % e.n : Math.min(e.n - 1, la.u + 2),
+    ch = navAStar(e, u0, {ri: g.ri, i: g.i, x: g.x, z: g.z}, 60000, 260);
+  /* (batch 54) event routes avoid sharp junction turns: a 90-degree turn costs as much as ~290 m more road */ return ch
+    ? navPolyline(ch)
+    : null;
+}
+/* the medal times come from the route itself: the time of a good driver who takes every bend at 9.5 m/s2 of grip, never goes over 72 m/s, pulls away at 6 m/s2 and brakes at 11 */
+function evRefTime(R, cap) {
+  cap = cap || 72;
+  const n = R.n,
+    p = R.pts,
+    v = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - 4),
+      b = Math.min(n - 1, i + 4),
+      c = Math.min(n - 1, i + 8);
+    const h1 = Math.atan2(p[b * 3] - p[a * 3], p[b * 3 + 2] - p[a * 3 + 2]),
+      h2 = Math.atan2(p[c * 3] - p[b * 3], p[c * 3 + 2] - p[b * 3 + 2]),
+      ds = Math.max(1, R.S[c] - R.S[a]),
+      k = Math.abs(angd(h2, h1)) / ds;
+    v[i] = Math.min(cap, k > 1e-4 ? Math.sqrt(9.5 / k) : cap);
+  }
+  v[0] = 0;
+  for (let i = 1; i < n; i++) {
+    const ds = R.S[i] - R.S[i - 1];
+    v[i] = Math.min(v[i], Math.sqrt(v[i - 1] * v[i - 1] + 2 * 6 * ds));
+  }
+  for (let i = n - 2; i >= 0; i--) {
+    const ds = R.S[i + 1] - R.S[i];
+    v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 2 * 11 * ds));
+  }
+  let t = 0;
+  for (let i = 1; i < n; i++) {
+    const ds = R.S[i] - R.S[i - 1];
+    t += ds / Math.max(2, (v[i] + v[i - 1]) / 2);
+  }
+  return t;
+}
+/* (batch 83) LONGER RACES. A lap race goes round a town's boulevard (a closed road) d.laps times, in the right-hand lane. A point-to-point race or death race shorter than 5.5 km
+   carries on through another town further along (one or two more legs, each a new route from where the last ended), so a race lasts 2.5-4 minutes, long enough to fight the racers. */
+function evLapRoute(d, s) {
+  const r = ROADS.find(q => q.id == d.from[0]);
+  if (!r || !r.closed) return null;
+  let i0 = 0,
+    bd = 1e18;
+  for (let i = 0; i < r.n; i++) {
+    const q = (r.X[i] - s.x) ** 2 + (r.Z[i] - s.z) ** 2;
+    if (q < bd) {
+      bd = q;
+      i0 = i;
+    }
+  }
+  const t0 = _tan(r, i0),
+    dir = t0[0] * Math.sin(s.yaw) - t0[1] * Math.cos(s.yaw) >= 0 ? 1 : -1,
+    off = r.hw * 0.45,
+    P = [];
+  for (let l = 0; l < d.laps; l++)
+    for (let k = 0; k < r.n; k++) {
+      const i = (((i0 + dir * k) % r.n) + r.n) % r.n,
+        t = _tan(r, i),
+        tx = t[0] * dir,
+        tz = t[1] * dir;
+      P.push(r.X[i] + -tz * off, r.Y[i], r.Z[i] + tx * off);
+    }
+  {
+    const t = _tan(r, i0);
+    P.push(r.X[i0] + -t[1] * dir * off, r.Y[i0], r.Z[i0] + t[0] * dir * off);
+  }
+  const n = P.length / 3,
+    pts = new Float32Array(P),
+    S = new Float32Array(n);
+  for (let i = 1; i < n; i++) S[i] = S[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 2] - pts[i * 3 - 1]);
+  if (typeof groundAt == 'function')
+    for (let i = 0; i < n; i++) {
+      const y = pts[i * 3 + 1],
+        g = groundAt(pts[i * 3], pts[i * 3 + 2], y + 1.2);
+      if (g > y && g < y + 1.2) pts[i * 3 + 1] = g;
+    }
+  s.x = pts[0];
+  s.z = pts[2];
+  s.yaw = Math.atan2(pts[3] - pts[0], -(pts[5] - pts[2]));
+  return {pts, n, S, len: S[n - 1], laps: d.laps, lapLen: S[n - 1] / d.laps};
+}
+function evJoin(A, B) {
+  const n = A.n + B.n - 1,
+    pts = new Float32Array(n * 3),
+    S = new Float32Array(n);
+  pts.set(A.pts, 0);
+  pts.set(B.pts.subarray(3), A.n * 3);
+  S.set(A.S, 0);
+  for (let i = 1; i < B.n; i++) S[A.n - 1 + i] = A.len + B.S[i];
+  return {pts, n, S, len: S[n - 1]};
+}
+function evExtend(d, s, R) {
+  let legs = 0;
+  const used = new Set([d.from && d.from[0], d.to && d.to[0]]);
+  while (R && R.len < 5500 && legs < 2) {
+    const p = R.pts,
+      n = R.n,
+      ex = p[n * 3 - 3],
+      ez = p[n * 3 - 1],
+      k = Math.max(0, n - 8),
+      hx = ex - p[k * 3],
+      hz = ez - p[k * 3 + 2],
+      hl = Math.hypot(hx, hz) || 1;
+    let best = null,
+      bs = -1e9;
+    for (const pl of PLACES) {
+      const rd = ROADS.find(q => q.id == pl.road);
+      if (!rd || used.has(rd.id)) continue;
+      const m = roadPt(rd, 0.5),
+        dx = m[0] - ex,
+        dz = m[1] - ez,
+        dl = Math.hypot(dx, dz);
+      if (dl < 1200 || dl > 4500 || R.len + dl * 1.25 > 9000) continue;
+      /* (batch 83) never past about 9 km (5.6 mi) in all */ const dot = (dx * hx + dz * hz) / (dl * hl);
+      if (dot < 0.1) continue;
+      const sc = dot * 2000 - Math.abs(dl - 2600);
+      if (sc > bs) {
+        bs = sc;
+        best = {rd, x: m[0], z: m[1]};
+      }
+    }
+    if (!best) break;
+    const s2 = {x: ex, z: ez, yaw: Math.atan2(hx, -hz)},
+      R2 = evRoute(s2, best.x, best.z);
+    used.add(best.rd.id);
+    legs++;
+    if (!R2 || R2.len < 500) continue;
+    R = evJoin(R, R2);
+  }
+  return R;
+}
+/* (batch 58) one event built from its definition (the map events, and the story's own events) */
+function evBuild(d) {
+  let s = d.at ? Object.assign({}, d.at) : evAt(d.from[0], d.from[1]);
+  if (!d.at) {
+    /* (batch 54) never on top of a garage pad or a repair shop (the marker used to hide the garage card): slide along the street */ const busy =
+      q =>
+        q &&
+        ((SAFE.pads || []).some(p => Math.hypot(p.pad.x - q.x, p.pad.z - q.z) < 70) ||
+          (typeof REPAIRS != 'undefined' && REPAIRS.some(p => Math.hypot(p.x - q.x, p.z - q.z) < 70)) ||
+          (!d.story && EV.list.some(e => Math.hypot(e.s.x - q.x, e.s.z - q.z) < 40)));
+    for (let k = 1; k < 12 && busy(s); k++) {
+      const f = d.from[1] + (k & 1 ? 1 : -1) * Math.ceil(k / 2) * 0.07;
+      if (f < 0.03 || f > 0.97) continue;
+      const s2 = evAt(d.from[0], f);
+      if (s2) s = s2;
+    }
+  }
+  if (!s) return null;
+  const ev = Object.assign({}, d, {s});
+  if (d.type == 'trial' || d.type == 'race' || d.type == 'death' || d.type == 'rage') {
+    let R = null;
+    if (d.laps && !d.at) {
+      R = evLapRoute(d, s);
+      ev.s = s;
+    }
+    if (R) {
+    } else {
+      const t = evAt(d.to[0], d.to[1]);
+      if (!t) return null;
+      R = evRoute(s, t.x, t.z);
+      {
+        /* (batch 53) start facing whichever way along the road gives the shorter route: one event set off the wrong way and made a U-turn after 280 m */ const s2 =
+            Object.assign({}, s, {yaw: s.yaw + Math.PI}),
+          R2 = evRoute(s2, t.x, t.z);
+        if (R2 && (!R || R2.len < R.len - 30)) {
+          R = R2;
+          s.yaw = s2.yaw;
+          ev.s = s;
+        }
+      }
+      if (R && (d.type == 'race' || d.type == 'death') && !d.short) R = evExtend(d, s, R);
+      if (R && R.len < 4000 && (d.type == 'race' || d.type == 'death') && !d.story && !d.at) {
+        /* (batch 83) nowhere further to go: laps of its own town instead */ const rd = ROADS.find(q => q.id == d.from[0]);
+        if (rd && rd.closed) {
+          const s3 = Object.assign({}, s),
+            R3 = evLapRoute(Object.assign({}, d, {laps: Math.min(5, Math.max(3, Math.ceil(5500 / rd.len)))}), s3);
+          if (R3) {
+            R = R3;
+            Object.assign(s, s3);
+            ev.s = s;
+          }
+        }
+      }
+    }
+    if (!R || R.len < (d.minLen || 500)) return null;
+    if (R.laps) {
+      ev.laps = R.laps;
+      ev.lapLen = R.lapLen;
+    }
+    ev.len = R.len;
+    ev.cps = [];
+    const n = Math.max(2, Math.round(R.len / 300));
+    for (let k = 1; k <= n; k++) {
+      const S = (R.len * k) / n;
+      let j = 0;
+      while (j < R.n - 2 && R.S[j + 1] < S) j++;
+      const a = Math.min(R.n - 2, j),
+        x = R.pts[a * 3],
+        y = R.pts[a * 3 + 1],
+        z = R.pts[a * 3 + 2],
+        dx = R.pts[a * 3 + 3] - x,
+        dz = R.pts[a * 3 + 5] - z,
+        l = Math.hypot(dx, dz) || 1;
+      ev.cps.push({x, y, z, nx: -dz / l, nz: dx / l});
+    }
+    ev.ref = evRefTime(R, d.type == 'trial' ? EV_DCAP[evDiff(d)] : 72);
+    ev.gold = ev.ref * 1.06 + 2;
+    ev.silver = ev.ref * 1.2 + 3;
+    ev.bronze = ev.ref * 1.4 + 4;
+    ev.R = R;
+    if (d.type == 'trial') ev.prize = Math.max(1500, Math.round(((ev.len / 1000) * 2600) / 100) * 100);
+    ev.prize = Math.round((ev.prize * [1, 0.7, 1, 1.4][evDiff(d)]) / 100) * 100;
+  } else if (d.type == 'escape') ev.prize = EV_ESC_PAY[d.stars];
+  return ev;
+}
+function evInit() {
+  EV.list.length = 0;
+  evLoad();
+  for (const d of EV_DEF) {
+    const ev = evBuild(d);
+    if (ev) EV.list.push(ev);
+  }
+}
+const evMK = () => (typeof DIFF != 'undefined' ? DIFF.trial[DIFF.lv] : 1); /* (batch 63) the difficulty scales the medal times */
+const evMedal = (ev, t) => {
+  const k = evMK();
+  return t <= ev.gold * k ? 3 : t <= ev.silver * k ? 2 : t <= ev.bronze * k ? 1 : 0;
+};
+/* ---- start, run, finish ---- */
+function evStart(ev) {
+  if (typeof railReset == 'function') railReset();
+  IN.nitro = 0;
+  C.boostK = 0;
+  EV._starting = ev;
+  EV.card = null;
+  EV.res = null;
+  navClear();
+  GAME.state = 0;
+  GAME.lock = 0;
+  racerClear();
+  const s = ev.s;
+  for (const c of TR.cars) if (c.alive && Math.hypot(c.x - s.x, c.z - s.z) < 40 && c.kind !== 1) trKill(c, 0);
+  copClear(true);
+  for (const c of TR.cars) if (c.alive && c.kind == 1) trKill(c, 0);
+  let sx = s.x,
+    sz = s.z,
+    sy = s.y,
+    syaw = s.yaw;
+  const racing = ev.type == 'race' || ev.type == 'death';
+  if (racing) {
+    /* the grid: you on the front row, on the right, 24 m along the route */ const R = ev.R;
+    let j = 0;
+    while (j < R.n - 2 && R.S[j + 1] < 24) j++;
+    const dx = R.pts[j * 3 + 3] - R.pts[j * 3],
+      dz = R.pts[j * 3 + 5] - R.pts[j * 3 + 2],
+      l = Math.hypot(dx, dz) || 1;
+    syaw = Math.atan2(dx / l, -dz / l);
+    sx = R.pts[j * 3] + (-dz / l) * 3.4;
+    sz = R.pts[j * 3 + 2] + (dx / l) * 3.4;
+    sy = R.pts[j * 3 + 1];
+    for (const c of TR.cars) if (c.alive && Math.hypot(c.x - sx, c.z - sz) < 80) trKill(c, 0);
+  }
+  carPlace(sx, sz, syaw, sy + 0.5);
+  C.camYaw = syaw;
+  camStep(0, true);
+  dmgReset();
+  C.nos = 1;
+  EV.run = {
+    ev,
+    t: ev.type == 'rage' ? -0.6 : -3,
+    cp: 0,
+    ghost: [],
+    gt: 0,
+    copsWas: COP.on,
+    best: (EV.rec[ev.id] || {}).t,
+    lastBeep: 4,
+    racers: racing ? racerGrid(ev.R, ev.n, ev.type == 'death') : ev.type == 'rage' ? racerPack(ev.R, 3, 190, 0) : [],
+    ps: 0,
+    fi: 0
+  };
+  if (ev.type != 'escape') {
+    COP.on = false;
+    if (ev.cps) navSetPt(ev.type == 'rage' ? ev.cps[ev.cps.length - 1] : ev.cps[0]);
+  } else {
+    COP.on = true;
+  }
+  EV.run.bonus = 0;
+  EV.run.wrecks = 0;
+  EV.run.pop = 0;
+  evBeep(440, 0.12);
+}
+function navSetPt(p) {
+  navSet(p.x, p.z);
+}
+function evRejoin(r) {
+  const R = r.ev.R,
+    p = R.pts,
+    S = Math.max(5, (r.ps || 0) - 15);
+  let j = 0;
+  while (j < R.n - 2 && R.S[j + 1] < S) j++;
+  const dx = p[j * 3 + 3] - p[j * 3],
+    dz = p[j * 3 + 5] - p[j * 3 + 2],
+    l = Math.hypot(dx, dz) || 1,
+    yaw = Math.atan2(dx / l, -dz / l);
+  for (const c of TR.cars) if (c.alive && c.kind == 0 && Math.hypot(c.x - p[j * 3], c.z - p[j * 3 + 2]) < 40) trKill(c, 0);
+  if (typeof CC != 'undefined') {
+    CC.on = 0;
+    CC.scale = 1;
+    CC.fade = 0;
+    CC.fadeIn = 1;
+  }
+  carPlace(p[j * 3], p[j * 3 + 2], yaw, p[j * 3 + 1] + 0.5);
+  C.camYaw = yaw;
+  const v = 14;
+  C.vx = Math.sin(yaw) * v;
+  C.vz = -Math.cos(yaw) * v;
+  camStep(0, true);
+  IN.thr = IN.brk = IN.hand = IN.nitro = 0;
+  dmgReset();
+  GAME.state = 0;
+  GAME.lock = 0;
+  GAME.t = 0;
+  C.shield = 2.5;
+  C.flash = 1;
+  r.fi = j;
+  r.ps = R.S[j];
+  evPullRacers(r);
+  safeToast('BACK IN THE RACE', 1.6, 1);
+}
+/* (batch 53) after you crash in an event with racers, the ones that got away are brought back to within 60 m ahead of you; crash again before you have caught up and the gap doubles (120 m, 240 m ... at most 480 m) */
+/* (batch 54) put the car on the event route at distance S, facing along it, at speed v */
+function evPlaceAt(r, S, v) {
+  const R = r.ev.R,
+    p = R.pts;
+  S = Math.max(5, S);
+  let j = 0;
+  while (j < R.n - 2 && R.S[j + 1] < S) j++;
+  const dx = p[j * 3 + 3] - p[j * 3],
+    dz = p[j * 3 + 5] - p[j * 3 + 2],
+    l = Math.hypot(dx, dz) || 1,
+    yaw = Math.atan2(dx / l, -dz / l);
+  for (const c of TR.cars) if (c.alive && c.kind == 0 && Math.hypot(c.x - p[j * 3], c.z - p[j * 3 + 2]) < 40) trKill(c, 0);
+  const t0 = C.t,
+    n0 = C.nos;
+  carPlace(p[j * 3], p[j * 3 + 2], yaw, p[j * 3 + 1] + 0.5);
+  C.t = t0;
+  C.nos = n0;
+  C.camYaw = yaw;
+  C.vx = Math.sin(yaw) * v;
+  C.vz = -Math.cos(yaw) * v;
+  C.speed = v;
+  r.fi = j;
+  r.ps = R.S[j];
+} /* (the clock and the nitro carry on) */
+/* (batch 54) when you crash in an event: where you were along the route and where every racer was, relative to you (from crashStart) */
+function evCrashMark(r) {
+  if (!r || !r.ev.R) return;
+  r.crashPs = r.ps;
+  r.crashGaps = new Map();
+  for (const c of r.racers || []) if (c.alive && c.race && c.state == 3) r.crashGaps.set(c, c.race.s - r.ps);
+}
+/* (batch 54) after a crash the racers are put back round you IN THE ORDER THEY HAD when you crashed: the ones that were ahead are 30-80 m ahead (spread out, at least 22 m apart),
+   the ones that were behind are 30-80 m behind (it used to put every racer ahead of you); crash again before you have caught up and the 80 m doubles (160, 320, at most 480) */
+function evPullRacers(r) {
+  if (!r || !r.racers || !r.racers.length || !r.ev.R) return;
+  const R = r.ev.R,
+    p = R.pts;
+  if (r.crashPs == null) {
+    let bi = 0,
+      bd = 1e18;
+    const k0 = R.laps ? Math.max(0, (r.fi || 0) - 150) : 0,
+      k1 = R.laps ? Math.min(R.n, (r.fi || 0) + 400) : R.n;
+    for (let k = k0; k < k1; k++) {
+      /* (batch 83) on a lap route only near where you are (the same spot is on every lap) */ const d =
+        (p[k * 3] - C.x) ** 2 + (p[k * 3 + 2] - C.z) ** 2;
+      if (d < bd) {
+        bd = d;
+        bi = k;
+      }
+    }
+    r.fi = bi;
+    r.ps = R.S[bi];
+  }
+  r.crashN = (r.crashN || 0) + 1;
+  const D = Math.min(480, 80 * Math.pow(2, r.crashN - 1)),
+    G = r.crashGaps || new Map();
+  const list = r.racers
+    .filter(c => c.alive && c.race && c.state == 3 && c.race.done < 0)
+    .map(c => {
+      const g0 = G.has(c) ? G.get(c) : c.race.s - r.ps;
+      return {c, g: g0 >= -45 ? Math.max(30, Math.min(D, Math.max(g0, 30))) : Math.min(-30, Math.max(-D, g0))};
+    }); /* (batch 65) a racer that was close behind or beside you when you crashed (the one that took you down) got past while you were wrecked: it comes back ahead of you */
+  const ah = list.filter(q => q.g >= 0).sort((a, b) => a.g - b.g),
+    bh = list.filter(q => q.g < 0).sort((a, b) => b.g - a.g);
+  for (let k = 1; k < ah.length; k++) ah[k].g = Math.max(ah[k].g, ah[k - 1].g + 22);
+  for (let k = 1; k < bh.length; k++) bh[k].g = Math.min(bh[k].g, bh[k - 1].g - 22);
+  let k = 0;
+  for (const q of ah.concat(bh)) {
+    const c = q.c,
+      S = Math.max(10, Math.min(R.len - 40, r.ps + q.g)),
+      lat = k & 1 ? -3.2 : 3.2;
+    k++;
+    let j = 0;
+    while (j < R.n - 2 && R.S[j + 1] < S) j++;
+    const dx = p[j * 3 + 3] - p[j * 3],
+      dz = p[j * 3 + 5] - p[j * 3 + 2],
+      l = Math.hypot(dx, dz) || 1,
+      ux = dx / l,
+      uz = dz / l,
+      x = p[j * 3] - uz * lat,
+      z = p[j * 3 + 2] + ux * lat;
+    c.x = c.px = x;
+    c.z = c.pz = z;
+    c.y = c.py = groundAt(x, z, p[j * 3 + 1] + 1);
+    c.yaw = c.pyaw = Math.atan2(ux, -uz);
+    c.v = Math.max(15, C.speed);
+    c.vx = ux * c.v;
+    c.vz = uz * c.v;
+    c.om = 0;
+    c.rev = 0;
+    c.stk = 0;
+    c.kx = c.kz = c.ks = 0;
+    c.loose = 0;
+    c.air = 0;
+    c.vy = 0;
+    c.spinT = 0;
+    c.race.fi = j;
+    c.race.s = R.S[j];
+    c.race.off = c.race.offT = lat;
+    c.race.still = 0;
+  }
+  r.crashPs = null;
+  r.crashGaps = null;
+}
+function evQuit() {
+  const r = EV.run;
+  if (!r) return;
+  COP.on = r.copsWas;
+  navClear();
+  EV.run = null;
+  racerClear();
+  safeToast('EVENT ABANDONED', 2);
+  if (r.ev.story && typeof storyEvDone == 'function') storyEvDone(r.ev, false, {why: 'QUIT'});
+}
+function evTick(dt) {
+  EV.t += dt;
+  const r = EV.run;
+  if (!r) {
+    if (EV.pending && !GAME.state) {
+      EV.card = EV.pending;
+      EV.pending = null;
+    }
+    evMarkers();
+    return;
+  }
+  /* (batch 53) WRECKED in an event (not busted, not an escape): after the wreck screen you are put back on the route where you crashed, repaired, and the event goes on (it used to end it and send you to a garage) */
+  /* (batch 54) wrecked completely (no health left): the event is over, you do not carry on (it used to put you back in the race) */
+  if (GAME.state) {
+    /* busted or wrecked: the event is lost */ COP.on = r.copsWas;
+    navClear();
+    EV.run = null;
+    racerClear();
+    EV.pending = evResultCard(r.ev, false, GAME.state == 2 ? 'BUSTED' : GAME.msg || 'WRECKED');
+    if (r.ev.story && typeof storyEvDone == 'function') storyEvDone(r.ev, false, {why: GAME.state == 2 ? 'BUSTED' : 'WRECKED'});
+    return;
+  }
+  const ev = r.ev;
+  if (r.t < 0) {
+    if (!r.hold) r.t += dt;
+    C.vx = C.vz = 0;
+    C.x = C.px = ev.s.x;
+    C.z = C.pz = ev.s.z;
+    C.yaw = C.pyaw = ev.s.yaw;
+    C.wyaw = 0;
+    const k = Math.ceil(-r.t);
+    if (k < r.lastBeep && k > 0) {
+      r.lastBeep = k;
+      evBeep(440, 0.12);
+    }
+    if (r.t >= 0) {
+      evBeep(880, 0.25);
+      for (const c of r.racers) if (c.race) c.race.go = true;
+      if (ev.type == 'escape') {
+        const t = COP.D.thr,
+          L = ev.stars;
+        COP.w = t[L] + (L < 5 ? (t[L + 1] - t[L]) * 0.3 : 20);
+        COP.heat = L;
+        COP.heatT = 0;
+        COP.sightT = 0;
+        copCall();
+        (COP.crimes || (COP.crimes = [])).push({t: +C.t.toFixed(1), why: 'event', level: L});
+      }
+    }
+    return;
+  }
+  r.t += dt;
+  if (r.crashN && r.racers && r.racers.some(c => c.alive && c.race && c.state == 3 && Math.abs(c.race.s - (r.ps || 0)) < 25))
+    r.crashN = 0; /* caught up with a racer: the next crash starts from 60 m again */
+  /* (batch 53) the GPS never drops out in an event: if the route to the next checkpoint (or the end) could not be found, or got lost, it is looked for again every half second */
+  if (ev.cps && ev.type != 'escape') {
+    r.navT = (r.navT || 0) - dt;
+    if ((!NAV.wp || !NAV.route) && r.navT <= 0) {
+      r.navT = 0.5;
+      const q = ev.type == 'rage' ? ev.cps[ev.cps.length - 1] : ev.cps[Math.min(r.cp, ev.cps.length - 1)];
+      if (q) navSetPt(q);
+    }
+  }
+  if (ev.R) {
+    /* your progress along the route (for the order, and for the guide painted on the road: (batch 54) every route event, time trials too, which never moved it, so their guide vanished behind you after the first checkpoint) */ const R =
+        ev.R,
+      p = R.pts;
+    let bi = r.fi,
+      bd = 1e18;
+    for (let k = Math.max(0, bi - 4); k < Math.min(R.n, bi + 60); k++) {
+      const d = (p[k * 3] - C.x) ** 2 + (p[k * 3 + 2] - C.z) ** 2;
+      if (d < bd) {
+        bd = d;
+        bi = k;
+      }
+    }
+    if (bd > 35 * 35) {
+      /* lost (a respawn, a shortcut, a long slide): look along the whole route, preferring the stretch at or after the next checkpoint */ for (
+        let k = R.laps ? Math.max(0, bi - 150) : 0;
+        k < (R.laps ? Math.min(R.n, bi + Math.round((R.n / R.laps) * 0.6)) : R.n);
+        k++
+      ) {
+        const d = (p[k * 3] - C.x) ** 2 + (p[k * 3 + 2] - C.z) ** 2 + (k < bi - 40 ? 2500 : 0);
+        if (d < bd) {
+          bd = d;
+          bi = k;
+        }
+      }
+    }
+    r.fi = bi;
+    r.ps = R.S[bi];
+  }
+  if (ev.type == 'race' || ev.type == 'death') {
+    const p = ev.cps[r.cp],
+      R = Math.max(14, (ROADS[navSnap(p.x, p.z, 40)?.ri] || {hw: 9}).hw + 5);
+    if (Math.hypot(C.x - p.x, C.z - p.z) < R && Math.abs(C.y - p.y) < 6) {
+      r.cp++;
+      if (r.cp >= ev.cps.length) {
+        evFinish(true);
+        return;
+      }
+      evBeep(660, 0.08);
+      navSetPt(ev.cps[r.cp]);
+    }
+    if (r.t > Math.max(ev.bronze * 2.4, ev.bronze + 150)) evFinishFail('TOO SLOW');
+  } else if (ev.type == 'trial') {
+    r.gt += dt;
+    if (r.gt >= 0.1) {
+      r.gt -= 0.1;
+      r.ghost.push(+C.x.toFixed(1), +C.y.toFixed(2), +C.z.toFixed(1), +C.yaw.toFixed(3));
+    }
+    const p = ev.cps[r.cp],
+      R = Math.max(14, (ROADS[navSnap(p.x, p.z, 40)?.ri] || {hw: 9}).hw + 5);
+    if (Math.hypot(C.x - p.x, C.z - p.z) < R && Math.abs(C.y - p.y) < 6) {
+      r.cp++;
+      if (r.cp >= ev.cps.length) {
+        evFinish(true);
+        return;
+      }
+      evBeep(660, 0.08);
+      navSetPt(ev.cps[r.cp]);
+    }
+    if (r.t > Math.max(ev.bronze * 2.2, ev.bronze + 120)) evFinishFail('TOO SLOW');
+  } else if (ev.type == 'rage') {
+    /* (batch 53) waves of three: over when the clock runs out, you reach the end of the route, or you have the gold number of takedowns; when none of the wave is left ahead of you (wrecked or passed) the next three appear 190 m further on */
+    if (r.t >= ev.secs + r.bonus || r.ps >= ev.R.len - 45 || r.wrecks >= ev.goals[2]) {
+      evFinish(true);
+      return;
+    }
+    if (!r.racers.some(c => c.alive && c.race && c.state == 3 && c.race.done < 0 && c.race.s > r.ps - 40)) {
+      r.waveT = (r.waveT || 0) + dt;
+      if (r.waveT > 0.8) {
+        r.waveT = 0;
+        for (const c of r.racers)
+          if (c.alive && c.race && c.state == 3) {
+            c.race = null;
+            trKill(c, 0);
+          }
+        r.wave = (r.wave || 0) + 1;
+        const nw = racerPack(ev.R, 3, r.ps + 190, r.wave);
+        for (const c of nw) {
+          c.race.go = true;
+          c.v = Math.max(20, C.speed * 0.8);
+        }
+        r.racers = r.racers.filter(c => c.alive).concat(nw);
+        if (!nw.length) {
+          evFinish(true);
+          return;
+        }
+      }
+    }
+  } else {
+    if (COP.heat == 0 && r.t > 1) {
+      evFinish(true);
+      return;
+    }
+    if (r.t >= ev.secs) evFinishFail('OUT OF TIME');
+  }
+}
+/* a car you wrecked (from trPlayerCollide): in road rage it counts and adds 4 s */
+function evTakedown(c) {
+  const r = EV.run;
+  if (!r || r.t < 0 || c.kind !== 2) return;
+  if (r.ev.type == 'death') {
+    r.wrecks++;
+    r.pop = 1.2;
+    evBeep(900, 0.15);
+    safeToast('RACER WRECKED  +500', 1.5, 1);
+    return;
+  }
+  if (r.ev.type != 'rage') return;
+  r.wrecks++;
+  r.bonus += 5;
+  r.pop = 1.2;
+  evBeep(700 + r.wrecks * 20, 0.1);
+} /* (batch 27) only racers count: a takedown adds 5 s */
+function evFinishFail(why) {
+  const r = EV.run;
+  COP.on = r.copsWas;
+  navClear();
+  EV.run = null;
+  racerClear();
+  copClear(true);
+  EV.card = evResultCard(r.ev, false, why);
+  if (r.ev.story && typeof storyEvDone == 'function') storyEvDone(r.ev, false, {why});
+}
+function evPlace(r) {
+  return 1 + r.racers.filter(c => c.race && c.race.done >= 0 && !c.race.ally).length;
+} /* (batch 73) a racer on your side (Jules in the finale) does not beat you */
+function evFinish(ok) {
+  const r = EV.run,
+    ev = r.ev;
+  COP.on = r.copsWas;
+  navClear();
+  EV.run = null;
+  const place = r.racers && r.racers.length ? evPlace(r) : 0;
+  racerClear();
+  const rec = EV.rec[ev.id] || (EV.rec[ev.id] = {});
+  let pay = 0,
+    medal = 0,
+    best = false;
+  if (ev.type == 'trial') {
+    medal = evMedal(ev, r.t);
+    const was = rec.m | 0,
+      val = m => (m == 3 ? ev.prize : m == 2 ? ev.prize * 0.6 : m == 1 ? ev.prize * 0.35 : 0);
+    pay = Math.round(Math.max(val(medal) - val(was), medal ? val(medal) * 0.1 : 0) / 50) * 50;
+    if (!rec.t || r.t < rec.t) {
+      best = !!rec.t;
+      rec.t = r.t;
+      rec.ghost = {car: CARM.def.id, s: r.ghost};
+    }
+    if (medal > was) rec.m = medal;
+  } else if (ev.type == 'race') {
+    medal = place == 1 ? 3 : place == 2 ? 2 : place == 3 ? 1 : 0;
+    const was = rec.m | 0,
+      val = m => (m == 3 ? ev.prize : m == 2 ? ev.prize * 0.5 : m == 1 ? ev.prize * 0.25 : 0);
+    pay = ev.street ? (place == 1 ? ev.prize : 0) : Math.round(Math.max(val(medal) - val(was), medal ? val(medal) * 0.1 : 0) / 50) * 50;
+    if (!ev.street) {
+      if (!rec.t || r.t < rec.t) {
+        best = !!rec.t;
+        rec.t = r.t;
+      }
+      if (medal > was) rec.m = medal;
+    }
+  } else if (ev.type == 'death') {
+    const sc = r.wrecks * 500 + ([0, 1500, 1000, 500][place] || 0),
+      g = ev.goals;
+    r.score = sc;
+    medal = sc >= g[2] ? 3 : sc >= g[1] ? 2 : sc >= g[0] ? 1 : 0;
+    const was = rec.m | 0,
+      val = m => (m == 3 ? ev.prize : m == 2 ? ev.prize * 0.6 : m == 1 ? ev.prize * 0.35 : 0);
+    pay = Math.round(Math.max(val(medal) - val(was), medal ? val(medal) * 0.1 : 0) / 50) * 50;
+    if (!rec.w || sc > rec.w) {
+      best = !!rec.w;
+      rec.w = sc;
+    }
+    if (medal > was) rec.m = medal;
+  } else if (ev.type == 'rage') {
+    const w = r.wrecks,
+      g = ev.goals;
+    medal = w >= g[2] ? 3 : w >= g[1] ? 2 : w >= g[0] ? 1 : 0;
+    const was = rec.m | 0,
+      val = m => (m == 3 ? ev.prize : m == 2 ? ev.prize * 0.6 : m == 1 ? ev.prize * 0.35 : 0);
+    pay = Math.round(Math.max(val(medal) - val(was), medal ? val(medal) * 0.1 : 0) / 50) * 50;
+    if (!rec.w || w > rec.w) {
+      best = !!rec.w;
+      rec.w = w;
+    }
+    if (medal > was) rec.m = medal;
+  } else {
+    medal = 3;
+    pay = rec.done ? Math.round((ev.prize * 0.25) / 50) * 50 : ev.prize;
+    rec.done = (rec.done | 0) + 1;
+    if (!rec.t || r.t < rec.t) {
+      best = !!rec.t;
+      rec.t = r.t;
+    }
+    copClear(true);
+  }
+  rec.n = (rec.n | 0) + 1;
+  evSave();
+  if (pay > 0) ECON.add(pay);
+  evBeep(990, 0.3);
+  if (ev.street) {
+    delete EV.rec.street;
+    evSave();
+  }
+  EV.card = evResultCard(ev, true, null, {t: r.t, medal, pay, best, w: r.wrecks, place, n: (r.racers || []).length + 1, score: r.score});
+  if (ev.story && typeof storyEvDone == 'function') storyEvDone(ev, true, {t: r.t, medal, place});
+}
+function evResultCard(ev, ok, why, o) {
+  const lines = [];
+  o = o || {};
+  if (ok && ev.type == 'trial') {
+    lines.push(['TIME ' + evFmt(o.t) + (o.best ? '   NEW BEST' : ''), '#fff']);
+    lines.push([o.medal ? EV_MEDAL[o.medal] + ' MEDAL' : 'NO MEDAL  (bronze ' + evFmt(ev.bronze * evMK()) + ')', EV_MCOL[o.medal]]);
+  } else if (ok && (ev.type == 'race' || ev.type == 'death')) {
+    const ord = ['', '1ST', '2ND', '3RD', '4TH', '5TH', '6TH'];
+    lines.push([ord[o.place] + ' OF ' + o.n + '   ·   ' + evFmt(o.t), o.place == 1 ? '#ffd23a' : '#fff']);
+    if (ev.type == 'death')
+      lines.push([o.w + ' RACERS WRECKED  ·  ' + o.score + ' POINTS  ·  ' + (o.medal ? EV_MEDAL[o.medal] : 'NO MEDAL'), EV_MCOL[o.medal]]);
+  } else if (ok && ev.type == 'rage') {
+    lines.push([o.w + ' OF ' + ev.n + ' RACERS TAKEN DOWN' + (o.best ? '   NEW BEST' : ''), '#fff']);
+    lines.push([o.medal ? EV_MEDAL[o.medal] + ' MEDAL' : 'NO MEDAL  (bronze ' + ev.goals[0] + ')', EV_MCOL[o.medal]]);
+  } else if (ok) {
+    lines.push(['LOST THEM IN ' + evFmt(o.t), '#fff']);
+  } else lines.push([why, '#ff7a5a']);
+  if (ok) lines.push([o.pay > 0 ? '+' + evMoney(o.pay) : 'no prize this time', '#7dffb0']);
+  const ok_ = [
+    {
+      label: 'OK',
+      col: '#8a94a6',
+      act: () => {
+        EV.card = null;
+      }
+    }
+  ];
+  return {
+    title: ok
+      ? ev.type == 'trial' || ev.type == 'race' || ev.type == 'death'
+        ? 'FINISHED'
+        : ev.type == 'rage'
+          ? 'TAKEDOWN OVER'
+          : 'ESCAPED'
+      : 'FAILED',
+    sub: ev.name,
+    lines,
+    btns: ev.street ? ok_ : [{label: 'RETRY', col: '#ff7a1a', act: () => evStart(ev)}].concat(ok_)
+  };
+}
