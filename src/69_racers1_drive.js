@@ -1022,7 +1022,8 @@ function racerStep(c, dt) {
     c.pitch += (Math.atan2(c.vy, Math.max(8, c.v)) * 0.6 - c.pitch) * Math.min(1, dt * 3);
     c.roll *= 0.97;
   } else {
-    const g = gw(c.x, c.z, Math.max(c.y, c.gs ?? c.y, onR ? rY : -1e9) + 1);
+    /* probed from its own height, as your car does (from up to 1 m higher, and from the smoothed ground that lags above it on a descent, it caught a curb or a crossing street's level and rode 0.5-0.7 m over the road down every steep hill); on the route never below the route's own height (bridges) */
+    const g = gw(c.x, c.z, Math.max(c.y, onR ? rY : -1e9) + 0.3);
     const v = c.v;
     if (c.gs == null || Math.abs(c.gs - g) > 3) {
       c.gs = g;
@@ -1038,13 +1039,17 @@ function racerStep(c, dt) {
     if (v > 16 && c.state == 3) {
       /* the rise and fall over 6-16 m (it read 3.5-9 m: small kinks in the road height made a racer at 200 mph take off on any downhill) */
       const d = Math.max(6, Math.min(16, v * 0.16)),
-        hA = onR ? g + rYat(c.race.s + d) - rYat(c.race.s) : gw(c.x + sy * d, c.z - cy * d, c.y),
-        hB = onR ? g + rYat(c.race.s - d) - rYat(c.race.s) : gw(c.x - sy * d, c.z + cy * d, c.y);
-      /* on the route: the route's own rise and fall */ const kv =
+        /* the real road surface ahead and behind, looked for from just above the route's height there (so on a bridge it finds the deck, not the ground below; the route's own height line is bumpier than the road and was read as crests at every cross street on a steep hill) */
+        pA = onR ? rYat(c.race.s + d) - rY + g + 2.5 : c.y + 2.5,
+        pB = onR ? rYat(c.race.s - d) - rY + g + 2.5 : c.y + 2.5,
+        hA = gw(c.x + sy * d, c.z - cy * d, pA),
+        hB = gw(c.x - sy * d, c.z + cy * d, pB);
+      const kv =
         (Math.max(-d, Math.min(d, hA - g)) + Math.max(-d, Math.min(d, hB - g))) / (d * d);
       c.kv = (c.kv || 0) + (kv - (c.kv || 0)) * (1 - Math.exp(-dt / 0.06));
       if (c.landT > 0) c.landT -= dt;
-      else if (-c.kv * v * v > GRAV * 1.45 && Math.abs(c.y - g) < 0.6) {
+      else if (-c.kv * v * v > GRAV * 2 && hA - g < -0.55 * d && Math.abs(c.y - g) < 0.6) {
+        /* only off a ramp lip or a real drop (the road ahead falls away steeper than ~30 degrees): over a hill crest or the flat of a cross street on a steep street it stays on the road */
         /* only where the road really drops away (ramps and real crests), and never thrown upward faster than the road was rising */
         c.air = 1;
         c.airT = 0;
@@ -1053,7 +1058,9 @@ function racerStep(c, dt) {
       }
     } else c.kv = 0;
     if (!c.air) {
-      c.y += (g - c.y) * Math.min(1, dt * 30);
+      /* on the road it sits on the road, downhill too (easing down after the road made it hover up to 1 m over every long descent); only a real drop (over 2.5 m) is eased */
+      if (c.y - g < 2.5) c.y = g;
+      else c.y += (g - c.y) * Math.min(1, dt * 30);
       if (c.y < g) c.y = g;
     }
     const gf = groundAt(c.x + sy * 1.6, c.z - cy * 1.6, c.y + 0.5),
