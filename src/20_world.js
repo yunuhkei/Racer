@@ -703,6 +703,50 @@ function defineWorld(ring, sh, H) {
       ])
       .concat(into(R_('rim'), 3560, -2700, -1, 0))
   });
+  /* NEW HIGHWAYS FOR LAP CIRCUITS: two divided highways that leave a road and come back onto the network, so the desert and the north have real circuits to race laps on */
+  /* the Desert Loop: off the desert highway (eh) between the Ring and Hesperia, south across the open desert, back onto eh short of Barstow: eh + this = a ~3.3 km circuit */
+  buildCurvy({
+    id: 'dlh',
+    hw: 10,
+    lanes: 2,
+    style: 1,
+    from: 'eh',
+    to: 'eh',
+    lift: 0.085,
+    smooth: 100,
+    minR: 70,
+    wig: {a1: 90, l1: 520, a2: 24, l2: 220, seed: 211, fade: 200},
+    pts: tJoin(R_('eh'), jn(R_('eh'), 2153, 101), 2210, 520)
+      .concat([
+        [2210, 520],
+        [2550, 860],
+        [2950, 1110],
+        [3150, 1180]
+      ])
+      .concat(tJoin(R_('eh'), jn(R_('eh'), 3150, 1180), 3150, 1180).reverse())
+  });
+  /* the North Loop: off the northern highway (nt1) east of Tahoe, across the open ground south of it, into Bishop's ring road: nt1 + Bishop + this = a ~2 km circuit */
+  buildCurvy({
+    id: 'nlh',
+    hw: 10,
+    lanes: 2,
+    style: 1,
+    from: 'nt1',
+    to: 'bisp',
+    lift: 0.08,
+    smooth: 90,
+    grade: 0.12,
+    minR: 60,
+    wig: {a1: 60, l1: 420, a2: 18, l2: 180, seed: 223, fade: 160},
+    pts: tJoin(R_('nt1'), jn(R_('nt1'), 1100, -2940), 1150, -2700)
+      .concat([
+        [1150, -2700],
+        [1450, -2610],
+        [1800, -2630],
+        [1985, -2700]
+      ])
+      .concat(tJoin(R_('bisp'), jn(R_('bisp'), 1985, -2700), 1985, -2700).reverse())
+  });
   /* ---------- farms along the farm roads, each with a yard and a field behind it ---------- */
   {
     const FC = [

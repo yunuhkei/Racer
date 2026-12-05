@@ -8,6 +8,7 @@ const L=require('./rlib.js');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'
   await T.ev(()=>{const {C,UI,IN}=RACER;UI.paused=true;IN.assist=true;localStorage.removeItem(EV.key);EV.rec={};ECON.money=5000;ECON.save();COP.on=true;copSetDiff('forgiving');
     /* a bot that follows a route polyline (pure pursuit, slowing for bends ahead) */
     window.follow=(Rt,vmax)=>{const p=Rt.pts,n=Rt.n;let bi=window.__fi||0,bd=1e18;for(let k=Math.max(0,bi-5);k<Math.min(n,bi+80);k++){const d=(p[k*3]-C.x)**2+(p[k*3+2]-C.z)**2;if(d<bd){bd=d;bi=k}}window.__fi=bi;
+      C.shield=.3;/* it checks the trial, not the driving: it is shielded like the bots in checks 9 and rstory */ /* stuck against a wall or a median (it has no reverse): put back on the route a little further on, like a player backing out */ window.__st=C.speed<2?(window.__st||0)+1/120:0;if(window.__st>4){const k=Math.min(n-2,bi+6);C.x=C.px=p[k*3];C.z=C.pz=p[k*3+2];C.yaw=C.pyaw=Math.atan2(p[k*3+3]-p[k*3],-(p[k*3+5]-p[k*3+2]));C.vx=C.vz=0;window.__st=0;window.__fi=bi=k}
       const S0=Rt.S[bi],at=(s)=>{let k=bi;while(k<n-1&&Rt.S[k]<s)k++;return k},k1=at(S0+Math.max(9,C.speed*.75)),k2=at(S0+45),k3=at(S0+90);
       const h0=Math.atan2(p[k1*3]-C.x,-(p[k1*3+2]-C.z)),h2=Math.atan2(p[k3*3]-p[k2*3],-(p[k3*3+2]-p[k2*3+2])),h1=Math.atan2(p[k2*3]-p[k1*3],-(p[k2*3+2]-p[k1*3+2])),bend=Math.abs(angd(h2,h1));
       const vt=Math.min(vmax,bend>.05?Math.sqrt(9*45/bend):vmax);C.steer=clamp(angd(h0,C.yaw)*1.8,-1,1);IN.thr=C.speed<vt?1:0;IN.brk=C.speed>vt+3?1:0}});
@@ -19,8 +20,8 @@ const L=require('./rlib.js');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'
   ok(/^TIME TRIAL  ·  (EASY|MEDIUM|HARD)$/.test(B.title)&&B.sub=='Ring Sprint'&&!B.after,'2 stopping on a marker offers the event ("'+B.title+': '+B.sub+'"); NOT NOW puts it away');
   /* 3 a time trial driven by the bot */
   const id=process.env.EV||'t_ring';
-  const C3=await T.ev((id)=>{const ev=EV.list.find(e=>e.id==id);const m0=ECON.money;evStart(ev);const Rt=evRoute(ev.s,ev.cps[ev.cps.length-1].x,ev.cps[ev.cps.length-1].z);window.__fi=0;let cpMax=0,t=0;
-    for(let s=0;s<120*240&&(EV.run||t<1);s++){t=s/120;if(EV.run&&EV.run.t>=0)follow(Rt,48);if(!(s%60))for(const c of TR.cars)if(c.alive&&Math.hypot(c.x-C.x,c.z-C.z)<120&&((c.x-C.x)*C.vx+(c.z-C.z)*C.vz)>0)trKill(c,0);RACER.worldStep(1/120);if(EV.run)cpMax=Math.max(cpMax,EV.run.cp);if(!EV.run)break}
+  const C3=await T.ev((id)=>{const ev=EV.list.find(e=>e.id==id);const m0=ECON.money;evStart(ev);const Rt=ev.R||evRoute(ev.s,ev.cps[ev.cps.length-1].x,ev.cps[ev.cps.length-1].z);window.__fi=0;let cpMax=0,t=0;
+    for(let s=0;s<120*480&&(EV.run||t<1);s++){t=s/120;if(EV.run&&EV.run.t>=0)follow(Rt,48);if(!(s%60))for(const c of TR.cars)if(c.alive&&Math.hypot(c.x-C.x,c.z-C.z)<120&&((c.x-C.x)*C.vx+(c.z-C.z)*C.vz)>0)trKill(c,0);RACER.worldStep(1/120);if(EV.run)cpMax=Math.max(cpMax,EV.run.cp);if(!EV.run)break}
     IN.thr=IN.brk=0;const rec=EV.rec[ev.id]||{};return{card:EV.card&&EV.card.title,lines:EV.card&&EV.card.lines.map(l=>l[0]),cpMax,n:ev.cps.length,t:rec.t,medal:rec.m|0,gold:ev.gold,bronze:ev.bronze,paid:ECON.money-m0,ghost:rec.ghost?rec.ghost.s.length/4:0,cops:COP.on}},id);
   console.log('     '+JSON.stringify(C3));
   ok(C3.card=='FINISHED'&&C3.cpMax>=C3.n-1,'3 the bot drives '+id+' through all '+C3.n+' checkpoints to the finish in '+(C3.t||0).toFixed(1)+' s (gold '+C3.gold.toFixed(1)+', bronze '+C3.bronze.toFixed(1)+')');
@@ -70,7 +71,7 @@ const L=require('./rlib.js');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'
     r.t=ev.secs+r.bonus+1;for(let s=0;s<30;s++)RACER.worldStep(1/120);   /* (batch 53: waves; it ends on the clock) */
     o.card=EV.card&&EV.card.title;o.lines=EV.card&&EV.card.lines.map(l=>l[0]);o.paid=ECON.money-m0;o.copsAfter=COP.on;EV.card=null;return o});
   console.log('     '+JSON.stringify(H));
-  ok(H.n==3&&H.ahead[0]>=150&&H.ahead[2]<=320&&H.go&&!H.cops,'7 takedown (batch 53: waves of three): 3 racers are rolling '+H.ahead[0]+'-'+H.ahead[2]+' m ahead of you, no police');
+  ok(H.n==3&&H.ahead[0]>=30&&H.ahead[2]<=200&&H.go&&!H.cops,'7 takedown (waves of three, the pack starts close: 45 m ahead): 3 racers are rolling '+H.ahead[0]+'-'+H.ahead[2]+' m ahead of you, no police');
   ok(H.tgt<H.tgt0*.75,'7 light traffic while racers race: '+H.tgt+' cars wanted round you, '+H.tgt0+' before');
   ok(H.civ==0&&H.wrecks==1&&H.bonus==5&&H.tgState==1,'7 a wrecked traffic car does not count; ramming a racer takes it down: '+H.wrecks+' (+'+H.bonus+' s)');
   ok(H.respot>=2.3&&H.respot<3.6&&H.respotGain>=20,'7 a racer stuck for '+H.respot+' s is put back on the route '+H.respotGain+' m further on');
@@ -101,7 +102,7 @@ const L=require('./rlib.js');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'
     const tgt=EV.run&&EV.run.racers.find(c=>c.race&&c.state==3);let wrecked=0,w0=EV.run.wrecks,dbg=null;if(tgt){CC.on=0;CC.scale=1;TUM.on=0;C.shield=0;GAME.state=0;tgt.v=0;tgt.vx=tgt.vz=0;tgt.kx=tgt.kz=tgt.ks=0;tgt.spinT=0;tgt.race.go=false;   /* (batch 53: the racers now drive at 150 mph and fight; the target is held still so the hit is a clean T-bone) */const fx=Math.sin(tgt.yaw),fz=-Math.cos(tgt.yaw);const ah=tgt.v*.25;   /* (batch 54) from the side the road is on: guard rails are solid now (it used to come in through the rail) */const sd=(roadAt(tgt.x+Math.cos(tgt.yaw)*9,tgt.z+Math.sin(tgt.yaw)*9,tgt.y+1)&&Math.abs(RQ.lat)<RQ.hw)?1:-1;RACER.carPlace(tgt.x+fx*ah+Math.cos(tgt.yaw)*9*sd,tgt.z+fz*ah+Math.sin(tgt.yaw)*9*sd,tgt.yaw-Math.PI/2*sd,tgt.y+.5);C.vx=-Math.cos(tgt.yaw)*52*sd;C.vz=-Math.sin(tgt.yaw)*52*sd;let md=1e9;for(let s=0;s<120;s++){RACER.worldStep(1/120);md=Math.min(md,Math.hypot(C.x-tgt.x,C.z-tgt.z))}wrecked=EV.run?EV.run.wrecks-w0:-1;dbg={md:+md.toFixed(1),cc:CC.on,tum:TUM.on,sp:+C.speed.toFixed(0)}}
     const n=EV.run?EV.run.racers.length:0;DMG.scale=1;evQuit();return{hits,wrecked,n,state:tgt?tgt.state:-1,dbg}});
   console.log('     '+JSON.stringify(Dr));
-  ok(Dr.n==5&&Dr.hits>=1,'10 a death race: 5 racers, they hit you '+Dr.hits+' times in 30 s (the bot drives at 86 km/h)');
+  ok(Dr.n>=4&&Dr.hits>=1,'10 a death race: '+Dr.n+' racers left (they fight each other too, so one can be out), they hit you '+Dr.hits+' times in 30 s (the bot drives at 86 km/h)');
   ok(Dr.wrecked>=1,'10 T-boning a racer at 116 mph (batch 53: it used to take only 71 mph) wrecks it and counts (+500; '+Dr.wrecked+' wrecked in all: the death racers now fight, so one may already be out)');
   /* 11 a street racer: it joins the traffic ahead, drive up beside it and it challenges you; RACE! starts a race to a town */
   const Sr=await T.ev(()=>{EV.card=null;EV.pending=null;if(EV.run)evQuit();const r=ROADS.find(q=>q.id=='ring'),i=Math.round(r.n*.42),a=Math.atan2(r.X[i+1]-r.X[i],-(r.Z[i+1]-r.Z[i]));RACER.carPlace(r.X[i]+Math.cos(a)*5,r.Z[i]+Math.sin(a)*5,a,r.Y[i]+.5);C.vx=Math.sin(a)*25;C.vz=-Math.cos(a)*25;C.speed=25;

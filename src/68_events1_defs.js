@@ -10,9 +10,9 @@
 const EV = {list: [], run: null, card: null, btns: [], dismiss: null, rec: {}, key: 'racer.events', t: 0, res: null, pending: null};
 const EV_DEF = [
   {id: 't_ring', diff: 2, type: 'trial', name: 'Ring Sprint', from: ['ring', 0.3], to: ['ring', 0.62]},
-  {id: 't_desert', diff: 2, type: 'trial', name: 'Desert Dash', from: ['eh', 0.08], to: ['barp', 0.5]},
-  {id: 't_canyon', diff: 3, type: 'trial', name: 'Canyon Climb', from: ['cyr', 0.04], to: ['rim', 0.5]},
-  {id: 't_north', diff: 2, type: 'trial', name: 'Northern Line', from: ['nt1', 0.06], to: ['nt2', 0.94]},
+  {id: 't_desert', diff: 2, type: 'trial', name: 'Desert Dash', from: ['eh', 0.3], to: ['barp', 0.5]},
+  {id: 't_canyon', diff: 3, type: 'trial', name: 'Canyon Climb', from: ['eh', 0.72], to: ['rim', 0.5]},
+  {id: 't_north', diff: 2, type: 'trial', name: 'Northern Line', from: ['tahu4', 0.35], to: ['nt2', 0.94]},
   {id: 't_coast', diff: 3, type: 'trial', name: 'Coast Highway', from: ['cr', 0.08], to: ['btp', 0.5]},
   {id: 't_pass', diff: 1, type: 'trial', name: 'Mountain Pass', from: ['nh1', 0.08], to: ['bigp', 0.5]},
   {id: 't_vegas', diff: 1, type: 'trial', name: 'Vegas Run', from: ['sh3', 0.88], to: ['vegm', 0.99]},
@@ -62,8 +62,8 @@ const EV_DEF = [
   },
   /* RACES against 4 AI racers (prizes for 1st / 2nd / 3rd) and DEATH RACES against 5 that ram you (points for every racer you wreck and for your place) */
   {id: 'x_coast', diff: 3, type: 'race', name: 'Coast Race', from: ['cr', 0.15], to: ['btp', 0.5], n: 4, prize: 9000},
-  {id: 'x_desert', diff: 2, type: 'race', name: 'Desert Race', from: ['eh', 0.15], to: ['barp', 0.75], n: 4, prize: 8000},
-  {id: 'x_north', diff: 1, type: 'race', name: 'Northern Race', from: ['nt1', 0.12], to: ['nt2', 0.94], n: 4, prize: 8000},
+  {id: 'x_desert', diff: 2, type: 'race', name: 'Desert Race', from: ['hesv2', 0.7], to: ['barp', 0.75], n: 4, prize: 8000},
+  {id: 'x_north', diff: 1, type: 'race', name: 'Northern Race', from: ['th1', 0.4], to: ['nt2', 0.94], n: 4, prize: 8000},
   {
     id: 'd_ring',
     diff: 3,
@@ -108,7 +108,7 @@ const EV_DEF = [
   E('x_harbor', 'race', 'Harbor Circuit', 1, 'Harbor', 'The Valley', Object.assign({prize: 8000, laps: 5}, RC));
   E('x_fresno', 'race', 'Fresno Express', 1, 'Fresno', 'Big Pines', Object.assign({prize: 6000}, RC));
   E('x_pacif', 'race', 'Pacifica Coast Run', 2, 'Pacifica', 'Gilroy', Object.assign({prize: 8000}, RC));
-  E('x_sacra', 'race', 'Sacramento Night Run', 3, 'Sacramento', 'Hesperia', Object.assign({prize: 13000}, RC));
+  E('x_sacra', 'race', 'Sacramento Night Run', 3, 'Sacramento', 'Hesperia', Object.assign({prize: 13000, from: ['nh1', 0.25]}, RC));
   E('x_palm', 'race', 'Palm Springs Loop', 1, 'Palm Springs', 'Harbor', Object.assign({prize: 8000, laps: 4}, RC));
   /* death races */
   E('d_vegas', 'death', 'Death Race: Vegas', 3, 'Las Vegas', 'Mojave Works', Object.assign({prize: 14000}, DR));
@@ -120,7 +120,7 @@ const EV_DEF = [
   E('k_vegas', 'rage', 'Takedown: Las Vegas', 2, 'Las Vegas', 'Indio', Object.assign({prize: 8000}, TK(150)));
   E('k_barst', 'rage', 'Takedown: Barstow', 1, 'Barstow', 'Mojave Works', Object.assign({prize: 6000}, TK(150)));
   E('k_sanj', 'rage', 'Takedown: San Jose', 2, 'San Jose', 'Sacramento', Object.assign({prize: 8000}, TK(150)));
-  E('k_gilroy', 'rage', 'Takedown: Gilroy', 1, 'Gilroy', 'Santa Cruz', Object.assign({prize: 6000}, TK(150)));
+  E('k_gilroy', 'rage', 'Takedown: Gilroy', 1, 'Gilroy', 'Santa Cruz', Object.assign({prize: 6000, from: ['gilv3', 0.65]}, TK(150)));
   E('k_tahoe', 'rage', 'Takedown: Tahoe', 3, 'Tahoe', 'Bishop', Object.assign({prize: 10000}, TK(160)));
   E('k_valley', 'rage', 'Takedown: The Valley', 2, 'The Valley', 'Palm Springs', Object.assign({prize: 8000}, TK(150)));
   /* time trials */
@@ -143,3 +143,46 @@ const EV_FXC = {trial: [1, 0.75, 0.2], rage: [0.7, 0.3, 1], race: [0.2, 0.6, 1],
   EV_ESC_PAY = [0, 0, 4000, 8000, 15000, 25000],
   EV_MEDAL = ['', 'BRONZE', 'SILVER', 'GOLD'],
   EV_MCOL = ['#aaa', '#d08a4a', '#cfd6e0', '#ffd23a'];
+
+/* LAP CIRCUITS: every free-roam race, death race, takedown and time trial runs laps of a circuit near its start: start -> A -> B -> back to the start along the roads
+   (found by a search that keeps circuits of 2-8 km that barely double back on themselves and use as much highway as it can; the desert and the north got new
+   highways for this, dlh and nlh). [Ax, Az, Bx, Bz, start the other way round, the circuit's length as found] */
+const EV_LOOPS = {
+  x_mojave: [3621, 1306, 3791, 2196, 1, 3772],
+  d_barst: [4200, 1925, 3491, 2294, 0, 3386],
+  d_down: [-721, 781, -1260, 11, 0, 3760],
+  d_indio: [1485, 1889, 1580, 806, 0, 6098],
+  d_ring: [932, -78, -140, -474, 0, 5907],
+  d_south: [200, 1650, 1910, 1065, 1, 6661],
+  d_vegas: [4509, 2098, 3589, 1359, 1, 3565],
+  k_barst: [4398, 2153, 3363, 2399, 1, 4028],
+  k_coast: [-1382, 444, -684, 1494, 1, 5204],
+  k_gilroy: [-578, 2424, -29, 1608, 0, 4467],
+  k_ring: [207, -1431, -192, -2322, 0, 5149],
+  k_sanj: [-710, -934, -1040, -186, 0, 5588],
+  k_south: [1712, 2435, 1310, 1270, 0, 6740],
+  k_tahoe: [-171, -3059, 221, -2246, 1, 3725],
+  k_valley: [1458, 741, 706, 47, 0, 4339],
+  k_vegas: [3875, 2111, 3936, 1432, 1, 3732],
+  t_bishop: [1450, -2610, 1250, -3000, 1, 2821],
+  t_canyon: [3281, 2293, 3621, 1306, 1, 4148],
+  t_coast: [-688, 1856, -1484, 1541, 1, 5735],
+  t_desert: [3458, -289, 3046, 625, 1, 6204],
+  t_harbor: [1398, 743, 412, 2368, 0, 7936],
+  t_hesp: [2240, 659, 3112, 766, 0, 3815],
+  t_indio: [1646, 748, 3383, 1896, 0, 7891],
+  t_north: [-61, -2020, -136, -2979, 1, 4029],
+  t_pass: [414, -1852, -211, -2440, 1, 5081],
+  t_ring: [1016, 651, -133, -1349, 0, 7551],
+  t_scruz: [1592, 2439, -485, 1321, 0, 7907],
+  t_south: [530, 2388, 2068, 2028, 0, 5482],
+  t_strip: [4374, 1913, 3349, 2138, 0, 4190],
+  t_valley: [818, -39, 1465, -137, 0, 3603],
+  t_vegas: [4336, 2027, 3559, 1162, 1, 5520],
+  x_bishop: [1450, -2610, 1250, -3000, 1, 3323],
+  x_coast: [-1441, 449, -1341, 1605, 1, 5205],
+  x_desert: [2874, 1084, 2156, 161, 0, 4063],
+  x_hesp: [3285, 932, 2383, 160, 1, 4406],
+  x_north: [-237, -3081, -180, -2204, 0, 3712],
+  x_sacra: [312, -1685, -169, -3201, 1, 4797]
+};

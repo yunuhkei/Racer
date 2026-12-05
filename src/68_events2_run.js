@@ -118,6 +118,56 @@ function evLapRoute(d, s) {
   s.yaw = Math.atan2(pts[3] - pts[0], -(pts[5] - pts[2]));
   return {pts, n, S, len: S[n - 1], laps: d.laps, lapLen: S[n - 1] / d.laps};
 }
+/* LAPS OF A CIRCUIT (EV_LOOPS): start -> A -> B -> start along the roads, repeated. Races and death races: 2-5 laps (about 7.5 km in all); time trials: 2-3;
+   takedowns: as many laps as the clock could ever need, so the circuit never runs out before the time does */
+function evLoopRoute(d, s, L) {
+  const s0 = {x: s.x, z: s.z, yaw: s.yaw + (L[4] ? Math.PI : 0)},
+    end = R => {
+      const k = Math.max(0, R.n - 6),
+        x = R.pts[R.n * 3 - 3],
+        z = R.pts[R.n * 3 - 1];
+      return {x, z, yaw: Math.atan2(x - R.pts[k * 3], -(z - R.pts[k * 3 + 2]))};
+    };
+  const lap = st => {
+    const R1 = evRoute(st, L[0], L[1]);
+    if (!R1 || R1.len < 150) return null;
+    const R2 = evRoute(end(R1), L[2], L[3]);
+    if (!R2 || R2.len < 150) return null;
+    const R3 = evRoute(end(R2), s.x, s.z);
+    if (!R3 || R3.len < 150) return null;
+    const J = evJoin(evJoin(R1, R2), R3),
+      n = J.n,
+      p = J.pts,
+      hA = Math.atan2(p[15] - p[0], -(p[17] - p[2])),
+      hB = Math.atan2(p[n * 3 - 3] - p[n * 3 - 18], -(p[n * 3 - 1] - p[n * 3 - 16]));
+    /* a lap has to run straight on into the next one: a circuit that comes back down the road it left by would U-turn on the start line */
+    return Math.abs(angd(hA, hB)) < 1.2 ? J : null;
+  };
+  /* the start can face either way along the road: the circuit is the one that comes out at the length the search found */
+  let Lp = lap(s0);
+  if (!Lp || (L[5] && Math.abs(Lp.len - L[5]) > 250)) {
+    const B = lap({x: s.x, z: s.z, yaw: s0.yaw + Math.PI});
+    if (B && (!Lp || !L[5] || Math.abs(B.len - L[5]) < Math.abs(Lp.len - L[5]))) Lp = B;
+  }
+  if (!Lp || (L[5] && Math.abs(Lp.len - L[5]) > L[5] * 0.3)) return null; /* not the circuit that was found: the event keeps its old route */
+  const len = Lp.len;
+  const laps =
+    d.type == 'rage'
+      ? Math.ceil((((d.secs || 150) + 150) * 95) / len) + 1
+      : d.type == 'trial'
+        ? Math.max(2, Math.min(3, Math.round(5000 / len)))
+        : Math.max(2, Math.min(5, Math.round(7500 / len)));
+  const P = [];
+  for (let l = 0; l < laps; l++) for (let i = l ? 1 : 0; i < Lp.n; i++) P.push(Lp.pts[i * 3], Lp.pts[i * 3 + 1], Lp.pts[i * 3 + 2]);
+  const n = P.length / 3,
+    pts = new Float32Array(P),
+    S = new Float32Array(n);
+  for (let i = 1; i < n; i++) S[i] = S[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 2] - pts[i * 3 - 1]);
+  s.x = pts[0];
+  s.z = pts[2];
+  s.yaw = Math.atan2(pts[3] - pts[0], -(pts[5] - pts[2]));
+  return {pts, n, S, len: S[n - 1], laps, lapLen: S[n - 1] / laps, loop: 1};
+}
 function evJoin(A, B) {
   const n = A.n + B.n - 1,
     pts = new Float32Array(n * 3),
@@ -192,6 +242,10 @@ function evBuild(d) {
       R = evLapRoute(d, s);
       ev.s = s;
     }
+    if (!R && !d.at && !d.story && typeof EV_LOOPS != 'undefined' && EV_LOOPS[d.id]) {
+      R = evLoopRoute(d, s, EV_LOOPS[d.id]);
+      ev.s = s;
+    }
     if (R) {
     } else {
       const t = evAt(d.to[0], d.to[1]);
@@ -240,7 +294,7 @@ function evBuild(d) {
         dx = R.pts[a * 3 + 3] - x,
         dz = R.pts[a * 3 + 5] - z,
         l = Math.hypot(dx, dz) || 1;
-      ev.cps.push({x, y, z, nx: -dz / l, nz: dx / l});
+      ev.cps.push({x, y, z, nx: -dz / l, nz: dx / l, S: R.S[a]});
     }
     ev.ref = evRefTime(R, d.type == 'trial' ? EV_DCAP[evDiff(d)] : 72);
     ev.gold = ev.ref * 1.06 + 2;
@@ -306,14 +360,14 @@ function evStart(ev) {
   C.nos = 1;
   EV.run = {
     ev,
-    t: ev.type == 'rage' ? -0.6 : -3,
+    t: -3, /* takedowns get the same countdown as races */
     cp: 0,
     ghost: [],
     gt: 0,
     copsWas: COP.on,
     best: (EV.rec[ev.id] || {}).t,
     lastBeep: 4,
-    racers: racing ? racerGrid(ev.R, ev.n, ev.type == 'death') : ev.type == 'rage' ? racerPack(ev.R, 3, 190, 0) : [],
+    racers: racing ? racerGrid(ev.R, ev.n, ev.type == 'death') : ev.type == 'rage' ? racerPack(ev.R, 3, 45, 0) /* the pack starts just ahead of you (it was 190 m) and waits for the countdown */ : [],
     ps: 0,
     fi: 0
   };
@@ -572,11 +626,13 @@ function evTick(dt) {
     }
     r.fi = bi;
     r.ps = R.S[bi];
+    r.rd = Math.sqrt(bd);
   }
   if (ev.type == 'race' || ev.type == 'death') {
     const p = ev.cps[r.cp],
       R = Math.max(14, (ROADS[navSnap(p.x, p.z, 40)?.ri] || {hw: 9}).hw + 5);
-    if (Math.hypot(C.x - p.x, C.z - p.z) < R && Math.abs(C.y - p.y) < 6) {
+    /* through the gate, or past it along the route (a corner cut wide of a narrow gate still counts) */
+    if ((Math.hypot(C.x - p.x, C.z - p.z) < R && Math.abs(C.y - p.y) < 6) || (p.S != null && r.ps >= p.S + 2 && r.rd < 30)) {
       r.cp++;
       if (r.cp >= ev.cps.length) {
         evFinish(true);
@@ -594,7 +650,8 @@ function evTick(dt) {
     }
     const p = ev.cps[r.cp],
       R = Math.max(14, (ROADS[navSnap(p.x, p.z, 40)?.ri] || {hw: 9}).hw + 5);
-    if (Math.hypot(C.x - p.x, C.z - p.z) < R && Math.abs(C.y - p.y) < 6) {
+    /* through the gate, or past it along the route (a corner cut wide of a narrow gate still counts) */
+    if ((Math.hypot(C.x - p.x, C.z - p.z) < R && Math.abs(C.y - p.y) < 6) || (p.S != null && r.ps >= p.S + 2 && r.rd < 30)) {
       r.cp++;
       if (r.cp >= ev.cps.length) {
         evFinish(true);
@@ -620,7 +677,7 @@ function evTick(dt) {
             trKill(c, 0);
           }
         r.wave = (r.wave || 0) + 1;
-        const nw = racerPack(ev.R, 3, r.ps + 190, r.wave);
+        const nw = racerPack(ev.R, 3, r.ps + 120, r.wave);
         for (const c of nw) {
           c.race.go = true;
           c.v = Math.max(20, C.speed * 0.8);

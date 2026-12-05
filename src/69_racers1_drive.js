@@ -579,7 +579,7 @@ function racerStep(c, dt) {
     let block = null,
       bdist = 1e9;
     for (const o of TR.cars) {
-      if (!o.alive || o === c || (R.go2 && o === R.go2.o)) continue;
+      if (!o.alive || o === c || (R.go2 && o === R.go2.o) || (R.rfT > 0 && o === R.rfO)) continue;
       const f = inLane(o, R.off);
       if (f > 0 && f < bdist) {
         bdist = f;
@@ -675,13 +675,15 @@ function racerStep(c, dt) {
         dz = o.z - c.z,
         f = dx * sy + dz * cy;
       if (f <= 0 || f > 16) continue;
+      if (R.rfT > 0 && o === R.rfO) continue; /* the rival it is fighting: no keeping its distance */
       const lt = dx * -cy + dz * sy;
       if (Math.abs(lt - (R.offT - R.off)) < 2.9 && Math.abs(lt) < 3.2) vt = Math.min(vt, o.v + (f - (5.5 + v * 0.22)) * 0.7);
     }
     R.sepT = (R.sepT || 0) - dt;
-    if (R.sepT <= 0) {
+    if (R.sepT <= 0 && !(R.rfT > 0)) {
       for (const o of TR.cars) {
         if (!o.alive || o === c || o.kind !== 2 || !o.race || o.state !== 3) continue;
+        if (o.race.rfT > 0 && o.race.rfO === c) continue; /* a rival coming at you: you do not just step aside */
         const dx = o.x - c.x,
           dz = o.z - c.z,
           f = dx * sy + dz * cy,
@@ -826,6 +828,41 @@ function racerStep(c, dt) {
         if (dp < 4.8) R.ramCd = dth ? 1.1 : 5 + TR.rng() * 4;
       }
     }
+    /* RACERS FIGHT EACH OTHER in races and death races (never in a takedown: there they only go for you): now and then a racer with a rival right beside it
+       swings into its door for about a second, keeping its speed (every 5-10 s on Hard, 7-12 on Normal, 9-14 on Easy; clean racers never do) */
+    if (R.aggr && EV.run && EV.run.ev && (EV.run.ev.type == 'race' || EV.run.ev.type == 'death') && EV.run.t > 3 && !(c.spinT > 0) && !(R.amb > 0)) {
+      const dlr = typeof DIFF != 'undefined' ? DIFF.lv : 1;
+      if (R.rfCd == null) R.rfCd = 4 + ((c.seed | 0) % 5);
+      R.rfCd -= dt;
+      if (R.rfT > 0) {
+        R.rfT -= dt;
+        const o = R.rfO;
+        if (!o || !o.alive || o.state !== 3) R.rfT = 0;
+        else {
+          const dx = o.x - c.x,
+            dz = o.z - c.z,
+            lt = dx * -cy + dz * sy;
+          R.offT = Math.max(R.oMax > R.oMin ? R.oMin : -4.5, Math.min(R.oMax > R.oMin ? R.oMax : 4.5, R.off + lt * 1.2));
+          vt = Math.max(vt, Math.min(o.v + 2, cornerV, vLim));
+        }
+      } else if (R.rfCd <= 0) {
+        R.rfCd = 0.5;
+        if (v > 15)
+          for (const o of TR.cars) {
+            if (!o.alive || o === c || o.kind !== 2 || !o.race || o.state !== 3) continue;
+            const dx = o.x - c.x,
+              dz = o.z - c.z,
+              f = dx * sy + dz * cy,
+              lt = dx * -cy + dz * sy;
+            if (Math.abs(f) < 7 && Math.abs(lt) > 1.8 && Math.abs(lt) < 7) {
+              R.rfO = o;
+              R.rfT = 1.3;
+              R.rfCd = [9, 7, 5][dlr] + TR.rng() * 5;
+              break;
+            }
+          }
+      }
+    }
     /* the point it steers at moves smoothly */
     {
       if (R.ax == null || Math.hypot(R.ax - tx, R.az - tz) > 40) {
@@ -840,6 +877,12 @@ function racerStep(c, dt) {
         tx = R.ax;
         tz = R.az;
       }
+    }
+    if (R.rfT > 0 && R.rfO && R.rfO.alive) {
+      /* in a fight with a rival: steer straight at its door (a little ahead of it) */
+      const o = R.rfO;
+      tx = o.x + (o.vx || 0) * 0.25;
+      tz = o.z + (o.vz || 0) * 0.25;
     }
     if (R.go2) {
       tx = R.go2.x;
@@ -964,7 +1007,7 @@ function racerStep(c, dt) {
   /* JUMPS, with your car's rule: it follows the road only while the road pushes up on it; over a crest or off a ramp lip, where the ground falls away faster than gravity (24 m/s2, as yours) can pull it down,
      it leaves the road with the road's own vertical speed and flies a ballistic arc (no steering, no power) until it lands. */
   if (c.air) {
-    c.vy -= GRAV * dt;
+    c.vy -= GRAV * dt * 1.35; /* a racer comes back down a little quicker than you */
     c.y += c.vy * dt;
     c.airT = (c.airT || 0) + dt;
     const g = gw(c.x, c.z, (onR ? Math.max(c.y, rY) : c.y) + 0.5);
@@ -993,17 +1036,19 @@ function racerStep(c, dt) {
       vG = Math.max(-vm, Math.min(vm, vG));
     } /* the ground's own vertical speed under the car, smoothed as for yours */
     if (v > 16 && c.state == 3) {
-      const d = Math.max(3.5, Math.min(9, v * 0.09)),
+      /* the rise and fall over 6-16 m (it read 3.5-9 m: small kinks in the road height made a racer at 200 mph take off on any downhill) */
+      const d = Math.max(6, Math.min(16, v * 0.16)),
         hA = onR ? g + rYat(c.race.s + d) - rYat(c.race.s) : gw(c.x + sy * d, c.z - cy * d, c.y),
         hB = onR ? g + rYat(c.race.s - d) - rYat(c.race.s) : gw(c.x - sy * d, c.z + cy * d, c.y);
       /* on the route: the route's own rise and fall */ const kv =
         (Math.max(-d, Math.min(d, hA - g)) + Math.max(-d, Math.min(d, hB - g))) / (d * d);
       c.kv = (c.kv || 0) + (kv - (c.kv || 0)) * (1 - Math.exp(-dt / 0.06));
       if (c.landT > 0) c.landT -= dt;
-      else if (-c.kv * v * v > GRAV && Math.abs(c.y - g) < 0.6) {
+      else if (-c.kv * v * v > GRAV * 1.45 && Math.abs(c.y - g) < 0.6) {
+        /* only where the road really drops away (ramps and real crests), and never thrown upward faster than the road was rising */
         c.air = 1;
         c.airT = 0;
-        c.vy = vG;
+        c.vy = Math.min(vG, v * 0.25);
         c.y = g;
       }
     } else c.kv = 0;

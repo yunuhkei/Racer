@@ -61,9 +61,7 @@ function evInfo(ev) {
     ];
   if (ev.type == 'rage')
     return [
-      'wreck the ' +
-        ev.n +
-        ' racers before they get away  ·  ' +
+      (ev.laps ? 'laps of a circuit: wreck as many racers as you can before the clock runs out  ·  ' : 'wreck the ' + ev.n + ' racers before they get away  ·  ') +
         Math.round(ev.secs) +
         ' s, +5 s a takedown  ·  bronze ' +
         ev.goals[0] +
@@ -284,6 +282,7 @@ function evHud(c, W_, H_, u) {
           Math.min(r.cp + 1, ev.cps.length) +
           ' / ' +
           ev.cps.length +
+          (ev.laps ? '  ·  LAP ' + Math.min(ev.laps, 1 + Math.floor(Math.max(0, r.ps || 0) / ev.lapLen)) + ' / ' + ev.laps : '') +
           (r.best ? '  ·  best ' + evFmt(r.best) : ''),
         W_ / 2,
         u * 1.7
@@ -298,6 +297,12 @@ function evHud(c, W_, H_, u) {
       c.font = fs(0.36, 900);
       c.fillStyle = '#ffb04a';
       c.fillText('TAKEDOWNS ' + r.wrecks + ' / ' + ev.n, W_ / 2, u * 1.8);
+      if (ev.laps) {
+        /* endless laps: only the lap you are on */
+        c.font = fs(0.24, 800);
+        c.fillStyle = 'rgba(255,255,255,.9)';
+        c.fillText('LAP ' + (1 + Math.floor(Math.max(0, r.ps || 0) / ev.lapLen)), W_ / 2, u * 2.4);
+      }
       {
         const away = r.racers.filter(q => q.race && q.race.done >= 0).length;
         if (away) {
