@@ -6,8 +6,24 @@ function buildCity() {
   let nb = 0,
     pyramid = false;
   const CORE = {x: -870, z: 310};
-  const reg = (cx, cz, hx, hz, cs, sn, top) => {
+  const reg = (cx, cz, hx, hz, cs, sn, top, gy) => {
+    if (DEADZ.L.length && inDead(cx, cz)) return; /* a building left out for a square (batch 101): no collider either */
+    if (gy != null) wreckReg(COLO.length / 7, gy); /* one that can be knocked down (44_wreck.js) */
     COLO.push(cx, cz, hx, hz, cs, sn, top);
+  };
+  /* a footprint that reaches into a square at a town crossing (batch 101): the whole building is left out (its walls, shops, facade, neon and fire escape all ask the same) */
+  const plzHit = (cx, cz, hx, hz, cs, sn) => {
+    if (!PLAZAS.length) return false;
+    const nu = Math.max(1, Math.ceil(hx / 2)),
+      nv = Math.max(1, Math.ceil(hz / 2));
+    for (let a = -nu; a <= nu; a++)
+      for (let b = -nv; b <= nv; b++) {
+        if (Math.abs(a) != nu && Math.abs(b) != nv) continue;
+        const lx = (a / nu) * hx,
+          lz = (b / nv) * hz;
+        if (plazaAt(cx + lx * cs - lz * sn, cz + lx * sn + lz * cs, 2.5)) return true;
+      }
+    return false;
   };
   const NEONC = [
       [255, 40, 120],
@@ -20,6 +36,7 @@ function buildCity() {
     nrng = mulberry(7771);
   /* a neon sign on a wall of a building: a glowing bar standing out of the wall; most tall downtown buildings get one or two */
   const neon = (cx, cz, hx, hz, cs, sn, gy, h) => {
+    if (plzHit(cx, cz, hx, hz, cs, sn)) return;
     const k = 1 + (nrng() < 0.4 ? 1 : 0);
     for (let q = 0; q < k; q++) {
       const side = (nrng() * 4) | 0,
@@ -59,6 +76,7 @@ function buildCity() {
     [150, 60, 110]
   ];
   const shops = (cx, cz, hx, hz, cs, sn, gy, h, c) => {
+    if (plzHit(cx, cz, hx, hz, cs, sn)) return;
     BOOT.shops = (BOOT.shops || 0) + 1;
     for (let side = 0; side < 4; side++) {
       if (shopRng() < 0.4) continue;
@@ -116,6 +134,7 @@ function buildCity() {
   };
   /* facade detail, High only (category 3, no triangle cap): corner piers, a parapet, cornice bands every four floors, window fins on the tall ones (on the tile edges, so they stand between the windows) and a stepped crown with a mast on the highest */
   const facade = (cx, cz, hx, hz, cs, sn, y0, y1, c, full, nocrown, fins) => {
+    if (plzHit(cx, cz, hx, hz, cs, sn)) return;
     BOOT.facades = (BOOT.facades || 0) + 1;
     const h = y1 - y0,
       lt = [c[0] * 0.86, c[1] * 0.86, c[2] * 0.88],
@@ -123,10 +142,7 @@ function buildCity() {
       at = (lx, lz, ax, az, ya, yb, k) =>
         pboxR(3, cx + lx * cs - lz * sn, cz + lx * sn + lz * cs, ax, az, cs, sn, ya, yb, k[0], k[1], k[2], false, 0.9);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) at(sx * hx, sz * hz, 0.34, 0.34, y0, y1, lt);
-    at(0, hz, hx, 0.22, y1, y1 + 0.9, lt);
-    at(0, -hz, hx, 0.22, y1, y1 + 0.9, lt);
-    at(hx, 0, 0.22, hz, y1, y1 + 0.9, lt);
-    at(-hx, 0, 0.22, hz, y1, y1 + 0.9, lt);
+    /* (the parapet is the cornice bld puts on every tier since batch 101) */
     for (let y = y0 + 13.6; y < y1 - 3; y += 13.6) {
       at(0, hz, hx + 0.1, 0.3, y, y + 0.4, lt);
       at(0, -hz, hx + 0.1, 0.3, y, y + 0.4, lt);
@@ -156,6 +172,7 @@ function buildCity() {
   };
   /* an iron fire escape up one wall of a brick or stucco mid-rise: landings with rails, zig-zag stairs */
   const fireEscape = (cx, cz, hx, hz, cs, sn, gy, h, hs) => {
+    if (plzHit(cx, cz, hx, hz, cs, sn)) return;
     BOOT.escapes = (BOOT.escapes || 0) + 1;
     const side = ((hs * 9973) | 0) & 3,
       ax = side & 1,
@@ -200,10 +217,19 @@ function buildCity() {
     return h >= 28 ? (r < 0.4 ? 4 : r < 0.7 ? 6 : 5) : h >= 12 ? (r < 0.34 ? 5 : r < 0.5 ? 4 : true) : true;
   };
   const bld = (cx, cz, hx, hz, cs, sn, h, c, win) => {
+    if (plzHit(cx, cz, hx, hz, cs, sn)) {
+      deadAdd(cx, cz, hx + 2.5, hz + 2.5, cs, sn);
+      return gmin(cx, cz, hx, hz, cs, sn);
+    }
     const gy = gmin(cx, cz, hx, hz, cs, sn),
       ft = win !== false ? ftype(cx, cz, h) : false;
     pboxR(1, cx, cz, hx, hz, cs, sn, gy - 1.5, gy + h, c[0], c[1], c[2], ft, 0.62);
-    reg(cx, cz, hx, hz, cs, sn, gy + h);
+    /* (batch 101) on every tier: a cornice that sticks out round the roof edge and a darker base, so the block has a silhouette and does not read as a flat painted box */
+    if (h >= 7 && win !== false && hx > 2 && hz > 2) {
+      pboxR(1, cx, cz, hx + 0.4, hz + 0.4, cs, sn, gy + h - 0.55, gy + h + 0.75, c[0] * 0.84, c[1] * 0.84, c[2] * 0.86, false, 0.7);
+      pboxR(3, cx, cz, hx + 0.18, hz + 0.18, cs, sn, gy - 1.5, gy + 1.1, c[0] * 0.62, c[1] * 0.62, c[2] * 0.64, false, 0.85);
+    }
+    reg(cx, cz, hx, hz, cs, sn, gy + h, gy);
     nb++;
     /* air-conditioning boxes, a stair head and a tank on the roof of the taller buildings */
     if (h >= 9 && win !== false && hx > 2.5 && hz > 2.5) {
@@ -1201,19 +1227,29 @@ function buildCity() {
           const depth = Math.min(13, wv / 2 - 2);
           for (const side of [-1, 1]) {
             const v = side < 0 ? B.v0 + depth / 2 + 1 : B.v1 - depth / 2 - 1;
-            let u = B.u0 + 1;
+            let u = B.u0 + 1,
+              ua = 1e9,
+              ub = -1e9;
             while (u < B.u1 - 6) {
               const w = Math.min(7 + sr2() * 2.5, B.u1 - u - 1),
                 c = BR[(sr2() * BR.length) | 0],
                 h = 7.5 + sr2() * 2.5,
                 [px, pz] = B.W(u + w / 2, v),
                 gy = gmin(px, pz, w / 2, depth / 2, cs, sn);
+              if (plzHit(px, pz, w / 2, depth / 2, cs, sn)) {
+                u += w;
+                continue;
+              }
+              ua = Math.min(ua, u);
+              ub = Math.max(ub, u + w);
               pboxR(1, px, pz, w / 2 - 0.1, depth / 2, cs, sn, gy - 2, gy + h, c[0], c[1], c[2], true, 0.7);
               proofR(1, px, pz, w / 2 - 0.1, depth / 2, cs, sn, gy + h, 2.6, 86, 82, 84, false);
               u += w;
             }
-            const [rx, rz] = B.W(cu, v);
-            reg(rx, rz, wu / 2 - 1, depth / 2, cs, sn, terrainH(rx, rz) + 11);
+            if (ub > ua) {
+              const [rx, rz] = B.W((ua + ub) / 2, v);
+              reg(rx, rz, (ub - ua) / 2, depth / 2, cs, sn, terrainH(rx, rz) + 11, terrainH(rx, rz) - 1.5);
+            }
             nb++;
           }
           for (let k = 0; k < 3; k++) {
@@ -1418,13 +1454,16 @@ function buildCity() {
               k = 0.66 + hsb * 0.12;
             pboxR(1, px, pz, ux, uz, cs, sn, yb0, yt, c[0], c[1], c[2], ft, 0.62);
             pboxR(1, px, pz, ux * k, uz * k, cs, sn, yt, gy + h, c[0], c[1], c[2], ft, 0.62);
+            pboxR(1, px, pz, ux + 0.4, uz + 0.4, cs, sn, yt - 0.55, yt + 0.75, c[0] * 0.84, c[1] * 0.84, c[2] * 0.86, false, 0.7);
+            pboxR(1, px, pz, ux * k + 0.4, uz * k + 0.4, cs, sn, gy + h - 0.55, gy + h + 0.75, c[0] * 0.84, c[1] * 0.84, c[2] * 0.86, false, 0.7);
             facade(px, pz, ux, uz, cs, sn, yb0, yt, c, true, true, ft === true);
             facade(px, pz, ux * k, uz * k, cs, sn, yt, gy + h, c, true, false, ft === true);
           } else {
             pboxR(1, px, pz, ux, uz, cs, sn, yb0, gy + h, c[0], c[1], c[2], ft, 0.62);
+            pboxR(1, px, pz, ux + 0.4, uz + 0.4, cs, sn, gy + h - 0.55, gy + h + 0.75, c[0] * 0.84, c[1] * 0.84, c[2] * 0.86, false, 0.7);
             if (h > ph + 8 && ux > 3 && uz > 3) facade(px, pz, ux, uz, cs, sn, yb0, gy + h, c, true, false, ft === true);
           }
-          reg(px, pz, ux, uz, cs, sn, gy + h);
+          reg(px, pz, ux, uz, cs, sn, gy + h, gy);
           if (nrng() < 0.85) neon(px, pz, hx0, hz0, cs, sn, gy, Math.min(h, ph));
         }
       } else if (th > 22 || rng() < 0.6) {
@@ -1433,7 +1472,9 @@ function buildCity() {
         let maxH = 0;
         for (const side of [-1, 1]) {
           const v = side < 0 ? B.v0 + depth / 2 : B.v1 - depth / 2;
-          let u = B.u0;
+          let u = B.u0,
+            ua = 1e9,
+            ub = -1e9;
           const hs = [];
           while (u < B.u1 - 5) {
             const w = Math.min(6.4 + rng() * 2.4, B.u1 - u),
@@ -1442,6 +1483,12 @@ function buildCity() {
               pu = u + w / 2,
               [px, pz] = B.W(pu, v),
               gy = gmin(px, pz, w / 2, depth / 2, cs, sn);
+            if (plzHit(px, pz, w / 2, depth / 2 + 1.5, cs, sn)) {
+              u += w;
+              continue;
+            }
+            ua = Math.min(ua, u);
+            ub = Math.max(ub, u + w);
             pboxR(1, px, pz, w / 2 - 0.12, depth / 2, cs, sn, gy - 2.5, gy + h, c[0], c[1], c[2], true, 0.7);
             proofR(1, px, pz, w / 2 - 0.12, depth / 2, cs, sn, gy + h, 1.8 + rng() * 1.4, 150, 110, 96, false);
             /* a bay window pushed out over the sidewalk */ pboxR(
@@ -1463,8 +1510,10 @@ function buildCity() {
             maxH = Math.max(maxH, gy + h);
             u += w;
           }
-          const [rx, rz] = B.W(cu, v);
-          reg(rx, rz, wu / 2, depth / 2, cs, sn, maxH);
+          if (ub > ua) {
+            const [rx, rz] = B.W((ua + ub) / 2, v);
+            reg(rx, rz, (ub - ua) / 2, depth / 2, cs, sn, maxH, terrainH(rx, rz) - 1.5);
+          }
           nb++;
         }
       } else {

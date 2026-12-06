@@ -53,6 +53,13 @@ const HSRC =
   'float Hb(vec2 p){float N=.5/uMap.y,T=2.*uMap.x/N;vec2 g=(p+uMap.x)/T,f=fract(g),b=(floor(g)+.5)/N;float d=1./N;' +
   'float a=hdec(texture2D(uH,b)),c=hdec(texture2D(uH,b+vec2(d,0.))),e=hdec(texture2D(uH,b+vec2(0.,d))),h=hdec(texture2D(uH,b+vec2(d,d)));return mix(mix(a,c,f.x),mix(e,h,f.x),f.y);}\n';
 /* sun shadow lookup (only compiled into the programs of the tiers that have shadows): the depth map holds the distance to the nearest caster (cars, and on the top tier buildings, trees, lamps), packed in 4 bytes */
+/* (batch 101) fallen buildings (44_wreck.js): every vertex inside one of the uDN footprints (uDA: centre x, z, cos, sin; uDB: half sizes, ground height, start time) is squashed down
+   into a rough rubble pile over 2.4 s (accelerating, with a shake), pushed out a little and darkened with dust. Used by the building shader and its shadow pass. */
+const DCOL =
+  'uniform vec4 uDA[12],uDB[12];uniform float uDT,uDN;\n' +
+  'vec3 dcol(vec3 p,inout float dk){for(int i=0;i<12;i++){if(float(i)>=uDN)break;vec4 a=uDA[i],b=uDB[i];vec2 d=p.xz-a.xy;float lx=d.x*a.z+d.y*a.w,lz=d.y*a.z-d.x*a.w;' +
+  'if(abs(lx)<b.x&&abs(lz)<b.y){float s=clamp((uDT-b.w)/2.4,0.,1.),e=s*s,hy=p.y-b.z,hs=fract(sin(dot(floor(p.xz*2.)+floor(p.y*2.),vec2(12.9898,78.233)))*43758.5453);' +
+  'p.y=b.z+mix(hy,min(hy,.4+hs*2.4),e);p.xz+=d*e*.1;float sk=s*(1.-s)*4.;p.x+=sin(uDT*31.+p.y*.7)*.22*sk;p.z+=cos(uDT*27.+p.y*.5)*.22*sk;dk=mix(1.,.5,e);}}return p;}\n';
 const SHSRC =
   '\n#ifdef SHADOW\nuniform sampler2D uSh;uniform mat4 uLS;uniform vec4 uShP;/* x texel, y strength, z bias */\n' +
   'float dcd(vec4 c){return dot(c,vec4(1.,1./255.,1./65025.,1./16581375.));}\n' +
@@ -187,15 +194,21 @@ const SH = {
     /* wind: foliage (flag .5) sways by the weight kept in the colour alpha */
     /* knocked-down lamp posts: a vertex tagged 10000 + lamp turns about the post's foot when that lamp is in the list (uKO: lamp, foot x, foot z, -; uKO2: direction, angle, foot y, -) */
     'uniform vec4 uKO[16],uKO2[16];' +
+    DCOL +
     'void main(){vec3 p=aP;vec3 nn=aN.xyz;if(aU.x>9999.){float id=aU.x-10000.;for(int i=0;i<16;i++){if(abs(uKO[i].x-id)<.5){vec3 b=vec3(uKO[i].y,uKO2[i].z,uKO[i].z),q=p-b;vec2 d=vec2(cos(uKO2[i].x),sin(uKO2[i].x));float a=uKO2[i].y,c=cos(a),s=sin(a);' +
-    'float h=dot(q.xz,d),h2=h*c+q.y*s;q.y=-h*s+q.y*c;q.xz+=d*(h2-h);p=b+q;float nh=dot(nn.xz,d),nh2=nh*c+nn.y*s;nn.y=-nh*s+nn.y*c;nn.xz+=d*(nh2-nh);}}}' +
-    'float sw=aC.a*step(.3,aN.w)*step(aN.w,.7);p.x+=(sin(uT*1.9+aP.x*.31+aP.z*.17)*.11+sin(uT*3.7+aP.z*.9)*.03)*sw;p.z+=cos(uT*1.6+aP.z*.27+aP.x*.1)*.09*sw;p.y+=sin(uT*2.3+aP.x*.5)*.025*sw;vW=p;vN=nn;vC=aC.rgb*aC.rgb;vU=aU;vE=aN.w;gl_Position=uVP*vec4(p,1.);}',
+    'float h=dot(q.xz,d),h2=h*c+q.y*s;q.y=-h*s+q.y*c;q.xz+=d*(h2-h);p=b+q;float nh=dot(nn.xz,d),nh2=nh*c+nn.y*s;nn.y=-nh*s+nn.y*c;nn.xz+=d*(nh2-nh);}}}float dk=1.;p=dcol(p,dk);' +
+    'float sw=aC.a*step(.3,aN.w)*step(aN.w,.7);p.x+=(sin(uT*1.9+aP.x*.31+aP.z*.17)*.11+sin(uT*3.7+aP.z*.9)*.03)*sw;p.z+=cos(uT*1.6+aP.z*.27+aP.x*.1)*.09*sw;p.y+=sin(uT*2.3+aP.x*.5)*.025*sw;vW=p;vN=nn;vC=aC.rgb*aC.rgb*dk;vU=aU;vE=aN.w;gl_Position=uVP*vec4(p,1.);}',
   prF:
     PRE +
     'varying vec3 vW;varying vec3 vN;varying vec3 vC;varying vec2 vU;varying float vE;uniform sampler2D uWin,uFol,uFc;uniform float uNight;uniform vec2 uFd;\n' +
     ENVSRC +
+    /* a photographed facade: which of the 4 atlas tiles (by the wall code), its plate brightness as the colour and the dark plates as glass */
+    'vec4 winFc(vec2 u){float ft=vE>.92?0.:(vE>.865?1.:2.);vec2 fuv=(fract(u*vec2(.085,.125))*.94+.03+vec2(mod(ft,2.),floor(ft/2.)))*.5;float pl=texture2D(uFc,fuv).r;return vec4(vec3(mix(.30,.92,pl)),ft>1.5?.88:1.-smoothstep(.40,.60,pl));}\n' +
     'void main(){{float dd=length(vW.xz-uCam.xz),fk=clamp((dd-uFd.x)/max(uFd.y-uFd.x,1.),0.,1.);if(fk>0.&&fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453)<fk)discard;}   /* (batch 53) things fade in with distance (a dither) instead of popping in */\n' +
-    'vec3 n=normalize(vN);float isw=step(.8,vE),em=step(vE,-.5),fol=step(.3,vE)*step(vE,.7);vec4 w=texture2D(uWin,vU);\n#if LOOK>0\nif(isw>.5&&vE<.97){float ft=vE>.92?0.:(vE>.865?1.:2.);vec2 fuv=(fract(vU*vec2(.085,.125))*.94+.03+vec2(mod(ft,2.),floor(ft/2.)))*.5;float pl=texture2D(uFc,fuv).r;w=vec4(vec3(mix(.30,.92,pl)),ft>1.5?.88:1.-smoothstep(.40,.60,pl));}\n#endif\nvec3 alb=vC*mix(vec3(1.),w.rgb,isw);\n#if LOOK>0\nif(isw>.5)alb=mix(vec3(dot(alb,vec3(.3,.5,.2))),alb,.68)*.8;\n#endif\n' +
+    'vec3 n=normalize(vN);float isw=step(.8,vE),em=step(vE,-.5),fol=step(.3,vE)*step(vE,.7);vec4 w=texture2D(uWin,vU);\n#if LOOK>0\nif(isw>.5&&vE<.97)w=winFc(vU);\n#endif\n' +
+    /* (batch 101) the windows are set into the wall: looking through a pane's edge at a slant you see the side of the hole (shaded wall), not glass, so the walls read as thick */
+    'float rev=0.;if(isw*w.a>.5){vec3 Vv=normalize(uCam-vW),Tt=vec3(n.z,0.,-n.x);vec2 o=vec2(dot(Vv,Tt)/3.2,-Vv.y/3.4)*(.42/max(dot(Vv,n),.2));vec4 w2=texture2D(uWin,vU-o);\n#if LOOK>0\nif(vE<.97)w2=winFc(vU-o);\n#endif\nrev=step(w2.a,.5);}\n' +
+    'vec3 alb=vC*mix(vec3(1.),w.rgb,isw);if(rev>.5){alb=vC*.62;w.a=0.;}\n#if LOOK>0\nif(isw>.5)alb=mix(vec3(dot(alb,vec3(.3,.5,.2))),alb,.68)*.8;\n#endif\n' +
     /* foliage: the leaf atlas, cut out; lit like a ball (wrapped), glowing a little when the sun is behind it */
     'if(fol>.5){vec4 f=texture2D(uFol,vU);if(f.a<.5)discard;alb=vC*f.rgb*1.9;\n#if LOOK>0\nalb=mix(vec3(dot(alb,vec3(.3,.5,.2))),alb,.5)*vec3(.95,1.,.8)*.58;\n#endif\n}\n' +
     'float nl=max(dot(n,uSun),0.);nl=mix(nl,clamp(dot(n,uSun)*.8+.3,0.,1.),fol);vec3 irr=mix(uAmbB,uAmbT,n.y*.5+.5)+uSunC*nl;vec3 col=alb*irr;col+=alb*uSunC*pow(max(dot(normalize(vW-uCam),uSun),0.),3.)*.3*fol;' +

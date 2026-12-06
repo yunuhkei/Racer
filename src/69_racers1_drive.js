@@ -144,7 +144,9 @@ function racerCutOK(c, Rt, bi, j, x, z, y1) {
       sx = c.x + dx * t,
       sz = c.z + dz * t,
       sy = c.y + (y1 - c.y) * t;
-    if (roadAt(sx, sz, sy + 1.5) && Math.abs(RQ.lat) < RQ.hw - 0.9) {
+    if (PLAZAS.length && plazaAt(sx, sz, -1.5, sy, 2.2)) {
+      /* a square at a town crossing: all of it is asphalt (batch 101) */
+    } else if (roadAt(sx, sz, sy + 1.5) && Math.abs(RQ.lat) < RQ.hw - 0.9) {
       if (Math.abs(RQ.y - sy) > 2.2) return false;
     } else {
       if (++off > n * 0.34) return false;
@@ -296,6 +298,18 @@ function racerStep(c, dt) {
             R.oMin = Math.min(A, B);
             R.oMax = Math.max(A, B);
           }
+        }
+        /* in a square at a town crossing (batch 101) it may use all of it: as far as 3 m inside its edge either side of the route */
+        const PZ = PLAZAS.length ? plazaAt(p[ahead * 3], p[ahead * 3 + 2], 0, p[ahead * 3 + 1], 2.5) : null;
+        if (PZ) {
+          const rl = Math.hypot(rx, rz) || 1,
+            nx = -rz / rl,
+            nz = rx / rl,
+            lc = (p[ahead * 3] - PZ.x) * nx + (p[ahead * 3 + 2] - PZ.z) * nz,
+            fc = Math.abs((p[ahead * 3] - PZ.x) * (rx / rl) + (p[ahead * 3 + 2] - PZ.z) * (rz / rl)),
+            half = Math.sqrt(Math.max(0, (PZ.r - 3) ** 2 - fc * fc));
+          R.oMin = Math.min(R.oMin, -half - lc);
+          R.oMax = Math.max(R.oMax, half - lc);
         }
       }
       const mid = (R.oMin + R.oMax) / 2,
@@ -717,7 +731,9 @@ function racerStep(c, dt) {
       R.rdT = (R.rdT || 0) - dt;
       if (R.rdT <= 0) {
         R.rdT = 0.15;
-        if (R.off !== 0 && !(roadAt(tx - (dz / l) * R.off, tz + (dx / l) * R.off, c.y + 1) && Math.abs(RQ.lat) < RQ.hw - 1.1)) {
+        const ax = tx - (dz / l) * R.off,
+          az = tz + (dx / l) * R.off;
+        if (R.off !== 0 && !(PLAZAS.length && plazaAt(ax, az, -2, c.y, 2.5)) && !(roadAt(ax, az, c.y + 1) && Math.abs(RQ.lat) < RQ.hw - 1.1)) {
           R.offT *= 0.4;
           R.off *= 0.6;
           R.launch = 0;
@@ -1045,8 +1061,8 @@ function racerStep(c, dt) {
       vG = Math.max(-vm, Math.min(vm, vG));
     } /* the ground's own vertical speed under the car, smoothed as for yours */
     if (v > 16 && c.state == 3) {
-      /* the rise and fall over 6-16 m (it read 3.5-9 m: small kinks in the road height made a racer at 200 mph take off on any downhill) */
-      const d = Math.max(6, Math.min(16, v * 0.16)),
+      /* the rise and fall over the same 3.5-9 m as your car reads it (batch 101: it read 6-16 m, which smoothed every hilltop away, so you flew over a crest and the racers beside you stayed glued to it) */
+      const d = Math.max(3.5, Math.min(9, v * 0.09)),
         /* the real road surface ahead and behind, looked for from just above the route's height there (so on a bridge it finds the deck, not the ground below; the route's own height line is bumpier than the road and was read as crests at every cross street on a steep hill) */
         pA = onR ? rYat(c.race.s + d) - rY + g + 2.5 : c.y + 2.5,
         pB = onR ? rYat(c.race.s - d) - rY + g + 2.5 : c.y + 2.5,
@@ -1056,9 +1072,10 @@ function racerStep(c, dt) {
         (Math.max(-d, Math.min(d, hA - g)) + Math.max(-d, Math.min(d, hB - g))) / (d * d);
       c.kv = (c.kv || 0) + (kv - (c.kv || 0)) * (1 - Math.exp(-dt / 0.06));
       if (c.landT > 0) c.landT -= dt;
-      else if (-c.kv * v * v > GRAV * 2 && hA - g < -0.55 * d && Math.abs(c.y - g) < 0.6) {
-        /* only off a ramp lip or a real drop (the road ahead falls away steeper than ~30 degrees): over a hill crest or the flat of a cross street on a steep street it stays on the road */
-        /* only where the road really drops away (ramps and real crests), and never thrown upward faster than the road was rising */
+      else if (-c.kv * v * v > GRAV * 1.05 && Math.abs(c.y - g) < 0.6) {
+        /* over a crest it flies by your car's rule: once the ground curves away faster than gravity can pull it down, also when that is still on the way up a hill (batch 101: batch 96
+           also asked for the road ahead to drop away steeper than ~30 degrees, so only ramp lips threw racers and they stuck to every hilltop you flew over). The hovering on long descents
+           that batch 96 fixed came from where the ground was probed (above), not from this. It leaves with the ground's own vertical speed, never thrown up faster than a quarter of its speed */
         c.air = 1;
         c.airT = 0;
         c.vy = Math.min(vG, v * 0.25);

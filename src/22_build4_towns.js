@@ -50,7 +50,18 @@ function forOrganic(g, fn) {
         [u1, cv]
       ].every(([a, b]) => g.insL(a, b, pm));
       if (!full && !g.insL(Math.max(u0, Math.min(u1, 0)), Math.max(v0, Math.min(v1, 0)), pm) && !g.insL(cu, cv, pm)) continue;
-      cells.push({i, j, u0, u1, v0, v1, W: g.toW, g, cs: cs / l, sn: sn / l, rr, ok, full});
+      /* (batch 101) a big whole block is cut into lots of the old size with 8 m alleys, like the grid cities (forBlocks) */
+      const nu = full ? Math.max(1, Math.ceil((u1 - u0 + 8) / 98)) : 1,
+        nv = full ? Math.max(1, Math.ceil((v1 - v0 + 8) / 98)) : 1,
+        su = (u1 - u0 - 8 * (nu - 1)) / nu,
+        sv = (v1 - v0 - 8 * (nv - 1)) / nv;
+      for (let a = 0; a < nu; a++)
+        for (let b = 0; b < nv; b++) {
+          const a0 = u0 + a * (su + 8),
+            b0 = v0 + b * (sv + 8),
+            r2 = nu * nv > 1 ? (g.rrL ? g.rrL(a0 + su / 2, b0 + sv / 2) : Math.hypot(a0 + su / 2, b0 + sv / 2) / g.R(Math.atan2(b0 + sv / 2, a0 + su / 2))) : rr;
+          cells.push({i, j, u0: a0, u1: a0 + su, v0: b0, v1: b0 + sv, W: g.toW, g, cs: cs / l, sn: sn / l, rr: r2, ok, full, sub: nu * nv > 1});
+        }
     }
   cells
     .filter(c => c.full)
@@ -129,7 +140,19 @@ function forBlocks(g, fn) {
         }
       }
       if (g.cut) for (const R of g.cut) if (x1 > R.x0 && x0 < R.x1 && z1 > R.z0 && z0 < R.z1) ok = false;
-      if (ok) fn({i, j, u0, u1, v0, v1, W: Wd, g});
+      if (!ok) continue;
+      /* (batch 101) the city streets are far apart now (race-built towns), so a big block is cut into lots of the old size with 8 m alleys between them: the builders fill
+         each lot from its edges as before and the middle of the block is not left empty */
+      const nu = g.kind == 'la' ? 1 : Math.max(1, Math.ceil((u1 - u0 + 8) / 98)),
+        nv = g.kind == 'la' ? 1 : Math.max(1, Math.ceil((v1 - v0 + 8) / 98)),
+        su = (u1 - u0 - 8 * (nu - 1)) / nu,
+        sv = (v1 - v0 - 8 * (nv - 1)) / nv;
+      for (let a = 0; a < nu; a++)
+        for (let b = 0; b < nv; b++) {
+          const a0 = u0 + a * (su + 8),
+            b0 = v0 + b * (sv + 8);
+          fn({i, j, u0: a0, u1: a0 + su, v0: b0, v1: b0 + sv, W: Wd, g, sub: nu * nv > 1});
+        }
     }
 }
 const URB = [CITY, VALLEY];

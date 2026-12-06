@@ -217,6 +217,14 @@ function lgTurn(X, dx, fx, Y, dy, fy) {
     par = dt > 0 ? dt * dt : 0; /* 1 when the two roads run side by side (ramps): long gentle curves */
   let ai = Math.round(Math.max(6, lerp(Y.hw + 3, 18, par)) / X.ds),
     bi = Math.round(Math.max(6, lerp(X.hw + 3, 18, par)) / Y.ds);
+  /* in a square at a town crossing (batch 101) a turn is a wide arc that uses the square: it starts and ends about three quarters of the way out to its edge */
+  {
+    const PZ = typeof PLAZAS != 'undefined' && PLAZAS.length ? plazaAt(X.X[fx], X.Z[fx], 0, X.Y[fx], 3) : null;
+    if (PZ && Math.abs(ang) > 0.42) {
+      ai = Math.max(ai, Math.round((PZ.r * 0.72) / X.ds));
+      bi = Math.max(bi, Math.round((PZ.r * 0.72) / Y.ds));
+    }
+  }
   const nlx = ax.length,
     nly = ay.length,
     end = !X.closed && ix >= nx - 3;

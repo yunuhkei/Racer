@@ -435,7 +435,7 @@ function dmgFx(dt) {
   const rate = (DMG.fire || DMG.wrecked) && typeof CC != 'undefined' && CC.on ? 0.05 : f > 0.6 ? 0.11 : 0.16;
   while (_dmgCool <= 0) {
     _dmgCool += rate;
-    const s = SMOKE[smokeHead++ % SMOKE.length],
+    const s = smokeNew(),
       sy = Math.sin(C.yaw),
       cy = Math.cos(C.yaw);
     s.x = C.x + sy * 1.5 + cy * (Math.random() - 0.5) * 0.6;

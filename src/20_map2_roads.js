@@ -1306,7 +1306,7 @@ function defineRoads() {
   const us = [],
     vs = [];
   for (let x = -1290; x <= -470; x += 125) us.push(x);
-  for (let z = -130; z <= 690; z += 85) vs.push(z);
+  for (let z = -130; z <= 690; z += 170) vs.push(z); /* batch 101: every other cross street (no neighbourhood streets) */
   const gN = gridStreets({
     id: 'sfn',
     kind: 'sfN',
@@ -1315,7 +1315,7 @@ function defineRoads() {
     ang: 0,
     us,
     vs,
-    hw: 7.5,
+    hw: 9,
     style: 3,
     lift: 0.02,
     planes: CITY.pl.concat([[nx, nz, c0]]),
@@ -1326,7 +1326,7 @@ function defineRoads() {
   const us2 = [],
     vs2 = [];
   for (let u = 0; u <= ml; u += 125) us2.push(u);
-  for (let k = 0; k < 9; k++) vs2.push(42.5 + 85 * k);
+  for (let k = 0; k < 5; k++) vs2.push(42.5 + 170 * k);
   const gS = gridStreets({
     id: 'sfs',
     kind: 'sfS',
@@ -1335,7 +1335,7 @@ function defineRoads() {
     ang: Math.atan2(mdz, mdx),
     us: us2,
     vs: vs2,
-    hw: 7.5,
+    hw: 9,
     style: 3,
     lift: 0.03,
     planes: CITY.pl.concat([[-nx, -nz, -c0]]),
@@ -1406,16 +1406,15 @@ function defineRoads() {
     lanes: 1,
     style: 0,
     yFrom: 'sfp',
-    yTo: 'sfnv7',
+    yTo: 'market',
     lift: 0.05,
     smooth: 25,
+    /* batch 101: the cross street it ran into went with the wider grid, so it runs on to Market Street */
     pts: tOut(sfp, -1270, 444).concat([
       [-1212, 452],
       [-1162, 444],
-      [-1116, 451],
-      [-1082, 454],
-      [-1078, 465]
-    ])
+      [-1116, 451]
+    ]).concat(tIn(ROADS.find(q => q.id == 'market'), -1078, 465))
   });
   /* Twin Peaks Boulevard: out of the grid, a loop up over the two peaks and back down into the grid */
   {
@@ -1713,8 +1712,8 @@ function defineRoads() {
     ].concat(tIn(ring, 645, 1500))
   });
   /* ===== Santa Cruz: a beach town on the south coast with a boardwalk and a pier ===== */
-  const bu = [-470, -390, -310, -230, -170],
-    bvv = [2580, 2645, 2710];
+  const bu = [-430, -300, -185],
+    bvv = [2655]; /* batch 101: three wide streets and one across (it was five and three narrow ones) */
   gridStreets({
     id: 'bt',
     kind: 'beach',
@@ -1723,7 +1722,7 @@ function defineRoads() {
     ang: 0,
     us: bu,
     vs: bvv,
-    hw: 6,
+    hw: 9,
     style: 3,
     lift: 0.05,
     planes: BEACH.pl,
@@ -1844,6 +1843,7 @@ function defineRoads() {
   const fixed = fixCrossings();
   findJunctions();
   matchJunctions();
+  if (typeof findPlazas == 'function') findPlazas(); /* the big squares at town crossings (20_map3_plazas.js) */
   if (typeof console !== 'undefined' && fixed.length && window.__dbg) console.log('bridges added:', fixed.join('; '));
   BRIDGES_ADDED = fixed;
   findJumps();

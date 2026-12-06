@@ -32,7 +32,10 @@ const SHD_FP =
   'varying vec2 vU;varying float vF;uniform sampler2D uFol;void main(){if(vF>.5&&texture2D(uFol,vU).a<.5)discard;gl_FragColor=pk(gl_FragCoord.z);}';
 const SHD_V = {
   car: 'attribute vec4 aP;uniform mat4 uLP,uM;void main(){gl_Position=uLP*(uM*vec4(aP.xyz,1.));}',
-  prop: 'attribute vec3 aP;attribute vec4 aN;attribute vec2 aU;uniform mat4 uLP;varying vec2 vU;varying float vF;void main(){vU=aU;vF=step(.3,aN.w)*step(aN.w,.7);gl_Position=uLP*vec4(aP,1.);}',
+  prop:
+    'attribute vec3 aP;attribute vec4 aN;attribute vec2 aU;uniform mat4 uLP;varying vec2 vU;varying float vF;' +
+    DCOL +
+    'void main(){vU=aU;vF=step(.3,aN.w)*step(aN.w,.7);float dk=1.;gl_Position=uLP*vec4(dcol(aP,dk),1.);}',
   tr:
     'attribute vec3 aP;attribute vec4 aN;attribute vec4 aI0;attribute vec4 aI1;uniform mat4 uLP;\n' +
     'vec3 rt(vec3 p,float cy,float sy,float cp,float sp,float cr,float sr){float x=p.x*cr-p.y*sr,y=p.x*sr+p.y*cr,z=p.z;float y2=y*cp+z*sp,z2=z*cp-y*sp;return vec3(cy*x+sy*z2,y2,sy*x-cy*z2);}\n' +
@@ -196,6 +199,7 @@ function shdPass() {
     attrs(3);
     bindTex(0, R.tex.fol);
     gl.uniform1i(P.u.uFol, 0);
+    wreckU(P);
     const r0 = SHD.half * 1.45;
     for (let i = 0; i < R.props.length; i++) {
       const p = R.props[i];

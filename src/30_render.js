@@ -818,6 +818,7 @@ function renderFrame(w, h, sky) {
   gl.uniformMatrix4fv(P.u.uVP, false, R.VP);
   gl.uniform4fv(P.u.uKO, KO.U1);
   gl.uniform4fv(P.u.uKO2, KO.U2);
+  wreckU(P);
   bindTex(0, R.tex.win);
   gl.uniform1i(P.u.uWin, 0);
   bindTex(1, R.tex.fol);

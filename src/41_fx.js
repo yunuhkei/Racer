@@ -8,6 +8,12 @@ let skidHead = 0;
 const SMOKE = [];
 for (let i = 0; i < 160; i++) SMOKE.push({x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 9, life: 1, sz: 1, a: 0, k: 0, id: i});
 let smokeHead = 0;
+/* the next smoke slot, cleared of the building-dust and chunk flags (44_wreck.js) */
+function smokeNew() {
+  const s = SMOKE[smokeHead++ % SMOKE.length];
+  s.dust = s.gv = 0;
+  return s;
+}
 const SPARK = [];
 for (let i = 0; i < 96; i++) SPARK.push({x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 9, life: 1});
 let sparkHead = 0,
@@ -70,7 +76,7 @@ function fxUpdate(dt) {
     skCool -= dt;
     while (skCool <= 0) {
       skCool += 0.035 / Math.max(0.5, q);
-      const s = SMOKE[smokeHead++ % SMOKE.length],
+      const s = smokeNew(),
         sd = Math.random() < 0.5 ? -1 : 1;
       s.x = C.x - sy * 1.4 + cy * sd * 0.8;
       s.z = C.z + cy * 1.4 + sy * sd * 0.8;
@@ -131,7 +137,7 @@ function fxUpdate(dt) {
         }
       }
       if (Math.random() < dt * 14 * q * k6) {
-        const s = SMOKE[smokeHead++ % SMOKE.length],
+        const s = smokeNew(),
           sd = Math.random() < 0.5 ? -1 : 1;
         s.x = c.x - ys * b * 1.1 + yc * sd * w;
         s.z = c.z + yc * b * 1.1 + ys * sd * w;
@@ -157,7 +163,7 @@ function fxUpdate(dt) {
       spCool += 0.045 / Math.max(0.4, q * (0.5 + sp));
       for (let w = 0; w < 2; w++) {
         const sd = w ? 1 : -1,
-          s = SMOKE[smokeHead++ % SMOKE.length];
+          s = smokeNew();
         s.x = C.x - sy * 1.3 + cy * sd * 0.85;
         s.z = C.z + cy * 1.3 + sy * sd * 0.85;
         s.y = C.y + 0.12;
@@ -174,14 +180,25 @@ function fxUpdate(dt) {
       }
     }
   }
+  if (WRECK.S.length) wreckUpdate();
   for (const s of SMOKE) {
     if (s.age < s.life) {
       s.age += dt;
+      if (s.age < 0) continue; /* a building's dust waits for its walls to come down */
+      if (s.gv) {
+        /* a chunk of a fallen building: thrown, falls, stops on the ground */
+        s.vy -= 9.8 * dt;
+        if (s.y < s.gy && s.vy < 0) {
+          s.vy = 0;
+          s.vx *= 0.5;
+          s.vz *= 0.5;
+        }
+      }
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       s.z += s.vz * dt;
-      s.vy *= Math.max(0, 1 - dt * (s.k ? 2.4 : 1.2));
-      if (s.k) {
+      if (!s.gv) s.vy *= Math.max(0, 1 - dt * (s.k ? 2.4 : 1.2));
+      if (s.k || s.dust) {
         s.vx *= Math.max(0, 1 - dt * 1.6);
         s.vz *= Math.max(0, 1 - dt * 1.6);
       }
@@ -263,7 +280,7 @@ function fxUpdate(dt) {
       c.smk = (c.smk || 0) - dt;
       if (c.smk > 0) continue;
       c.smk = (dm > 0.85 ? 0.05 : dm > 0.65 ? 0.1 : 0.2) / Math.max(0.5, q2);
-      const s = SMOKE[smokeHead++ % SMOKE.length],
+      const s = smokeNew(),
         sy2 = Math.sin(c.yaw),
         cy2 = Math.cos(c.yaw);
       s.x = c.x + sy2 * c.hl * 0.7 + (Math.random() - 0.5) * 0.5;
@@ -450,11 +467,11 @@ function fxDraw() {
   safePads(quad);
   batch(1);
   for (const s of SMOKE) {
-    if (s.age >= s.life || n >= R.fxMax) continue;
+    if (s.age >= s.life || s.age < 0 || n >= R.fxMax) continue;
     const t = s.age / s.life,
-      sz = s.sz + t * (s.k ? 1.3 : s.dark ? 1.5 : 2.6),
+      sz = s.sz + t * (s.gv ? 0 : s.k ? 1.3 : s.dust ? s.sz * 1.4 : s.dark ? 1.5 : 2.6),
       dc = Math.hypot(s.x - R.cx, s.y - R.cy, s.z - R.cz),
-      al = s.a * (1 - t) * (1 - t) * (s.dark ? sstep(4, 14, dc) : sstep(1.2, 4, dc));
+      al = s.a * (s.gv ? 1 - t * t : (1 - t) * (1 - t)) * (s.dark ? sstep(4, 14, dc) : s.dust ? sstep(2, 9, dc) : sstep(1.2, 4, dc));
     if (al < 0.004) continue;
     const ux = R.up[0] * sz,
       uy = R.up[1] * sz,
@@ -466,6 +483,14 @@ function fxDraw() {
       cr = 0.62;
       cg = 0.68;
       cb = 0.74;
+    } else if (s.dust) {
+      cr = 0.52;
+      cg = 0.46;
+      cb = 0.39;
+    } else if (s.gv) {
+      cr = 0.3;
+      cg = 0.28;
+      cb = 0.26;
     } else {
       const dk = s.dark && !s.fire ? 0.25 : 1;
       cr = (s.fire ? 1 : 0.8) * dk;

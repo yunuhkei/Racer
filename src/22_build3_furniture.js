@@ -24,6 +24,7 @@ function buildFurniture() {
   if (typeof sigProps === 'function') BOOT.sigHeads = sigProps();
   if (typeof trStopProps === 'function') BOOT.busStops = trStopProps();
   const cc = [170, 166, 158];
+  railClearRoads();
   for (const r of ROADS) {
     const n = r.n,
       cnt = r.closed ? n : n - 1;
@@ -148,6 +149,7 @@ function buildFurniture() {
       if (nearRepair(px, pz, 6)) continue;
       if (roadAt(px, pz, gy + 0.6) && Math.abs(RQ.lat) < RQ.hw + 0.25)
         continue; /* never a lamp post on asphalt: on a hairpin street the post of one leg stood in the lane of the next (the road bot got stuck on Lombard) */
+      if (PLAZAS.length && plazaAt(px, pz, 1.5)) continue; /* nor in a square at a town crossing (batch 101) */
       const lid = LAMPS.length / 3;
       PROP_TAG = 10000 + lid;
       pbox(0, px, gy, pz, 0.13, gy + 7.2, 0.13, 92, 94, 98, 0, 0.7);
@@ -208,6 +210,7 @@ function streetProps(r) {
         pz = r.Z[i] + nz * sd * off,
         gy = r.Y[i] - 0.1;
       if (nearRepair(px, pz, 4)) continue;
+      if (PLAZAS.length && plazaAt(px, pz, 1.5)) continue;
       if (roadAt(px, pz, gy + 0.6) && Math.abs(RQ.lat) < RQ.hw + 0.25) continue;
       const t = (hh * 1000) % 1;
       BOOT.sprops = (BOOT.sprops || 0) + 1;
@@ -240,10 +243,44 @@ function streetProps(r) {
     }
   }
 }
+/* NO RAIL IN ANOTHER ROAD (batch 101): a rail is taken away wherever it would stand on another road's asphalt or within 4 m of it, and for a sample either side. The Santa Cruz pier's
+   rails started in the middle of the beach road (a bridge always got rails, from its first sample), so a metal rail stood across the street just past the finish of the first story race. */
+function railClearRoads() {
+  if (typeof QH == 'undefined' || !QH.st) return;
+  let cut = 0;
+  for (const r of ROADS) {
+    const n = r.n,
+      kill = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      if (!r.rail[i]) continue;
+      const a = i + 1 < n ? i + 1 : i,
+        b = i > 0 ? i - 1 : i,
+        tx = r.X[a] - r.X[b],
+        tz = r.Z[a] - r.Z[b],
+        l = Math.hypot(tx, tz) || 1,
+        nx = -tz / l,
+        nz = tx / l,
+        o = r.hw * r.wk[i] + RAIL_IN + 0.1;
+      for (const sd of [-1, 1]) {
+        const bit = sd < 0 ? 1 : 2;
+        if (r.rail[i] & bit && otherAsphalt(r.X[i] + nx * sd * o, r.Z[i] + nz * sd * o, r, r.Y[i], 4)) kill[i] |= bit;
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const k = kill[i] | (i > 0 ? kill[i - 1] : 0) | (i + 1 < n ? kill[i + 1] : 0);
+      if (k & r.rail[i]) {
+        r.rail[i] &= ~k;
+        cut++;
+      }
+    }
+  }
+  BOOT.railCut = cut;
+}
 /* ---------- districts: San Francisco style downtown + hills, Golden Gate Park, the LA style Valley, countryside ---------- */
 /* rotated box (walls with window tiling + roof); collider registered by the caller */
 function pboxR(cat, cx, cz, hx, hz, cs, sn, y0, y1, r, g, b, win, ao) {
   if (cat >= 3 && !DET.now && detRec(5, arguments)) return;
+  PB_LAST = [cx, cz, r, g, b];
   const m = pmb(cx, cz, cat, 24),
     h = y1 - y0,
     a0 = ao == null ? 0.62 : ao,
@@ -276,9 +313,13 @@ function pboxR(cat, cx, cz, hx, hz, cs, sn, y0, y1, r, g, b, win, ao) {
     i3 = P(-hx, hz);
   m.q(i0, i3, i2, i1);
 }
-/* gable roof over a rotated footprint (ridge along the local x axis, or along z) */
+/* gable roof over a rotated footprint (ridge along the local x axis, or along z).
+   Batch 101: a roof with its ridge along z was wound inside out, so both slopes were culled from above (the roof vanished from the chase camera and the air); and no roof had
+   gable ends (the triangles under the ridge), so it looked like a paper fold you could see through from the side. Both slopes now face out and the two gable ends are closed,
+   in the wall colour of the box just built under it (pboxR keeps it), or a pale render colour. */
+let PB_LAST = null;
 function proofR(cat, cx, cz, hx, hz, cs, sn, y, rh, r, g, b, alongX) {
-  const m = pmb(cx, cz, cat, 10),
+  const m = pmb(cx, cz, cat, 16),
     Wd = (lx, lz) => [cx + lx * cs - lz * sn, cz + lx * sn + lz * cs],
     Q = (lx, ly, lz) => {
       const w = Wd(lx, lz);
@@ -290,12 +331,27 @@ function proofR(cat, cx, cz, hx, hz, cs, sn, y, rh, r, g, b, alongX) {
       k = [p0, p1, p2, p3].map(p => m.v(p[0], p[1], p[2], nx, ny, nz, r * sh, g * sh, b * sh, 0.03, 0.03, 0));
     m.q(k[0], k[1], k[2], k[3]);
   };
+  const L = PB_LAST && Math.abs(PB_LAST[0] - cx) < 0.6 && Math.abs(PB_LAST[1] - cz) < 0.6 ? PB_LAST : null,
+    wc = L ? [L[2], L[3], L[4]] : [r * 0.3 + 160, g * 0.3 + 152, b * 0.3 + 140];
+  const gable = (p0, p1, p2, nlx, nlz) => {
+    const nx = nlx * cs - nlz * sn,
+      nz = nlx * sn + nlz * cs,
+      k = [p0, p1, p2].map((p, q) => {
+        const sh = q == 2 ? 0.9 : 0.8;
+        return m.v(p[0], p[1], p[2], nx, 0, nz, wc[0] * sh, wc[1] * sh, wc[2] * sh, 0.03, 0.03, 0);
+      });
+    m.t(k[0], k[1], k[2]);
+  };
   if (alongX) {
     face(Q(-hx, y, hz), Q(hx, y, hz), Q(hx, y + rh, 0), Q(-hx, y + rh, 0), 0, 0.7, 0.7, 1);
     face(Q(hx, y, -hz), Q(-hx, y, -hz), Q(-hx, y + rh, 0), Q(hx, y + rh, 0), 0, 0.7, -0.7, 0.85);
+    gable(Q(hx, y, hz), Q(hx, y, -hz), Q(hx, y + rh, 0), 1, 0);
+    gable(Q(-hx, y, -hz), Q(-hx, y, hz), Q(-hx, y + rh, 0), -1, 0);
   } else {
-    face(Q(hx, y, -hz), Q(hx, y, hz), Q(0, y + rh, hz), Q(0, y + rh, -hz), 0.7, 0.7, 0, 1);
-    face(Q(-hx, y, hz), Q(-hx, y, -hz), Q(0, y + rh, -hz), Q(0, y + rh, hz), -0.7, 0.7, 0, 0.85);
+    face(Q(hx, y, hz), Q(hx, y, -hz), Q(0, y + rh, -hz), Q(0, y + rh, hz), 0.7, 0.7, 0, 1);
+    face(Q(-hx, y, -hz), Q(-hx, y, hz), Q(0, y + rh, hz), Q(0, y + rh, -hz), -0.7, 0.7, 0, 0.85);
+    gable(Q(-hx, y, hz), Q(hx, y, hz), Q(0, y + rh, hz), 0, 1);
+    gable(Q(hx, y, -hz), Q(-hx, y, -hz), Q(0, y + rh, -hz), 0, -1);
   }
 }
 /* pyramid tower (a nod to the Transamerica Pyramid) */

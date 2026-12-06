@@ -8,6 +8,10 @@
    - the edge street follows the outline, as narrow as any other street (no boulevard);
    - buildings (22_build.js) follow the bent streets lot by lot: shops in the centre, houses round it, thinning out to trees and empty lots towards the edge.
    g.ins(x,z,m) says whether a point lies inside the outline (m metres inside it); the ground colour of the town follows it, not the old box. */
+/* RACE-BUILT TOWNS (batch 101): the towns were a tight mesh of 11 m neighbourhood streets every 60-70 m, so a race through one was a string of square 90-degree corners
+   between curbs, houses and poles (the racers, and you, had to brake to a crawl for each). Now a town has about half as many streets, each 16 m wide (two lanes each way), the
+   cities 18 m; every crossing is a big open paved square (PLAZAS, 20_map2_roads.js) you can drift right across. */
+const RACE_TOWN = {k: 1.9, kInd: 1.5, kCity: 1.4, hw: 8, cityHw: 9};
 function makeOrganic(id, B, theme, o) {
   o = o || {};
   const cx = (B.x0 + B.x1) / 2,
@@ -82,8 +86,8 @@ function makeOrganic(id, B, theme, o) {
     insL: ins,
     cx,
     cz,
-    hw: o.hw || 5.5,
-    phw: o.phw || 6,
+    hw: Math.max(o.hw || 5.5, RACE_TOWN.hw),
+    phw: Math.max(o.phw || 6, RACE_TOWN.hw),
     lift: o.lift || 0.05,
     roads: [],
     us: [],
@@ -112,8 +116,9 @@ function makeOrganic(id, B, theme, o) {
     }
     return L.sort((a, b) => a - b);
   };
-  g.us = spread(o.du || 85);
-  g.vs = spread(o.dv || 80);
+  const rk = o.kind == 'ind' ? RACE_TOWN.kInd : RACE_TOWN.k;
+  g.us = spread((o.du || 85) * rk);
+  g.vs = spread((o.dv || 80) * rk);
   /* each street's pieces inside the outline: [a0,a1] along it, and what each end does (1 = it meets the edge) */
   const P = [];
   const pieces = (fam, c) => {
@@ -398,8 +403,8 @@ function makeOrganicCity(id, B, theme, o) {
     cz,
     cs: Math.cos(A.ang),
     sn: Math.sin(A.ang),
-    hw: o.hw || 7.5,
-    phw: o.phw || 7,
+    hw: Math.max(o.hw || 7.5, RACE_TOWN.cityHw),
+    phw: Math.max(o.phw || 7, RACE_TOWN.hw),
     lift: o.lift || 0.05,
     roads: [],
     us: [],
@@ -497,8 +502,8 @@ function makeOrganicCity(id, B, theme, o) {
       phw: city.phw,
       lift: city.lift,
       roads: [],
-      us: spread(H.du),
-      vs: spread(H.dv)
+      us: spread(H.du * RACE_TOWN.kCity),
+      vs: spread(H.dv * RACE_TOWN.kCity)
     };
     g.insL = (u, v, m) => {
       const w = toW(u, v);

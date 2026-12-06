@@ -113,6 +113,32 @@ async function carveRoads(prog) {
     prog && prog(ri / ROADS.length);
     await nextTick();
   }
+  /* the squares at town crossings (20_map3_plazas.js): carved like a road, the ground at sidewalk level round them and below their asphalt inside */
+  for (const P of PLAZAS) {
+    const R = P.r + 60,
+      i0 = Math.max(0, Math.floor((P.x - R + half) / T)),
+      i1 = Math.min(N - 1, Math.ceil((P.x + R + half) / T)),
+      j0 = Math.max(0, Math.floor((P.z - R + half) / T)),
+      j1 = Math.min(N - 1, Math.ceil((P.z + R + half) / T));
+    for (let j = j0; j <= j1; j++)
+      for (let ii = i0; ii <= i1; ii++) {
+        const wx = -half + ii * T,
+          wz = -half + j * T,
+          dist = Math.hypot(wx - P.x, wz - P.z),
+          d = dist - P.r,
+          k = j * N + ii,
+          f = Math.min(1, (P.r - 0.5) / (dist || 1)),
+          yh = plazaY(P, P.x + (wx - P.x) * f, P.z + (wz - P.z) * f);
+        if (d < D[k]) {
+          D[k] = d;
+          Yr[k] = yh + 0.55;
+        }
+        if (dist < P.r + 1.5) {
+          const p = plazaY(P, wx, wz) - 0.55;
+          if (p < PV[k]) PV[k] = p;
+        }
+      }
+  }
   for (let k = 0; k < N * N; k++) {
     const d = D[k];
     if (d < 1e8) {

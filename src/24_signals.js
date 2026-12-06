@@ -102,9 +102,16 @@ function sigProps() {
         hw = r.hw * r.wk[ix],
         off = hw + (r.sw ? 0.9 : RSH * 0.75),
         y = r.Y[ix] + (r.sw ? CURB_H : -0.1);
-      const px = r.X[ix] + nx * off,
+      let px = r.X[ix] + nx * off,
         pz = r.Z[ix] + nz * off;
-      if (otherAsphalt(px, pz, r, r.Y[ix], 0.2)) continue;
+      /* in a square at a town crossing (batch 101) the pole stands back at the square's edge, on the corner of the street it serves */
+      if (typeof PLAZAS != 'undefined' && PLAZAS.length && plazaAt(px, pz, 1.5)) {
+        for (let k = 2; k < 60 && plazaAt(px, pz, 1.5); k += 2) {
+          px = r.X[ix] + nx * off - p.tx * k;
+          pz = r.Z[ix] + nz * off - p.tz * k;
+        }
+        if (plazaAt(px, pz, 1.5)) continue;
+      } else if (otherAsphalt(px, pz, r, r.Y[ix], 0.2)) continue;
       if (SAFEHOUSES.some(h => Math.hypot(h.x - px, h.z - pz) < 24))
         continue; /* never a pole in a garage's driveway (the light still works, it just has no head there) */
       const fx = -p.tx,

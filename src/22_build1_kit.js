@@ -141,7 +141,39 @@ const PCELL = 128,
 const PSET = new Map();
 /* buildings are merged per 256 m cell (a quarter of the draw calls of 128 m cells: draw calls, not triangles, are what the new cities cost), furniture and trees per 128 m */
 const PCELLS = [PCELL, PCELL * 2, PCELL, PCELL, PCELL, PCELL];
+/* REMOVED BUILDINGS (batch 101): a building whose footprint reaches into a square at a town crossing is left out, and so is every piece of geometry built at that spot
+   afterwards (its roof cap, awnings, signs): pmb hands those a scratch mesh that is thrown away */
+const DEADZ = {L: [], G: new Map(), mb: null};
+function deadAdd(cx, cz, hx, hz, cs, sn) {
+  const k = DEADZ.L.length;
+  DEADZ.L.push([cx, cz, hx, hz, cs, sn]);
+  const r = Math.hypot(hx, hz);
+  for (let a = Math.floor((cx - r) / 64); a <= Math.floor((cx + r) / 64); a++)
+    for (let b = Math.floor((cz - r) / 64); b <= Math.floor((cz + r) / 64); b++) {
+      const key = (a + 512) * 4096 + b + 512;
+      let L = DEADZ.G.get(key);
+      if (!L) DEADZ.G.set(key, (L = []));
+      L.push(k);
+    }
+}
+function inDead(x, z) {
+  const L = DEADZ.G.get((Math.floor(x / 64) + 512) * 4096 + Math.floor(z / 64) + 512);
+  if (!L) return false;
+  for (const k of L) {
+    const [cx, cz, hx, hz, cs, sn] = DEADZ.L[k],
+      dx = x - cx,
+      dz = z - cz;
+    if (Math.abs(dx * cs + dz * sn) <= hx && Math.abs(-dx * sn + dz * cs) <= hz) return true;
+  }
+  return false;
+}
 function pmb(x, z, cat, need) {
+  if (DEADZ.L.length && inDead(x, z)) {
+    if (!DEADZ.mb) DEADZ.mb = new MB();
+    DEADZ.mb.n = 0;
+    DEADZ.mb.ni = 0;
+    return DEADZ.mb;
+  }
   const pc = PCELLS[cat],
     k = (Math.floor((x + W.half) / pc) * 128 + Math.floor((z + W.half) / pc)) * 8 + cat;
   let L = PSET.get(k);
@@ -183,32 +215,9 @@ function pbox(cat, cx, y0, cz, hx, y1, hz, r, g, b, win, ao) {
     i3 = m.v(cx - hx, y1, cz + hz, 0, 1, 0, r * rf, g * rf, b * rf, 0.03, 0.03, 0);
   m.q(i0, i3, i2, i1);
 }
-/* gable roof prism over a box footprint (houses, barns) */
+/* gable roof prism over a box footprint (houses, barns): the rotated one with no turn (both slopes facing out, gable ends closed: batch 101) */
 function proof(cat, cx, y, cz, hx, hz, rh, r, g, b, alongX) {
-  const m = pmb(cx, cz, cat, 10);
-  if (alongX) {
-    const a = m.v(cx - hx, y, cz + hz, 0, 0.7, 0.7, r, g, b, 0.03, 0.03, 0),
-      c = m.v(cx + hx, y, cz + hz, 0, 0.7, 0.7, r, g, b, 0.03, 0.03, 0),
-      d = m.v(cx + hx, y + rh, cz, 0, 0.7, 0.7, r, g, b, 0.03, 0.03, 0),
-      e = m.v(cx - hx, y + rh, cz, 0, 0.7, 0.7, r, g, b, 0.03, 0.03, 0);
-    m.q(a, c, d, e);
-    const a2 = m.v(cx - hx, y, cz - hz, 0, 0.7, -0.7, r * 0.85, g * 0.85, b * 0.85, 0.03, 0.03, 0),
-      c2 = m.v(cx + hx, y, cz - hz, 0, 0.7, -0.7, r * 0.85, g * 0.85, b * 0.85, 0.03, 0.03, 0),
-      d2 = m.v(cx + hx, y + rh, cz, 0, 0.7, -0.7, r * 0.85, g * 0.85, b * 0.85, 0.03, 0.03, 0),
-      e2 = m.v(cx - hx, y + rh, cz, 0, 0.7, -0.7, r * 0.85, g * 0.85, b * 0.85, 0.03, 0.03, 0);
-    m.q(c2, a2, e2, d2);
-  } else {
-    const a = m.v(cx + hx, y, cz - hz, 0.7, 0.7, 0, r, g, b, 0.03, 0.03, 0),
-      c = m.v(cx + hx, y, cz + hz, 0.7, 0.7, 0, r, g, b, 0.03, 0.03, 0),
-      d = m.v(cx, y + rh, cz + hz, 0.7, 0.7, 0, r, g, b, 0.03, 0.03, 0),
-      e = m.v(cx, y + rh, cz - hz, 0.7, 0.7, 0, r, g, b, 0.03, 0.03, 0);
-    m.q(a, c, d, e);
-    const a2 = m.v(cx - hx, y, cz - hz, -0.7, 0.7, 0, r * 0.85, g * 0.85, b * 0.85, 0.03, 0.03, 0),
-      c2 = m.v(cx - hx, y, cz + hz, -0.7, 0.7, 0, r * 0.85, g * 0.85, b * 0.85, 0.03, 0.03, 0),
-      d2 = m.v(cx, y + rh, cz + hz, -0.7, 0.7, 0, r * 0.85, g * 0.85, b * 0.85, 0.03, 0.03, 0),
-      e2 = m.v(cx, y + rh, cz - hz, -0.7, 0.7, 0, r * 0.85, g * 0.85, b * 0.85, 0.03, 0.03, 0);
-    m.q(c2, a2, e2, d2);
-  }
+  proofR(cat, cx, cz, hx, hz, 1, 0, y, rh, r, g, b, alongX);
 }
 /* cone (smooth-shaded) */
 function pcone(cat, cx, y0, cz, rad, h, r, g, b, seg, rot) {

@@ -56,6 +56,7 @@ function cityJunctions() {
 }
 /* is this spot on ANOTHER road's asphalt (at about the same height)? m widens that road */
 function otherAsphalt(x, z, self, y, m) {
+  if (PLAZAS.length && plazaAt(x, z, m, y, 3)) return true; /* a square at a town crossing (batch 101) counts as asphalt */
   const cs = QH.cs,
     nc = QH.nc,
     cx = Math.floor((x + W.half) / cs),
@@ -133,6 +134,12 @@ function swOn(r, si, s) {
   let k = r.sw0[si];
   for (let q = 0; q < B.length && B[q] < s; q++) k ^= 1;
   return k;
+}
+/* how far (m) station s is from the nearest place a sidewalk starts or stops on that side (batch 101: the wheels ramp over the last 1.2 m instead of a step) */
+function swEnd(r, si, s) {
+  let d = 1e9;
+  for (const b of r.swB[si]) d = Math.min(d, Math.abs(b - s));
+  return d;
 }
 function buildRoadMeshes() {
   _cj = null;
@@ -351,6 +358,7 @@ function buildRoadMeshes() {
       p0 = p1;
     }
   }
+  if (typeof buildPlazaMeshes == 'function') for (const q of buildPlazaMeshes()) out.push(q);
   return out;
 }
 /* is (x,z) on another road's asphalt (plus 2 m) below height yTop? (for bridge piers) */

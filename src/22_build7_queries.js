@@ -62,6 +62,7 @@ function nearRepair(x, z, m) {
 }
 function nearRoadXZ(x, z, m) {
   if (REPAIRS.length && nearRepair(x, z, m)) return true;
+  if (PLAZAS.length && plazaAt(x, z, RSH + m + 1)) return true; /* lots and props keep off the squares at town crossings (batch 101) */
   const cs = QH.cs,
     nc = QH.nc,
     cx = Math.floor((x + W.half) / cs),
@@ -214,15 +215,33 @@ function groundAt(x, z, yh) {
   const ty = terrainH(x, z);
   RQ.on = 0;
   RQ.cb = 0;
+  /* a square at a town crossing (batch 101): on a street's own asphalt the street's surface, anywhere else in it the square's (no curb, no sidewalk) */
+  const PZ = PLAZAS.length ? plazaAt(x, z, 0, yh, 4.5) : null;
+  if (PZ) {
+    if (roadAt(x, z, yh) && Math.abs(RQ.lat) <= RQ.hw) {
+      RQ.on = 1;
+      return RQ.y + rampAt(x, z);
+    }
+    RQ.on = 1;
+    return plazaY(PZ, x, z);
+  }
   if (roadAt(x, z, yh)) {
     const over = Math.abs(RQ.lat) - RQ.hw;
     let y = RQ.y;
     if (over > 0) {
       const r = ROADS[RQ.ri];
       if (r.sw && swOn(r, RQ.lat > 0 ? 1 : 0, RQ.ds) && !(RQS.soft && otherAsphalt(x, z, r, y, 0.2))) {
-        y += CURB_H * Math.min(1, over / (RQS.soft ? 1 : 0.04));
-        RQ.cb = 1;
-      } else y -= (Math.min(over, RSH) / RSH) * 0.12;
+        /* the sidewalk ramps down over the last 1.2 m before a square (batch 101): no step where it stops at the square's edge */
+        let fz = 1;
+        if (PLAZAS.length) {
+          const Q = plazaAt(x, z, 1.2);
+          if (Q) fz = Math.max(0, Math.min(1, (Math.hypot(x - Q.x, z - Q.z) - Q.r) / 1.2));
+        }
+        if (RQS.soft) fz = Math.min(fz, swEnd(r, RQ.lat > 0 ? 1 : 0, RQ.ds) / 1.2);
+        y += CURB_H * Math.min(1, over / (RQS.soft ? 1 : 0.04)) * fz;
+        RQ.cb = fz > 0.5 ? 1 : 0;
+      } else if (!(r.sw && PLAZAS.length && plazaAt(x, z, 2.5))) y -= (Math.min(over, RSH) / RSH) * 0.12;
+      /* (batch 101: between where a sidewalk stops and the round edge of a square the ground stays flush with the street, no dip) */
     }
     if (RQ.mm > 0.001) {
       const dm = MEDW - Math.abs(RQ.lat);

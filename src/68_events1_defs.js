@@ -12,7 +12,7 @@ const EV_DEF = [
   {id: 't_ring', diff: 2, type: 'trial', name: 'Ring Sprint', from: ['ring', 0.3], to: ['ring', 0.62]},
   {id: 't_desert', diff: 2, type: 'trial', name: 'Desert Dash', from: ['eh', 0.3], to: ['barp', 0.5]},
   {id: 't_canyon', diff: 3, type: 'trial', name: 'Canyon Climb', from: ['eh', 0.72], to: ['rim', 0.5]},
-  {id: 't_north', diff: 2, type: 'trial', name: 'Northern Line', from: ['tahu4', 0.35], to: ['nt2', 0.94]},
+  {id: 't_north', diff: 2, type: 'trial', name: 'Northern Line', from: ['tahu2', 0.35], to: ['nt2', 0.94]},
   {id: 't_coast', diff: 3, type: 'trial', name: 'Coast Highway', from: ['cr', 0.08], to: ['btp', 0.5]},
   {id: 't_pass', diff: 1, type: 'trial', name: 'Mountain Pass', from: ['nh1', 0.08], to: ['bigp', 0.5]},
   {id: 't_vegas', diff: 1, type: 'trial', name: 'Vegas Run', from: ['sh3', 0.88], to: ['vegm', 0.99]},
@@ -120,7 +120,7 @@ const EV_DEF = [
   E('k_vegas', 'rage', 'Takedown: Las Vegas', 2, 'Las Vegas', 'Indio', Object.assign({prize: 8000}, TK(150)));
   E('k_barst', 'rage', 'Takedown: Barstow', 1, 'Barstow', 'Mojave Works', Object.assign({prize: 6000}, TK(150)));
   E('k_sanj', 'rage', 'Takedown: San Jose', 2, 'San Jose', 'Sacramento', Object.assign({prize: 8000}, TK(150)));
-  E('k_gilroy', 'rage', 'Takedown: Gilroy', 1, 'Gilroy', 'Santa Cruz', Object.assign({prize: 6000, from: ['gilv3', 0.65]}, TK(150)));
+  E('k_gilroy', 'rage', 'Takedown: Gilroy', 1, 'Gilroy', 'Santa Cruz', Object.assign({prize: 6000, from: ['gilu1', 0.65]}, TK(150)));
   E('k_tahoe', 'rage', 'Takedown: Tahoe', 3, 'Tahoe', 'Bishop', Object.assign({prize: 10000}, TK(160)));
   E('k_valley', 'rage', 'Takedown: The Valley', 2, 'The Valley', 'Palm Springs', Object.assign({prize: 8000}, TK(150)));
   /* time trials */
