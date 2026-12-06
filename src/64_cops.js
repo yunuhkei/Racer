@@ -770,13 +770,7 @@ function trSpawnCop(chase, far) {
       sz = _pt.z,
       d = Math.hypot(sx - P.x, sz - P.z);
     if (d < (TR.boot ? 90 : TR.visMin * 0.7) || trSeen(sx, sz) || (chase && !behind(sx, sz))) continue; /* never pops up in view */
-    let ok = true;
-    for (const c of TR.cars)
-      if (c.alive && Math.hypot(c.x - sx, c.z - sz) < 18) {
-        ok = false;
-        break;
-      }
-    if (!ok) continue;
+    if (!copRoom(sx, sz)) continue;
     if (!chase && trLightAhead(e, u, Math.min(e.V[Math.min(u | 0, e.n - 1)], e.lim) * 0.85))
       continue; /* (a patrol is not put where it could not stop for a red light) */
     const c = trPlace(
@@ -821,6 +815,29 @@ function copAhead(D, ux, uz) {
   return !!trProbe(C.x + ux * D, C.z + uz * D);
 }
 /* a police car on the road AHEAD of you (220-330 m along it), in the lane coming towards you, already after you: it comes at you and pulls across your path */
+/* room for a police car at (sx,sz): a civilian car in the spot is taken away (out of sight: these spots are 180 m+ from you), and if every car slot is in use the
+   furthest civilian behind you is let go. With the fuller country traffic of batch 97 the slots and the spots were often all taken and no chaser could turn out. */
+function copRoom(sx, sz) {
+  for (const c of TR.cars)
+    if (c.alive && Math.hypot(c.x - sx, c.z - sz) < 18) {
+      if (c.kind !== 0 || trSeen(c.x, c.z)) return false;
+      trKill(c, 0);
+    }
+  if (TR.cars.some(c => !c.alive)) return true;
+  let far = null,
+    fd = 0;
+  for (const c of TR.cars) {
+    if (!c.alive || c.kind !== 0) continue;
+    const d = Math.hypot(c.x - C.x, c.z - C.z);
+    if (d > fd && !trSeen(c.x, c.z)) {
+      fd = d;
+      far = c;
+    }
+  }
+  if (!far) return false;
+  trKill(far, 0);
+  return true;
+}
 function copSpawnAhead(type) {
   const rng = TR.rng;
   let ux = C.vx,
@@ -855,13 +872,7 @@ function copSpawnAhead(type) {
     const sx = _pt.x,
       sz = _pt.z;
     if (Math.hypot(sx - C.x, sz - C.z) < 180) continue;
-    let ok = true;
-    for (const c of TR.cars)
-      if (c.alive && Math.hypot(c.x - sx, c.z - sz) < 18) {
-        ok = false;
-        break;
-      }
-    if (!ok) continue;
+    if (!copRoom(sx, sz)) continue;
     const c = trPlace(e, u, type, 12, Math.min(e.V[Math.min(u | 0, e.n - 1)], e.lim), Math.floor(rng() * 1e9));
     if (!c) return null;
     c.kind = 1;
@@ -904,13 +915,7 @@ function copSpawnSearch(type) {
     const sx = _pt.x,
       sz = _pt.z;
     if (Math.hypot(sx - C.x, sz - C.z) < 250 || trSeen(sx, sz)) continue;
-    let ok = true;
-    for (const c of TR.cars)
-      if (c.alive && Math.hypot(c.x - sx, c.z - sz) < 18) {
-        ok = false;
-        break;
-      }
-    if (!ok) continue;
+    if (!copRoom(sx, sz)) continue;
     const c = trPlace(e, u, type, 12, Math.min(e.V[Math.min(u | 0, e.n - 1)], e.lim) * 0.8, Math.floor(rng() * 1e9));
     if (!c) return null;
     c.kind = 1;

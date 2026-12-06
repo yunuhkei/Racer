@@ -973,7 +973,6 @@ function matchJunctions() {
       }
     }
   }
-  findJunctions(); /* again: the cross slopes it gives the branches come from the parent's grade, which the hills changed */
   /* (2) the branch lies on the parent */
   const parentY = (o, k0, x, z) => {
     let best = null;
