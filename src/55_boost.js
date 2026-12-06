@@ -98,7 +98,10 @@ function boostTakedown(c) {
 function boostHud(c, W_, H_, u) {
   killCamHud(c, W_, H_, u);
   const G = UI.gg;
-  if (!G || !BOOST.pops.length) return;
+  if (!G) {
+    SIDE.q.length = 0;
+    return;
+  }
   c.save();
   c.textAlign = 'center';
   let k = 0;
@@ -112,5 +115,23 @@ function boostHud(c, W_, H_, u) {
     fxText(c, '+ ' + p.l, G.x + G.w / 2, G.y1 - u * 0.25 - k * u * 0.3 - a * u * 0.2, u * 0.26, '#ffc23a', 'center');
     k++;
   }
+  /* THE SIDE FEED (batch 100): the jump, drift and air counts, place names, records, warnings and the trip-computer lines used to come up in the middle of the
+     screen, over the road ahead; they now stack up on the left above the nitro pop-ups, left-aligned with the map, the first one lowest */
+  {
+    const x = UI.mm ? Math.max(u * 0.2, UI.mm.cx - UI.mm.r) : u * 0.3;
+    let y = G.y1 - u * 0.25 - k * u * 0.3 - u * 0.12;
+    for (const m of SIDE.q) {
+      const px = u * 0.28 * m.k;
+      c.globalAlpha = m.al;
+      fxText(c, m.txt, x, y - m.rise, px, m.col, 'left', m.glow || 'rgba(0,0,0,.6)');
+      y -= px * 1.25;
+    }
+  }
+  SIDE.q.length = 0;
   c.restore();
+}
+/* a line for the side feed this frame: text, colour, size (1 = the base size), opacity, how far it has floated up (px) */
+const SIDE = {q: []};
+function sideMsg(txt, col, k, al, rise, glow) {
+  if (al > 0.01) SIDE.q.push({txt, col, k: k || 1, al: al == null ? 1 : Math.min(1, al), rise: rise || 0, glow});
 }

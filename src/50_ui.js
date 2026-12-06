@@ -653,12 +653,7 @@ function hudDraw() {
         rise = e * 22;
         sc = 1 - 0.15 * k;
       }
-      c.save();
-      c.globalAlpha = al;
-      c.translate(W_ * 0.5, y - rise);
-      c.scale(sc, sc);
-      fxText(c, txt, 0, 0, parseInt(font.match(/(\d+)px/)[1]) || 20, col, 'center', col);
-      c.restore();
+      sideMsg(txt, col, 1.1 * sc, al, rise * 0.5, col); /* on the left, above the nitro (batch 100) */
     };
     /* drift: counting up while sliding, then held and floated away */
     if (C.dActive && C.dTime > 0.3)
@@ -704,10 +699,7 @@ function hudDraw() {
   if (UI.locName && C.t - UI.locT < 3.5 && !UI.paused && !EV.run && !(KC.t > 0) && !(SAFE.msgT > 0) && !CC.on) {
     /* every message has its own height on the screen: place name .24, roadblock .285, spikes .335, drift .385, air .445, the amber toast .52 */ const a =
       Math.min(1, 3.5 - (C.t - UI.locT), (C.t - UI.locT) * 3);
-    c.save();
-    c.globalAlpha = a;
-    fxText(c, UI.locName.toUpperCase(), W_ * 0.5, H_ * 0.24, u * 0.6, '#ffd24a', 'center', 'rgba(255,170,40,.6)');
-    c.restore();
+    sideMsg(UI.locName.toUpperCase(), '#ffd24a', 1.35, a, 0, 'rgba(255,170,40,.6)');
   }
   /* the instruments and the controls (52_dash.js) */
   dashDraw(c, W_, H_, u);

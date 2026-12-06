@@ -489,20 +489,8 @@ function dashDraw(c, W_, H_, u) {
     if (DMG.weakT != null && hp < DMG_WEAK && C.t - DMG.weakT < 3.5 && C.t >= DMG.weakT && !CC.on && !GAME.state) {
       const k = C.t - DMG.weakT,
         al = Math.min(1, k * 4, (3.5 - k) * 2);
-      c.save();
-      c.globalAlpha = al;
-      fxText(c, 'WEAK CAR', W_ / 2, H_ * 0.6, u * 0.62, '#ff3b30', 'center', 'rgba(255,40,30,.6)');
-      fxText(
-        c,
-        EV.run ? 'ONE MORE BIG HIT COULD WRECK YOU' : 'GET TO A GARAGE TO REPAIR',
-        W_ / 2,
-        H_ * 0.6 + u * 0.42,
-        u * 0.26,
-        '#ffffff',
-        'center',
-        'rgba(0,0,0,.6)'
-      );
-      c.restore();
+      sideMsg(EV.run ? 'ONE MORE BIG HIT COULD WRECK YOU' : 'GET TO A GARAGE TO REPAIR', '#ffffff', 0.85, al);
+      sideMsg('WEAK CAR', '#ff3b30', 1.4, al, 0, 'rgba(255,40,30,.6)');
     }
   }
   if (IN.lane) {
@@ -528,6 +516,7 @@ function dashDraw(c, W_, H_, u) {
 }
 /* the toast (from safeHud): an amber trip-computer line */
 function dashToast(c, W_, H_, u, msg, al) {
+  if (!MENU.open) return sideMsg(msg, '#ffc23a', 1.05, al, 0, 'rgba(255,150,30,.55)'); /* while driving: the side feed (batch 100) */
   c.save();
   c.globalAlpha = al;
   fxText(c, msg, W_ / 2, H_ * 0.52, u * 0.42, '#ffc23a', 'center', 'rgba(255,150,30,.55)');

@@ -1373,18 +1373,9 @@ function copHud(c, W_, H_, u) {
     c.restore();
   }
   if (COP.spikeWarn > 0) {
-    fxText(
-      c,
-      COP.spikeHeli ? 'HELICOPTER DROPPED SPIKES AHEAD' : 'SPIKE STRIP AHEAD',
-      W_ * 0.5,
-      H_ * 0.335,
-      u * 0.34,
-      '#ff8a3a',
-      'center',
-      'rgba(255,120,40,.5)'
-    );
+    sideMsg(COP.spikeHeli ? 'HELICOPTER DROPPED SPIKES AHEAD' : 'SPIKE STRIP AHEAD', '#ff8a3a', 1.2, 1, 0, 'rgba(255,120,40,.5)');
   }
   if (COP.warnT > 0) {
-    fxText(c, 'ROADBLOCK AHEAD', W_ * 0.5, H_ * 0.285, u * 0.34, '#ffd24a', 'center', 'rgba(255,200,40,.5)');
+    sideMsg('ROADBLOCK AHEAD', '#ffd24a', 1.2, 1, 0, 'rgba(255,200,40,.5)');
   }
 }
