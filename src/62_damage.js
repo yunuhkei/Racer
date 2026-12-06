@@ -165,6 +165,7 @@ function dmgReset() {
   DMG.crashE = 0;
   dmgEffects();
   DMG.wrecked = 0;
+  DMG.weakT = null; /* a repaired car has no warning pending */
   if (typeof partsReset === 'function' && CARM.parts) partsReset();
   if (DMG.ready && DMG.dirty) {
     const B = CARM.body;

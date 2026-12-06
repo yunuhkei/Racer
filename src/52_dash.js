@@ -486,7 +486,7 @@ function dashDraw(c, W_, H_, u) {
       } else fxText(c, DMG_SN[st], G.x, ly, px, st == 3 ? '#ff6a4a' : st == 2 ? '#ffb02e' : '#e8e8e8', 'left', 'rgba(0,0,0,.5)');
       c.restore();
     }
-    if (DMG.weakT != null && C.t - DMG.weakT < 3.5 && C.t >= DMG.weakT && !CC.on && !GAME.state) {
+    if (DMG.weakT != null && hp < DMG_WEAK && C.t - DMG.weakT < 3.5 && C.t >= DMG.weakT && !CC.on && !GAME.state) {
       const k = C.t - DMG.weakT,
         al = Math.min(1, k * 4, (3.5 - k) * 2);
       c.save();

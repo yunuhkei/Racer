@@ -372,6 +372,7 @@ function carPlace(x, z, yaw, yh) {
   C.safeY = C.y;
   C.safeYaw = yaw;
   C.t = 0;
+  if (typeof DMG != 'undefined') DMG.weakT = null; /* the clock starts again: a WEAK CAR warning stamped on the old clock would pop up later on a healthy car */
   C.nos = 0.6;
   C.flatT = 0;
 }

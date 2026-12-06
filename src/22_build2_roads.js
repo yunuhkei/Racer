@@ -353,6 +353,41 @@ function buildRoadMeshes() {
   }
   return out;
 }
+/* is (x,z) on another road's asphalt (plus 2 m) below height yTop? (for bridge piers) */
+function pierOnRoad(self, x, z, yTop) {
+  for (const q of ROADS) {
+    if (q === self) continue;
+    if (!q._bb) {
+      let x0 = 1e9,
+        x1 = -1e9,
+        z0 = 1e9,
+        z1 = -1e9;
+      for (let i = 0; i < q.n; i++) {
+        x0 = Math.min(x0, q.X[i]);
+        x1 = Math.max(x1, q.X[i]);
+        z0 = Math.min(z0, q.Z[i]);
+        z1 = Math.max(z1, q.Z[i]);
+      }
+      const m = q.hw * 1.6 + 6;
+      q._bb = [x0 - m, x1 + m, z0 - m, z1 + m];
+    }
+    const b = q._bb;
+    if (x < b[0] || x > b[1] || z < b[2] || z > b[3]) continue;
+    const c = q.closed ? q.n : q.n - 1;
+    for (let k = 0; k < c; k++) {
+      const j = (k + 1) % q.n,
+        ax = q.X[k],
+        az = q.Z[k],
+        ex = q.X[j] - ax,
+        ez = q.Z[j] - az,
+        l2 = ex * ex + ez * ez || 1;
+      let t = ((x - ax) * ex + (z - az) * ez) / l2;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      if (Math.hypot(x - ax - ex * t, z - az - ez * t) < q.hw * (q.wk[k] + (q.wk[j] - q.wk[k]) * t) + 2 && q.Y[k] + (q.Y[j] - q.Y[k]) * t < yTop) return true;
+    }
+  }
+  return false;
+}
 /* ---------- barriers, bridge decks + piers, lamp posts ---------- */
 const COLC = [],
   COLR = [],

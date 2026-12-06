@@ -940,6 +940,90 @@ function findJunctions() {
   } /* the parent's plane: its grade and its own cross slope */
   return JUNC;
 }
+/* A ROAD JOINING ANOTHER LIES ON IT (batch 99). A branch took its height from the parent's centre line at one point and was flat from there, so where the parent climbs, curves over a
+   jump hill or a hill street, the branch's asphalt stood up to 3.4 m out of the parent's (a slab across the south highway's jump hills, the harbour road; a ledge across the San Francisco
+   boulevard) or sank into it, and a car at speed hit it. Now: (1) no jump hill under a junction: the hump is faded out over the branch's width plus 25 m round every junction on the road;
+   (2) every branch's centre line, over the parent's width and the next 28 m, follows the parent's surface under it (the parent's height there plus its cross slope), easing back to its own
+   profile; findJunctions' cross slope (r.cf) then lays it flat on the parent's plane. Run right after findJunctions, before the terrain and the meshes are made. */
+function matchJunctions() {
+  const humpAt = (o, S) => {
+    let y = 0;
+    for (const h of o.def.humps) {
+      const t = (S - h.f * o.len) / h.len;
+      if (t > 0 && t < h.n) y += h.amp * Math.pow(Math.sin(Math.PI * t), 2);
+    }
+    return y;
+  };
+  /* (1) jump hills away from junctions */
+  for (const J of JUNC) {
+    const o = J.par;
+    if (!o.def || !o.def.humps) continue;
+    const Sk = o.S[J.pi],
+      R = J.r.hw + 25;
+    for (let i = 0; i < o.n; i++) {
+      const ds = Math.abs(o.S[i] - Sk);
+      if (ds > R + 70) continue;
+      const k = 1 - sstep(R, R + 70, ds),
+        hv = humpAt(o, o.S[i]);
+      if (hv > 0 && k > 0) {
+        const done = (o._hk || (o._hk = new Float32Array(o.n)))[i]; /* the share of the hump already taken off here (two junctions close together) */
+        const take = Math.max(0, k - done);
+        o.Y[i] -= hv * take;
+        o._hk[i] = done + take;
+      }
+    }
+  }
+  findJunctions(); /* again: the cross slopes it gives the branches come from the parent's grade, which the hills changed */
+  /* (2) the branch lies on the parent */
+  const parentY = (o, k0, x, z) => {
+    let best = null;
+    const c = o.closed ? o.n : o.n - 1;
+    for (let q = -60; q <= 60; q++) {
+      let k = k0 + q;
+      if (o.closed) k = (k + o.n) % o.n;
+      else if (k < 0 || k >= c) continue;
+      const j = (k + 1) % o.n,
+        ax = o.X[k],
+        az = o.Z[k],
+        ex = o.X[j] - ax,
+        ez = o.Z[j] - az,
+        l2 = ex * ex + ez * ez || 1;
+      let t = ((x - ax) * ex + (z - az) * ez) / l2;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const px = ax + ex * t,
+        pz = az + ez * t,
+        d = Math.hypot(x - px, z - pz);
+      if (!best || d < best.d) {
+        const l = Math.sqrt(l2),
+          lat = (x - px) * (-ez / l) + (z - pz) * (ex / l);
+        best = {d, y: o.Y[k] + (o.Y[j] - o.Y[k]) * t + lat * (o.cf[k] + (o.cf[j] - o.cf[k]) * t)};
+      }
+    }
+    return best;
+  };
+  for (const J of JUNC) {
+    const r = J.r,
+      o = J.par,
+      hwP = o.hw * o.wk[J.pi];
+    const hb = Math.min(r.hw, 6);
+    for (let q = 0; q < r.n; q++) {
+      const i = J.e ? r.n - 1 - q : q,
+        sd = J.e ? r.len - r.S[i] : r.S[i];
+      if (sd > 250) break;
+      const p = parentY(o, J.pi, r.X[i], r.Z[i]);
+      if (!p) continue;
+      /* by how far its centre line is from the parent's: a branch leaving at a shallow angle (Lombard Street) shares the parent's asphalt much further along */
+      const w = Math.max(1 - sstep(hwP + 2, hwP + 30, sd), 1 - sstep(hwP + r.hw + 1, hwP + r.hw + 26, p.d));
+      if (w <= 0) break;
+      r.Y[i] += (p.y - r.Y[i]) * w;
+      /* and its cross slope is the parent's surface across it, measured (any parent: a hill street, a boulevard, a curve) */
+      const [tx, tz] = _tan(r, i),
+        pl = parentY(o, J.pi, r.X[i] - tz * hb, r.Z[i] + tx * hb),
+        pr = parentY(o, J.pi, r.X[i] + tz * hb, r.Z[i] - tx * hb);
+      if (pl && pr) r.cf[i] += ((pl.y - pr.y) / (2 * hb) - r.cf[i]) * w;
+    }
+  }
+}
 /* CITY CROSSINGS ARE LANDINGS. The streets of a district take their height from one field along their centre lines, but each street is flat ACROSS, so where two crossed on a hill the edge of one stood
    up to 1.6 m above or below the other (a slab across a 21 % San Francisco street). Like the real city, every crossing is now a nearly level landing: inside the box both streets follow ONE plane
    through the crossing point whose grade along each street is that street's own grade limited to CITY_LAND (8 %); each street eases back to its own profile over the next 14 m and takes the plane's
@@ -1760,6 +1844,7 @@ function defineRoads() {
   TRAILS = TRAILS.concat(addCapeTrails()); /* dirt loops out to the new capes */
   const fixed = fixCrossings();
   findJunctions();
+  matchJunctions();
   if (typeof console !== 'undefined' && fixed.length && window.__dbg) console.log('bridges added:', fixed.join('; '));
   BRIDGES_ADDED = fixed;
   findJumps();

@@ -368,7 +368,15 @@ function racerStep(c, dt) {
           R.nos -= dt * 0.3;
           R.burnT = (R.burnT || 0) - dt;
           R.burnFor = (R.burnFor || 0) + dt;
-          if (R.nos <= 0 || R.burnT <= 0 || cornerV < v || (cornerV < v + 4 && R.burnFor > 1.2)) {
+          if (
+            R.nos <= 0 ||
+            R.burnT <= 0 ||
+            cornerV < v ||
+            (cornerV < v + 4 && R.burnFor > 1.2) ||
+            (R.burnFor > 0.25 && R.vt != null && R.vt < v - 0.5) ||
+            R.amb > 0
+          ) {
+            /* nitro means going faster: it is put out the moment the racer has to ease off (a bend, a car in the way, holding back for you), so flames never show on a car that is slowing */
             R.burnFor = 0;
             R.nos = Math.max(0, R.nos);
             R.nzT = 0;
@@ -393,7 +401,7 @@ function racerStep(c, dt) {
             racerAhead ||
             (dl > 0 && gapP < 0 && gapP > -30 && C.speed > v + 2) ||
             (dl > 0 && left < 900);
-          if (want && R.nos >= 0.3 && (launch || (straight && v > 22)) && !(R.launch > 0 && !launch)) {
+          if (want && R.nos >= 0.3 && (launch || (straight && v > 22 && !(R.vt != null && R.vt < v + 2) && !(R.amb > 0))) && !(R.launch > 0 && !launch)) {
             R.nzT = 1;
             R.burnT = launch ? 1.4 : 99;
           }
@@ -485,7 +493,7 @@ function racerStep(c, dt) {
       if (dl0 > 0 && gap > -25) {
         const near = gap <= 20,
           k = story ? (dl0 == 2 ? (near ? 1 : 1.02) : near ? 0.97 : 0.98) : dl0 == 2 ? (near ? 1.02 : 1.05) : near ? 1 : 1;
-        cap = Math.max(cap, C.speed * k);
+        cap = Math.max(cap, C.speed * k * (R.nzT > 0 ? RACER_NZ : 1)); /* its nitro lifts this pace too: a burn beside you is +26 % on top, like yours (it used to give nothing here) */
       }
       /* the cap moves smoothly: up quickly, down slowly */
       {

@@ -121,6 +121,7 @@ function buildFurniture() {
           for (const o of [-hwi * 0.55, hwi * 0.55]) {
             const px = r.X[i] + nx * o,
               pz = r.Z[i] + nz * o;
+            if (pierOnRoad(r, px, pz, r.Y[i] - 2)) continue; /* never a pier standing in the lanes of a road under the bridge (the coast road's stood in the ring highway) */
             pbox(0, px, terrainH(px, pz) - 0.5, pz, 1.1, r.Y[i] - 1.6, 1.1, 128, 126, 120, 0, 0.8);
             COLC.push(px, pz, 1.3, terrainH(px, pz) - 0.5, r.Y[i] - 1.6);
           }
