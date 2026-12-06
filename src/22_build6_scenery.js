@@ -226,7 +226,7 @@ function buildScenery() {
       }
       /* billboards on stilts, facing the road */
       if (d >= nx_.bill) {
-        nx_.bill = d + 380 + sr() * 600;
+        nx_.bill = d + 260 + sr() * 380;
         const sd = sr() < 0.5 ? -1 : 1,
           g = 11 + sr() * 9,
           [px, pz, ty] = sideAt(r, i, tx, tz, sd, g);
@@ -489,10 +489,10 @@ function buildScenery() {
         }
       }
       /* a farmstead (barn, silo, house) or, in the dry country, an adobe house with a water tower, back from the road */
-      if (!hwy && r.hw <= 13 && d >= nx_.home) {
-        nx_.home = d + 1100 + sr() * 1700;
+      if (d >= nx_.home) {
+        nx_.home = d + 380 + sr() * 520;
         const sd = sr() < 0.5 ? -1 : 1,
-          g = 34 + sr() * 34,
+          g = (hwy || r.hw > 13 ? 52 : 34) + sr() * 34 /* farms and houses along the highways too, further back */,
           [px, pz, ty] = sideAt(r, i, tx, tz, sd, g),
           cs = tx,
           sn = tz,
@@ -564,7 +564,7 @@ function buildScenery() {
           }
           St.at.farm.push([px, pz, tx, tz]);
           St.farm++;
-        }
+        } else nx_.home = d + 60; /* no room here: try again a little further on */
       }
       /* high voltage lines marching along the highways: pairs of tall legs with a cross beam and three wires */
       if (hwy) {
@@ -610,7 +610,7 @@ function buildScenery() {
       }
       /* a gas station with a canopy, a shop and a tall price sign, beside the highways and the bigger roads */
       if ((hwy || r.hw >= 9) && d >= nx_.gas) {
-        nx_.gas = d + 1800 + sr() * 2200;
+        nx_.gas = d + 1100 + sr() * 1300;
         const sd = sr() < 0.5 ? -1 : 1,
           g = 26,
           [px, pz, ty] = sideAt(r, i, tx, tz, sd, g),

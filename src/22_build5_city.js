@@ -1860,8 +1860,8 @@ function buildCity() {
         sl = terrainSlope(px, pz);
       let p = 0;
       if (forestAt(px, pz, h, sl, dr)) p = 0.66;
-      else if (dr > 13 && dr < 95 && h > 6 && sl < 0.4 && !inUrban(px, pz, 60))
-        p = (0.11 + 0.3 * sstep(1, 2, fbm(px * 0.003, pz * 0.003, 55, 2) * 2)) * (1 - 0.65 * sstep(40, 95, dr));
+      else if (dr > 13 && dr < 190 && h > 6 && sl < 0.4 && !inUrban(px, pz, 60))
+        p = (0.2 + 0.35 * sstep(1, 2, fbm(px * 0.003, pz * 0.003, 55, 2) * 2)) * (1 - 0.6 * sstep(70, 190, dr)); /* the country between the towns is not bare grass: woods and lone trees out to ~190 m from the road */
       if (h < 5 || tr() > p || nearRoadXZ(px, pz, 9)) continue;
       ptree(px, pz, tr, h);
       COLC.push(px, pz, 0.55, terrainH(px, pz) - 0.5, terrainH(px, pz) + 12);
@@ -1887,8 +1887,8 @@ function buildCity() {
           sl = terrainSlope(px, pz);
         let p = 0;
         if (forestAt(px, pz, h, sl, dr)) p = 0.66;
-        else if (dr > 13 && dr < 95 && h > 6 && sl < 0.4 && !inUrban(px, pz, 60))
-          p = (0.11 + 0.3 * sstep(1, 2, fbm(px * 0.003, pz * 0.003, 55, 2) * 2)) * (1 - 0.65 * sstep(40, 95, dr));
+        else if (dr > 13 && dr < 190 && h > 6 && sl < 0.4 && !inUrban(px, pz, 60))
+          p = (0.2 + 0.35 * sstep(1, 2, fbm(px * 0.003, pz * 0.003, 55, 2) * 2)) * (1 - 0.6 * sstep(70, 190, dr));
         if (h < 5 || t2() > p || nearRoadXZ(px, pz, 9)) continue;
         ptree(px, pz, t2, h);
         COLC.push(px, pz, 0.55, terrainH(px, pz) - 0.5, terrainH(px, pz) + 12);

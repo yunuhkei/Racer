@@ -241,6 +241,8 @@ function gameEnd(state, msg) {
   else ECON.onBusted();
 }
 function gameWrecked() {
+  /* wrecked with the police after you is not a getaway: they take you in (BUSTED, its fine), and you start from the garage */
+  if (!EV.run && typeof COP != 'undefined' && COP.heat > 0) return gameEnd(2, 'WRECKED  ·  BUSTED');
   gameEnd(1, EV.run && (C.t - (C.hitByT ?? -9) < 2.5 || (CC.tdn && C.t - (CC.crashT ?? -99) < 12)) ? 'TAKEN DOWN' : 'WRECKED');
 } /* a racer put you out: say so */
 function gameBusted() {

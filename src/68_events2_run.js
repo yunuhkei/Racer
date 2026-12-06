@@ -450,7 +450,12 @@ function evCrashMark(r) {
   if (!r || !r.ev.R) return;
   r.crashPs = r.ps;
   r.crashGaps = new Map();
-  for (const c of r.racers || []) if (c.alive && c.race && c.state == 3) r.crashGaps.set(c, c.race.s - r.ps);
+  r.crashV = new Map();
+  r.crashT = r.t;
+  for (const c of r.racers || []) if (c.alive && c.race && c.state == 3) {
+    r.crashGaps.set(c, c.race.s - r.ps);
+    r.crashV.set(c, c.v);
+  }
 }
 /* after a crash the racers are put back round you IN THE ORDER THEY HAD when you crashed: the ones that were ahead are 30-80 m ahead (spread out, at least 22 m apart),
    the ones that were behind are 30-80 m behind; crash again before you have caught up and the 80 m doubles (160, 320, at most 480) */
@@ -477,10 +482,19 @@ function evPullRacers(r) {
   r.crashN = (r.crashN || 0) + 1;
   const D = Math.min(480, 80 * Math.pow(2, r.crashN - 1)),
     G = r.crashGaps || new Map();
+  /* in a race the field does not wait for you: every racer carries on at its own speed for as long as you were wrecked (2-8 s by the event clock) and comes back that far on; one that was behind you can be past you now.
+     In a takedown the pack is still put back round you (30-80 m, doubling if you crash again) so there is something left to take down. */
+  const race = r.ev.type == 'race' || r.ev.type == 'death',
+    lost = Math.max(2, Math.min(8, r.t - (r.crashT ?? r.t))),
+    V = r.crashV || new Map();
   const list = r.racers
     .filter(c => c.alive && c.race && c.state == 3 && c.race.done < 0)
     .map(c => {
       const g0 = G.has(c) ? G.get(c) : c.race.s - r.ps;
+      if (race) {
+        const g = Math.max(g0 + Math.max(20, V.get(c) ?? c.v) * lost, c.race.s - r.ps);
+        return {c, g: g >= 0 ? Math.max(30, g) : Math.min(-30, g)};
+      }
       return {c, g: g0 >= -45 ? Math.max(30, Math.min(D, Math.max(g0, 30))) : Math.min(-30, Math.max(-D, g0))};
     }); /* a racer that was close behind or beside you when you crashed (the one that took you down) got past while you were wrecked: it comes back ahead of you */
   const ah = list.filter(q => q.g >= 0).sort((a, b) => a.g - b.g),
@@ -506,7 +520,7 @@ function evPullRacers(r) {
     c.z = c.pz = z;
     c.y = c.py = groundAt(x, z, p[j * 3 + 1] + 1);
     c.yaw = c.pyaw = Math.atan2(ux, -uz);
-    c.v = Math.max(15, C.speed);
+    c.v = Math.max(15, C.speed, (r.crashV && r.crashV.get(c)) || 0); /* its own speed, not yours */
     c.vx = ux * c.v;
     c.vz = uz * c.v;
     c.om = 0;
@@ -524,6 +538,7 @@ function evPullRacers(r) {
   }
   r.crashPs = null;
   r.crashGaps = null;
+  r.crashV = null;
 }
 function evQuit() {
   const r = EV.run;

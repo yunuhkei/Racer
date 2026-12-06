@@ -47,8 +47,8 @@ function trDens0(x, z, cls) {
   if (inBox(x, z, VALLEY, 60)) return 0.9;
   if (inBox(x, z, BEACH, 60) || inBox(x, z, RESORT, 60)) return 0.65;
   for (const zn of ZONES) if (inZone(x, z, zn, 60)) return zn.d || 0.6;
-  return cls >= 3 ? 0.68 : cls == 2 ? 0.45 : 0.36;
-} /* more traffic out of town (was .4 / .3 / .22) */
+  return cls >= 3 ? 0.85 : cls == 2 ? 0.62 : 0.52;
+} /* the open road is busy too: highways, main roads, country roads */
 function trSeen(x, z) {
   const dx = x - C.x,
     dz = z - C.z,

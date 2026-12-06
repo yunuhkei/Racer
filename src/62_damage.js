@@ -86,6 +86,8 @@ function dmgLamps() {
    a big first hit no longer leaves the bonnet flapping on a nearly healthy car, and a car worn down by many small hits looks like it. Driving is still never affected. */
 const DMG_ST = [0.97, 0.6, 0.3],
   DMG_SN = ['', 'LIGHT DAMAGE', 'MEDIUM DAMAGE', 'HEAVY DAMAGE'];
+/* WEAK CAR only when one more bad crash (24 % of the bar) would really finish the car: heavy damage starts at 30 %, which is not yet weak */
+const DMG_WEAK = 0.2;
 function dmgStage(hp) {
   hp = hp == null ? DMG.hp : hp;
   return hp > DMG_ST[0] ? 0 : hp > DMG_ST[1] ? 1 : hp > DMG_ST[2] ? 2 : 3;
@@ -126,12 +128,12 @@ function dmgEffects() {
   DMG.wrecked = DMG.hp <= 0.03 ? 1 : 0;
   /* dropping into heavy damage: the WEAK CAR warning (a banner for 3.5 s and two warning beeps) */
   {
-    const st = dmgStage();
-    if (st >= 3 && (DMG.stPrev | 0) < 3 && !DMG.wrecked && !(typeof CC != 'undefined' && CC.on)) {
+    const weak = DMG.hp < DMG_WEAK;
+    if (weak && !DMG.weakPrev && !DMG.wrecked && !(typeof CC != 'undefined' && CC.on)) {
       DMG.weakT = C.t;
       dmgBeep();
     }
-    DMG.stPrev = st;
+    DMG.weakPrev = weak;
   }
 }
 function dmgBeep() {

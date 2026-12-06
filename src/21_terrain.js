@@ -456,7 +456,7 @@ function forestAt(x, z, h, sl, dr) {
     fbm(x * 0.0042, z * 0.0042, 21, 3) * 1.0 +
     0.12 * sstep(-200, 900, x) * sstep(100, -900, z) +
     (fbm(x * 0.02, z * 0.02, 22, 2) - 0.5) * 0.2;
-  return f > 0.58 + sstep(2500, 3300, x) * 0.9;
+  return f > 0.53 + sstep(2500, 3300, x) * 0.9; /* more of the land is woods */
 }
 /* RGBA8 texture data for the GPU: 16-bit height in R/G */
 function heightTexData() {

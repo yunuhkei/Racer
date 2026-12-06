@@ -479,11 +479,11 @@ function dashDraw(c, W_, H_, u) {
       const px = u * 0.2,
         ly = G.y1 - (IN.lane ? u * 0.62 : u * 0.1);
       /* above the LANE box when it is shown */ c.save();
-      if (st >= 3) {
+      if (st >= 3 && hp < DMG_WEAK) {
         const on = ((C.t * 3) | 0) % 2 == 0;
         c.globalAlpha = on ? 1 : 0.45;
         fxText(c, 'WEAK CAR', G.x, ly, px * 1.25, '#ff3b30', 'left', 'rgba(255,40,30,.6)');
-      } else fxText(c, DMG_SN[st], G.x, ly, px, st == 2 ? '#ffb02e' : '#e8e8e8', 'left', 'rgba(0,0,0,.5)');
+      } else fxText(c, DMG_SN[st], G.x, ly, px, st == 3 ? '#ff6a4a' : st == 2 ? '#ffb02e' : '#e8e8e8', 'left', 'rgba(0,0,0,.5)');
       c.restore();
     }
     if (DMG.weakT != null && C.t - DMG.weakT < 3.5 && C.t >= DMG.weakT && !CC.on && !GAME.state) {
