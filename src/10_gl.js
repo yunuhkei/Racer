@@ -53,13 +53,12 @@ const HSRC =
   'float Hb(vec2 p){float N=.5/uMap.y,T=2.*uMap.x/N;vec2 g=(p+uMap.x)/T,f=fract(g),b=(floor(g)+.5)/N;float d=1./N;' +
   'float a=hdec(texture2D(uH,b)),c=hdec(texture2D(uH,b+vec2(d,0.))),e=hdec(texture2D(uH,b+vec2(0.,d))),h=hdec(texture2D(uH,b+vec2(d,d)));return mix(mix(a,c,f.x),mix(e,h,f.x),f.y);}\n';
 /* sun shadow lookup (only compiled into the programs of the tiers that have shadows): the depth map holds the distance to the nearest caster (cars, and on the top tier buildings, trees, lamps), packed in 4 bytes */
-/* (batch 101) fallen buildings (44_wreck.js): every vertex inside one of the uDN footprints (uDA: centre x, z, cos, sin; uDB: half sizes, ground height, start time) is squashed down
-   into a rough rubble pile over 2.4 s (accelerating, with a shake), pushed out a little and darkened with dust. Used by the building shader and its shadow pass. */
+/* (batch 101, 102) broken buildings (44_wreck.js): every vertex inside one of the uDN footprints (uDA: centre x, z, cos, sin; uDB: half sizes, ground height, start time) is put
+   away under the ground from the moment it breaks; its pieces (drawn separately, from the same walls) take its place in that frame. Used by the building shader and its shadow pass. */
 const DCOL =
   'uniform vec4 uDA[12],uDB[12];uniform float uDT,uDN;\n' +
   'vec3 dcol(vec3 p,inout float dk){for(int i=0;i<12;i++){if(float(i)>=uDN)break;vec4 a=uDA[i],b=uDB[i];vec2 d=p.xz-a.xy;float lx=d.x*a.z+d.y*a.w,lz=d.y*a.z-d.x*a.w;' +
-  'if(abs(lx)<b.x&&abs(lz)<b.y){float s=clamp((uDT-b.w)/2.4,0.,1.),e=s*s,hy=p.y-b.z,hs=fract(sin(dot(floor(p.xz*2.)+floor(p.y*2.),vec2(12.9898,78.233)))*43758.5453);' +
-  'p.y=b.z+mix(hy,min(hy,.4+hs*2.4),e);p.xz+=d*e*.1;float sk=s*(1.-s)*4.;p.x+=sin(uDT*31.+p.y*.7)*.22*sk;p.z+=cos(uDT*27.+p.y*.5)*.22*sk;dk=mix(1.,.5,e);}}return p;}\n';
+  'if(abs(lx)<b.x&&abs(lz)<b.y&&uDT>=b.w){p.y=b.z-8.;dk=.5;}}return p;}\n';
 const SHSRC =
   '\n#ifdef SHADOW\nuniform sampler2D uSh;uniform mat4 uLS;uniform vec4 uShP;/* x texel, y strength, z bias */\n' +
   'float dcd(vec4 c){return dot(c,vec4(1.,1./255.,1./65025.,1./16581375.));}\n' +

@@ -7,8 +7,9 @@ function buildCity() {
     pyramid = false;
   const CORE = {x: -870, z: 310};
   const reg = (cx, cz, hx, hz, cs, sn, top, gy) => {
+    const parts = WRECK.pend.splice(0); /* what it looks like, for its pieces when it breaks (batch 102) */
     if (DEADZ.L.length && inDead(cx, cz)) return; /* a building left out for a square (batch 101): no collider either */
-    if (gy != null) wreckReg(COLO.length / 7, gy); /* one that can be knocked down (44_wreck.js) */
+    if (gy != null) wreckReg(COLO.length / 7, gy, parts); /* one that can be knocked down (44_wreck.js) */
     COLO.push(cx, cz, hx, hz, cs, sn, top);
   };
   /* a footprint that reaches into a square at a town crossing (batch 101): the whole building is left out (its walls, shops, facade, neon and fire escape all ask the same) */
@@ -229,6 +230,7 @@ function buildCity() {
       pboxR(1, cx, cz, hx + 0.4, hz + 0.4, cs, sn, gy + h - 0.55, gy + h + 0.75, c[0] * 0.84, c[1] * 0.84, c[2] * 0.86, false, 0.7);
       pboxR(3, cx, cz, hx + 0.18, hz + 0.18, cs, sn, gy - 1.5, gy + 1.1, c[0] * 0.62, c[1] * 0.62, c[2] * 0.64, false, 0.85);
     }
+    WRECK.pend.push([cx, cz, hx, hz, gy, gy + h, c[0], c[1], c[2], ft, 0]);
     reg(cx, cz, hx, hz, cs, sn, gy + h, gy);
     nb++;
     /* air-conditioning boxes, a stair head and a tank on the roof of the taller buildings */
@@ -1244,6 +1246,7 @@ function buildCity() {
               ub = Math.max(ub, u + w);
               pboxR(1, px, pz, w / 2 - 0.1, depth / 2, cs, sn, gy - 2, gy + h, c[0], c[1], c[2], true, 0.7);
               proofR(1, px, pz, w / 2 - 0.1, depth / 2, cs, sn, gy + h, 2.6, 86, 82, 84, false);
+              WRECK.pend.push([px, pz, w / 2 - 0.1, depth / 2, gy, gy + h, c[0], c[1], c[2], true, 2.6, 86, 82, 84]);
               u += w;
             }
             if (ub > ua) {
@@ -1454,12 +1457,14 @@ function buildCity() {
               k = 0.66 + hsb * 0.12;
             pboxR(1, px, pz, ux, uz, cs, sn, yb0, yt, c[0], c[1], c[2], ft, 0.62);
             pboxR(1, px, pz, ux * k, uz * k, cs, sn, yt, gy + h, c[0], c[1], c[2], ft, 0.62);
+            WRECK.pend.push([px, pz, ux, uz, yb0, yt, c[0], c[1], c[2], ft, 0], [px, pz, ux * k, uz * k, yt, gy + h, c[0], c[1], c[2], ft, 0]);
             pboxR(1, px, pz, ux + 0.4, uz + 0.4, cs, sn, yt - 0.55, yt + 0.75, c[0] * 0.84, c[1] * 0.84, c[2] * 0.86, false, 0.7);
             pboxR(1, px, pz, ux * k + 0.4, uz * k + 0.4, cs, sn, gy + h - 0.55, gy + h + 0.75, c[0] * 0.84, c[1] * 0.84, c[2] * 0.86, false, 0.7);
             facade(px, pz, ux, uz, cs, sn, yb0, yt, c, true, true, ft === true);
             facade(px, pz, ux * k, uz * k, cs, sn, yt, gy + h, c, true, false, ft === true);
           } else {
             pboxR(1, px, pz, ux, uz, cs, sn, yb0, gy + h, c[0], c[1], c[2], ft, 0.62);
+            WRECK.pend.push([px, pz, ux, uz, yb0, gy + h, c[0], c[1], c[2], ft, 0]);
             pboxR(1, px, pz, ux + 0.4, uz + 0.4, cs, sn, gy + h - 0.55, gy + h + 0.75, c[0] * 0.84, c[1] * 0.84, c[2] * 0.86, false, 0.7);
             if (h > ph + 8 && ux > 3 && uz > 3) facade(px, pz, ux, uz, cs, sn, yb0, gy + h, c, true, false, ft === true);
           }
@@ -1490,7 +1495,9 @@ function buildCity() {
             ua = Math.min(ua, u);
             ub = Math.max(ub, u + w);
             pboxR(1, px, pz, w / 2 - 0.12, depth / 2, cs, sn, gy - 2.5, gy + h, c[0], c[1], c[2], true, 0.7);
-            proofR(1, px, pz, w / 2 - 0.12, depth / 2, cs, sn, gy + h, 1.8 + rng() * 1.4, 150, 110, 96, false);
+            const rh = 1.8 + rng() * 1.4;
+            proofR(1, px, pz, w / 2 - 0.12, depth / 2, cs, sn, gy + h, rh, 150, 110, 96, false);
+            WRECK.pend.push([px, pz, w / 2 - 0.12, depth / 2, gy, gy + h, c[0], c[1], c[2], true, rh, 150, 110, 96]);
             /* a bay window pushed out over the sidewalk */ pboxR(
               1,
               ...B.W(pu, v + side * (depth / 2 + 0.7)),

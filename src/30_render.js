@@ -847,6 +847,8 @@ function renderFrame(w, h, sky) {
     R.draws++;
     R.tris += p.n / 3;
   }
+  /* the pieces of broken buildings (44_wreck.js) */
+  wreckDraw(P, false);
   /* the player's car (+ rivals later) */
   if (R.carDraw) R.carDraw();
   if (R.trDraw) R.trDraw();

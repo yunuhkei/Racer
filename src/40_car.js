@@ -1039,10 +1039,10 @@ function collide(fx, fz) {
             nx = nlx * cs2 - nlz * sn2;
             nz = nlx * sn2 + nlz * cs2;
           }
-          /* a building hit hard enough comes down and the car goes on through (44_wreck.js) */
+          /* a building hit hard enough breaks apart (44_wreck.js); the car still crashes into it like any wall, below */
           if (k >= QH.nR + QH.nC && WRECK.D[k - QH.nR - QH.nC] !== undefined) {
             const vi = -(C.vx * nx + C.vz * nz);
-            if (vi > 0 && wreckHit(k - QH.nR - QH.nC, vi, Math.hypot(C.vx, C.vz))) continue;
+            if (vi > 0) wreckHit(k - QH.nR - QH.nC, vi, Math.hypot(C.vx, C.vz));
           }
           C.x += nx * pen;
           C.z += nz * pen;

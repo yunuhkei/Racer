@@ -213,6 +213,7 @@ function shdPass() {
       R.draws++;
       R.tris += p.n / 3;
     }
+    wreckDraw(P, true);
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   GFX.shadowOn = true;
