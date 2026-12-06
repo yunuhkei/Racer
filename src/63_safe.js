@@ -241,8 +241,8 @@ function gameEnd(state, msg) {
   else ECON.onBusted();
 }
 function gameWrecked() {
-  /* wrecked with the police after you is not a getaway: they take you in (BUSTED, its fine), and you start from the garage */
-  if (!EV.run && typeof COP != 'undefined' && COP.heat > 0) return gameEnd(2, 'WRECKED  ·  BUSTED');
+  /* wrecked with the police after you is not a getaway: you are put back on the road where you crashed, still wanted (gameRespawn) */
+  GAME.wanted = !EV.run && typeof COP != 'undefined' && COP.heat > 0;
   gameEnd(1, EV.run && (C.t - (C.hitByT ?? -9) < 2.5 || (CC.tdn && C.t - (CC.crashT ?? -99) < 12)) ? 'TAKEN DOWN' : 'WRECKED');
 } /* a racer put you out: say so */
 function gameBusted() {
@@ -254,12 +254,34 @@ function gameStep(dt) {
     return;
   }
   GAME.t += dt;
-  if (GAME.t > 3.4) {
-    gameRespawn();
+  if (GAME.t > 3.4 && !(GAME.wanted && GAME.state == 1 && CC.on)) {
+    if (GAME.wanted && GAME.state == 1) gameRespawnWanted();
+    else gameRespawn();
   }
+}
+/* wrecked while wanted: back on the road at the last good spot before the crash (where the crash movie puts you), repaired, the stars and the cops
+   left as they were (they wait out the wreck screen where they are), so the chase goes on; a short shield and some speed so you are not caught on the spot */
+function gameRespawnWanted() {
+  respawn(); /* the last spot on the road before the crash (the crash movie sets it to just before the crash) */
+  const v = 18;
+  C.vx = Math.sin(C.yaw) * v;
+  C.vz = -Math.cos(C.yaw) * v;
+  C.speed = v;
+  C.camYaw = C.yaw;
+  camStep(0, true);
+  IN.thr = IN.brk = IN.hand = IN.nitro = 0;
+  dmgReset();
+  C.shield = 3;
+  COP.bust = 0;
+  GAME.state = 0;
+  GAME.lock = 0;
+  GAME.wanted = false;
+  C.flash = 1;
+  safeToast('Back on the road  ·  still wanted', 3);
 }
 /* back to the nearest garage you own: repaired, no heat, no cops */
 function gameRespawn() {
+  GAME.wanted = false;
   const s = safeNear(C.x, C.z, true) || SAFE.pads[0];
   if (s) {
     const x = s.pad.x,
@@ -388,7 +410,7 @@ function safeHud(c, W_, H_, u) {
     }
     c.font = '700 ' + Math.round(u * 0.3) + 'px ' + UIF;
     c.fillStyle = 'rgba(255,255,255,.85)';
-    c.fillText(GAME.state == 2 ? 'The cops got you.' : 'The car is finished.', W_ * 0.5, H_ * 0.5 + u * 0.55);
+    c.fillText(GAME.state == 2 ? 'The cops got you.' : GAME.wanted ? 'The cops are still on you.' : 'The car is finished.', W_ * 0.5, H_ * 0.5 + u * 0.55);
     c.restore();
   }
 }
