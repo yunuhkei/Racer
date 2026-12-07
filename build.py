@@ -42,9 +42,11 @@ if os.path.isdir(td):
 REC_AUDIO=False
 # (batch 54) sounds (CC0 / CC-BY, OpenGameArt; see assets/sfx/CREDITS.md): assets/sfx/*.wav|mp3 become base64 strings in SFXB64
 sd=os.path.join(here,'assets','sfx');sfx=[]
-if REC_AUDIO and os.path.isdir(sd):
+# (batch 107) the owner asked for sound effects for the things that had none: these are embedded even with REC_AUDIO off (the synthesised engine, wind, tyres, siren and crashes stay)
+FX107={'tyrepop','splash','collapse','heli','hornA','hornB','hornC','passby','gravel','land','garage','start','cash','click'}
+if os.path.isdir(sd):
   for fn in sorted(os.listdir(sd)):
-    if fn.endswith('.wav') or fn.endswith('.mp3'):sfx.append("%s:'%s'"%(fn.rsplit('.',1)[0],base64.b64encode(open(os.path.join(sd,fn),'rb').read()).decode()))
+    if (REC_AUDIO or fn.rsplit('.',1)[0] in FX107) and (fn.endswith('.wav') or fn.endswith('.mp3')):sfx.append("%s:'%s'"%(fn.rsplit('.',1)[0],base64.b64encode(open(os.path.join(sd,fn),'rb').read()).decode()))
 if '/*SFXB64*/' in js:js=js.replace('/*SFXB64*/',','.join(sfx))
 # (batch 58) story voices: assets/vox/<line id>.mp3 become VOXB64 (none yet; ids come from tools/story_lines.js)
 vd=os.path.join(here,'assets','vox');vox=[]

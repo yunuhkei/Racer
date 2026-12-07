@@ -69,7 +69,7 @@ function wreckHit(j, vi, sp) {
   if (sp < thr || vi < thr * 0.45) return false;
   wreckFall(j, true, C.x + Math.sin(C.yaw) * 2, C.z - Math.cos(C.yaw) * 2);
   C.shake = 1;
-  if (typeof sfxThump == 'function') sfxThump(1);
+  if (!(typeof sfxCollapse == 'function' && sfxCollapse(1)) && typeof sfxThump == 'function') sfxThump(1);
   return true;
 }
 const _wr = () => Math.random();
@@ -605,7 +605,7 @@ function wreckFall(j, main, ix, iz) {
     if (typeof ECON != 'undefined') ECON.add(pay);
     if (typeof safeToast == 'function') safeToast('BUILDING DOWN  +$' + pay, 2.2);
     BOOT.wrecked = (BOOT.wrecked || 0) + 1;
-  } else if (typeof sfxThump == 'function') sfxThump(0.8);
+  } else if (!(typeof sfxCollapse == 'function' && sfxCollapse(0.6)) && typeof sfxThump == 'function') sfxThump(0.8);
 }
 /* the pile height under (x, z) in slot s, and raising it */
 function _wPile(s, x, z) {

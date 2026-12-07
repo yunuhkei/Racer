@@ -534,6 +534,7 @@ function menuTap(x, y) {
     const b = MENU.btns[k];
     if (x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4) {
       DASH.press[b.id] = performance.now();
+      if (typeof sfxClick == 'function') sfxClick();
       b.act();
       return true;
     }

@@ -395,6 +395,7 @@ function evHud(c, W_, H_, u) {
 function evTap(x, y) {
   for (const b of EV.btns)
     if (x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6) {
+      if (typeof sfxClick == 'function') sfxClick();
       b.act();
       return true;
     }

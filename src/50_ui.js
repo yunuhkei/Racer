@@ -1027,7 +1027,7 @@ function audioUpdate() {
   AU.eng.frequency.setTargetAtTime(f, t, 0.04);
   AU.eng2.frequency.setTargetAtTime(f * 0.503, t, 0.04);
   AU.lp.frequency.setTargetAtTime(500 + rpm * 1400, t, 0.05);
-  AU.gain.gain.setTargetAtTime(UI.paused || UI.mapOpen ? 0 : 0.07 + 0.07 * rpm + (C.boosting ? 0.05 : 0), t, 0.05);
+  AU.gain.gain.setTargetAtTime(UI.paused || UI.mapOpen ? 0 : (0.07 + 0.07 * rpm + (C.boosting ? 0.05 : 0)) * (typeof sfxEngK == 'function' ? sfxEngK(t) : 1), t, 0.05);
   AU.windG.gain.setTargetAtTime(UI.paused || UI.mapOpen ? 0 : sp * sp * 0.22 * (1 + 1.6 * (C.tow || 0)), t, 0.1);
   AU.tireG.gain.setTargetAtTime(
     UI.paused || UI.mapOpen

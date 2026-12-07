@@ -687,6 +687,7 @@ function trPlayerCollide() {
           C.z = BA.z;
           const vn = HIT.vn;
           if (c.kind == 0 && vn > 3 && C.t - (c.hitT || -9) > 0.4 && typeof audioBang == 'function') audioBang(vn / 16);
+          if (c.kind == 0 && vn > 2 && !(c.hornT > 0) && C.t - (c.hitT || -9) > 0.4) c.hornT = 0.35 + (c.seed % 4) * 0.08; /* (batch 107) the driver you hit leans on the horn (a sound only) */
           C.hit = Math.max(C.hit, vn);
           C.shake = Math.min(1, C.shake + vn * 0.04);
           C.flash = Math.max(C.flash, Math.min(0.25, vn * 0.01));

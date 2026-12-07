@@ -5,6 +5,7 @@
    then two racing-engine takes (OpenGameArt) for the top. Louder than before, and everything goes through a compressor so the engine sits up front without clipping.
    TYRES (real screeching tyres), WIND (strong wind), RAIL SCRAPE and SIREN: loops, their level (and a little pitch) following the car.
    HITS: layered crashes (a low boom + falling sheet steel + glass or debris) with a sub thump under the big ones, so a crash has weight instead of a knock.
+   (batch 107) From Freesound, all CC0: a tyre bursting, a splash, a building coming down, a helicopter, horns, cars going past, gravel, a landing, a garage door, an engine start, a till, a click.
    MUSIC: four CC0 tracks (racer/assets/music/CREDITS.md) streamed from <audio> elements, a shuffled playlist, ducked under big crashes, on/off in the pause menu. */
 const SFXB64 = {
   /*SFXB64*/
@@ -55,15 +56,24 @@ const SFX_ENG = ['v8idle', 'v8load', 'eng1', 'eng2'],
   SFX_EG = [2.4, 1, 0.85, 0.85],
   SFX_EC = [0.22, 0.5, 0.78, 1.02];
 function sfxInit(x) {
-  if (!SFX.buf.v8idle || !AU.master) return;
+  if (!AU.master) return;
   const L = SFX.L;
+  /* the batch 107 effects (embedded on their own; the recorded engine and the rest are parked in build.py since batch 56) */
+  for (const n of ['heli', 'gravel']) L[n] = sfxLoop(x, n);
+  SFX.fx = true;
+  sfxStart();
+  if (!SFX.buf.v8idle) return;
   L.eng = SFX_ENG.map(n => sfxLoop(x, n)).filter(Boolean);
   for (const n of ['skid', 'wind', 'scrape', 'siren']) L[n] = sfxLoop(x, n);
   SFX.ready = L.eng.length == SFX_ENG.length;
 }
+/* (batch 107) how far the engine has faded back in after being started (0 .. 1), for the recorded and the synthesised engine alike */
+function sfxEngK(t) {
+  return SFX.startT != null ? Math.min(1, Math.max(0, (t - SFX.startT - 0.5) / 1.4)) : 1;
+}
 /* a one-shot: name, volume, pitch */
-function sfxPlay(name, vol, rate) {
-  if (!AU.ready || !SFX.buf[name]) return;
+function sfxPlay(name, vol, rate, pan) {
+  if (!AU.ready || !SFX.buf[name] || !(vol > 0.005)) return;
   const x = AU.ctx,
     s = x.createBufferSource();
   s.buffer = SFX.buf[name];
@@ -71,8 +81,95 @@ function sfxPlay(name, vol, rate) {
   const g = x.createGain();
   g.gain.value = vol;
   s.connect(g);
-  g.connect(AU.master);
+  if (pan && x.createStereoPanner) {
+    const p = x.createStereoPanner();
+    p.pan.value = Math.max(-0.9, Math.min(0.9, pan));
+    g.connect(p);
+    p.connect(AU.master);
+  } else g.connect(AU.master);
   s.start();
+}
+/* (batch 107) a sound from a place in the world: quieter with distance (half at about 15 m), panned to the side it is on */
+function sfxAt(name, vol, rate, x, z) {
+  const dx = x - C.x,
+    dz = z - C.z,
+    d = Math.hypot(dx, dz);
+  if (d > 160) return;
+  const side = (dx * Math.cos(C.yaw) + dz * Math.sin(C.yaw)) / Math.max(4, d);
+  sfxPlay(name, vol / (1 + d / 15), rate, side * 0.8);
+}
+/* the engine being started (the first time the sound comes on, and driving out of a garage): the engine loops fade in under it */
+function sfxStart() {
+  if (!SFX.buf.start) return;
+  sfxPlay('start', 0.45, 1);
+  SFX.startT = AU.ctx.currentTime;
+}
+/* a menu or console button */
+function sfxClick() {
+  sfxPlay('click', 0.35, 0.95 + Math.random() * 0.1);
+}
+/* money in or out: the till */
+function sfxCash() {
+  sfxPlay('cash', 0.45, 1);
+}
+/* a landing after a jump: the suspension bottoming out on the road, harder for a harder landing */
+function sfxLand(imp) {
+  if (imp > 3) sfxPlay('land', Math.min(1.3, 0.25 + imp / 12), 0.9 + Math.random() * 0.15);
+}
+/* a horn from a traffic car (after you hit it or cut it up close) */
+function sfxHorn(c) {
+  if (!c || !c.alive) return;
+  const k = (c.seed | 0) % 3;
+  sfxAt(['hornA', 'hornB', 'hornC'][k], [0.55, 0.42, 0.38][k] /* levelled: the three takes differ in loudness */, [1, 0.92, 1.06][(c.seed >> 2) % 3 | 0] || 1, c.x, c.z);
+}
+/* the spikes: a tyre bursting and the air going out of it */
+function sfxTyrePop() {
+  if (!SFX.buf.tyrepop) return false;
+  sfxPlay('tyrepop', 1.4, 1);
+  sfxThump(0.45);
+  return true;
+}
+/* a building coming down: concrete and steel falling, over a rumble */
+function sfxCollapse(k) {
+  if (!SFX.buf.collapse) return false;
+  sfxPlay('collapse', 0.6 + 0.6 * k, 0.85 + Math.random() * 0.15);
+  sfxThump(k);
+  musDuck(0.4);
+  return true;
+}
+/* cars going past you: a whoosh timed to the moment of passing (it is started 0.8 s before, as the sound peaks 1.1 s in), louder and higher the faster they go past; and the horns waiting to sound */
+function sfxCars(t, mute) {
+  if (typeof TR == 'undefined' || !TR.cars) return;
+  const dt = Math.min(0.1, Math.max(0, t - (SFX.ct || t)));
+  SFX.ct = t;
+  for (const c of TR.cars) {
+    if (!c.alive) continue;
+    if (c.hornT > 0) {
+      c.hornT -= dt;
+      if (c.hornT <= 0 && !mute) sfxHorn(c);
+    }
+    const rx = c.x - C.x,
+      rz = c.z - C.z,
+      d2 = rx * rx + rz * rz;
+    if (d2 > 3600 || (c.pbT && t - c.pbT < 2.5)) continue;
+    const vx = (c.vx || 0) - C.vx,
+      vz = (c.vz || 0) - C.vz,
+      v2 = vx * vx + vz * vz;
+    if (v2 < 14 * 14) continue;
+    const tca = -(rx * vx + rz * vz) / v2;
+    if (tca < 0.6 || tca > 0.85) continue;
+    const mx = rx + vx * tca,
+      mz = rz + vz * tca,
+      miss = Math.hypot(mx, mz);
+    if (miss > 5.5) continue;
+    c.pbT = t;
+    if (mute) continue;
+    const v = Math.sqrt(v2),
+      side = (mx * Math.cos(C.yaw) + mz * Math.sin(C.yaw)) / Math.max(1, miss);
+    sfxPlay('passby', Math.min(0.8, (v / 50) * (1.4 - miss / 6)), Math.max(0.8, Math.min(1.35, 0.75 + v / 70)), side * 0.7);
+    /* a driver you scream past within a couple of metres leans on the horn now and then */
+    if (c.kind == 0 && miss < 2.6 && v > 22 && Math.random() < 0.35) c.hornT = 0.5 + Math.random() * 0.3;
+  }
 }
 const sfxPick = a => a[Math.floor(Math.random() * a.length)];
 /* a low sub thump (felt more than heard): the weight of a big hit */
@@ -108,7 +205,34 @@ function sfxHit(k) {
   } else sfxPlay(sfxPick(['thud1', 'thud2']), 0.4 + 1.2 * k, r() * 0.9);
 }
 /* every frame, after the synthesised mix: the recorded loops take over (the synth is silenced) */
+/* (batch 107) the effects that play with either engine: the helicopter, gravel, a splash, cars going past and horns */
+function sfxFx(t, mute) {
+  if (!SFX.fx) return;
+  const L = SFX.L,
+    set = (o, v, tc) => {
+      if (o) o.g.gain.setTargetAtTime(v, t, tc || 0.05);
+    },
+    rate = (o, v) => {
+      if (o) o.s.playbackRate.setTargetAtTime(v, t, 0.05);
+    };
+  /* the helicopter (recorded rotor, it was synthesised) */
+  if (L.heli) {
+    if (AU.heliG) AU.heliG.gain.setTargetAtTime(0, t, 0.05);
+    set(L.heli, mute || typeof HELI == 'undefined' ? 0 : Math.max(0, 1 - HELI.near / 350) * 0.7, 0.2);
+  }
+  /* off the asphalt: gravel and dirt under the tyres, with speed */
+  {
+    const off = !mute && C.grounded && !C.onRoad && !(C.wet > 0) ? Math.min(1, C.speed / 22) : 0;
+    set(L.gravel, off * 1.3, 0.08);
+    rate(L.gravel, 0.8 + Math.min(0.5, C.speed / 60));
+  }
+  /* into the water */
+  if (C.wet > 0 && !SFX.wet && !mute) sfxPlay('splash', Math.min(1.2, 0.5 + C.speed / 30), 0.9);
+  SFX.wet = C.wet > 0 ? 1 : 0;
+  sfxCars(t, mute);
+}
 function sfxUpdate(t, rpm, sp, mute) {
+  sfxFx(t, mute);
   if (!SFX.ready) return;
   const L = SFX.L,
     set = (o, v, tc) => {
@@ -125,7 +249,8 @@ function sfxUpdate(t, rpm, sp, mute) {
   /* engine: the four takes cross-faded (equal power) by rpm and pitched to it */
   const f = 55 + rpm * 110,
     thr = IN.thr || IN.auto ? 1 : 0,
-    vE = mute ? 0 : 0.5 + 0.35 * rpm + 0.14 * thr + (C.boosting ? 0.1 : 0);
+    eStart = sfxEngK(t) /* (batch 107) the engine fades in for 1.4 s after it is started */,
+    vE = mute ? 0 : eStart * (0.5 + 0.35 * rpm + 0.14 * thr + (C.boosting ? 0.1 : 0));
   let ws = 0;
   const W = SFX_EC.map(c => {
     const w = Math.exp(-Math.pow((rpm - c) / 0.17, 2));

@@ -16,3 +16,24 @@ Every sound here is **CC0** (public domain, no credit required). They were trimm
 | thud1, thud2 | "Metal impact sounds" https://opengameart.org/content/metal-impact-sounds | bmaczero | CC0 |
 
 The game credits the sources in its pause console anyway.
+
+## Batch 107: sound effects (embedded even while the recorded engine and music are parked)
+
+All from Freesound, each checked on its own page as **CC0** (Creative Commons 0). Trimmed, mixed to mono, high-passed, peak-normalised; loops cross-faded end into start.
+
+| file | what it is in the game | source | author |
+|---|---|---|---|
+| tyrepop | a tyre bursting on a spike strip (a pop, then the air rushing out) | #458398 "Balloon Pop / Christmas cracker / Confetti Cannon" + #457442 "PUNCTURE" | Breviceps, SamuelGremaud |
+| splash | the car going into the sea | #442773 "Big Water Splash" | qubodup |
+| collapse | a building coming down | #703247 "Big falling debris (crash)" + #712918 "building collapse / demolition" | xkeril, greyfeather |
+| heli (loop) | the police helicopter | #187678 "Helicopter Loop.flac" (US government footage, public domain) | qubodup |
+| hornA, hornB, hornC | traffic horns (after you hit a car, or scream past it) | #436589 "Horn 01a - Car_Short_Mini Countryman", #719428 "CarHorn_Takes" | Julien_Matthey, BaggoNotes |
+| passby | a car going past you | #635194 "Car pass by high speed 1" | AMrdjan |
+| gravel (loop) | the tyres off the asphalt | #487827 "Car_Drive_Gravel_01" | BenDrain |
+| land | landing after a jump | #385933 "S019_Landing_Impact_Mono" (a rally car landing on dirt) | Pól |
+| garage | the garage door, in and out | #371852 "J4_Garage_Door" (an electric garage door) | Iamgiorgio |
+| start | the engine being started (when the sound comes on, and driving out of a garage) | #401558 "SFX_Car_Engine_Outside_Start" (BMW 120d) | GiocoSound |
+| cash | the till: money paid or spent | #878619 "Purchase Ka-Ching" | Qvantor |
+| click | menu and console buttons | #467951 "UI Button Click" | benzix2 |
+
+Pages: https://freesound.org/s/<number>/

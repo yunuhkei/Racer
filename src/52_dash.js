@@ -677,7 +677,8 @@ function pauseDraw(c, W_, H_, u) {
     c.font = '600 ' + Math.round(u * 0.14) + 'px ' + UIF;
     c.textAlign = 'center';
     c.fillText(
-      'Sounds: BigSoundBank + OpenGameArt (CC0) · Music: mintodog, congusbongus, joth, Zane Little (CC0)',
+      (SFXB64.v8idle ? 'Sounds: BigSoundBank + OpenGameArt + Freesound (CC0)' : 'Sound effects: Freesound (CC0)') +
+        (MUSB64.length ? ' · Music: mintodog, congusbongus, joth, Zane Little (CC0)' : '') /* (batch 107) names only what is embedded */,
       L.x + L.w / 2,
       L.y + L.h - u * 0.12
     );
@@ -882,6 +883,7 @@ function pauseTap(x, y) {
   }
   if (best) {
     DASH.press[best.id] = performance.now();
+    if (typeof sfxClick == 'function') sfxClick();
     best.act();
     return true;
   }
@@ -929,6 +931,7 @@ function garageEnter() {
   }
   const s = SAFE.at;
   EV.card = null;
+  if (typeof sfxPlay == 'function') sfxPlay('garage', 0.6, 1); /* (batch 107) the door rolls up */
   dashFade(() => {
     garageInto();
     menuOpen();
@@ -937,7 +940,9 @@ function garageEnter() {
   });
 }
 function garageLeave() {
+  if (typeof sfxPlay == 'function') sfxPlay('garage', 0.6, 1.05);
   dashFade(() => {
+    if (typeof sfxStart == 'function') sfxStart(); /* the engine is started to drive out */
     const s = DASH.gFrom && DASH.gFrom.s;
     menuCloseNow();
     garageOut();

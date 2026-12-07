@@ -949,6 +949,7 @@ function mapClamp() {
 function mapDown(id, x, y) {
   for (const b of MAPV.btns) {
     if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+      if (typeof sfxClick == 'function') sfxClick();
       b.act();
       MAPV.g.set(id, {btn: 1});
       return;

@@ -18,9 +18,10 @@ const ECON = {
       localStorage.setItem(this.key, String(Math.round(this.money)));
     } catch (e) {}
   },
-  add(n) {
+  add(n, quiet) {
     this.money = Math.max(0, this.money + n);
     this.save();
+    if (!quiet && Math.abs(n) >= 100 && typeof sfxCash == 'function') sfxCash(); /* (batch 107) the till: paid, or paying */
   },
   price(id) {
     const p = SAFE.price[id];
@@ -58,7 +59,7 @@ const ECON = {
   onBusted() {
     const f = Math.min(10000, Math.round(this.money * 0.08));
     if (f > 0) {
-      this.add(-f);
+      this.add(-f, 1);
       GAME.fine = f;
     }
   },

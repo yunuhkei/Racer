@@ -495,7 +495,7 @@ function spikeCheck() {
       C.bob = -0.06;
       safeToast('TYRES BURST', 2.6);
       if (typeof sparkAt === 'function') sparkAt(C.x, C.y + 0.3, C.z, 0, 0, 18, 6);
-      if (typeof audioBang === 'function') audioBang();
+      if (!(typeof sfxTyrePop == 'function' && sfxTyrePop()) && typeof audioBang === 'function') audioBang();
       s.life = Math.min(s.life, 3);
     }
   }

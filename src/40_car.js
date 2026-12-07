@@ -522,6 +522,7 @@ function carStep(dt) {
           s *= 1 - l;
         } /* bottoming out costs a little more */
         C.hit = Math.max(C.hit, imp * 0.5);
+        if (C.air > 0.25 && typeof sfxLand == 'function') sfxLand(imp);
         if (imp > 6) impactAdd(2, imp, 0, 0, C.x, C.z, 0, 0);
       }
       if (imp > 5) {
