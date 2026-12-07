@@ -583,8 +583,10 @@ function pauseLayout(W_, H_, u) {
     )
   ); /* ('assist' is the auto gas; LANE is lane assist) */
   const ky = L.left.y + L.left.h - u * 0.62,
-    kw = (L.left.w - u * 0.3 * 2) / 3;
-  (EV.run ? ['quit', 'map', 'reset'] : ['garage', 'map', 'reset']).forEach((id, i) =>
+    KK = EV.run ? (EV.run.ev.street ? ['quit', 'map', 'reset'] : ['quit', 'restart', 'map', 'reset']) : ['garage', 'map', 'reset'],
+    kw = (L.left.w - u * 0.3 * (KK.length - 1)) / KK.length;
+  /* RESTART only in an event or a story mission (not a street race: that one starts rolling, next to a racer met on the road) */
+  KK.forEach((id, i) =>
     add(id, L.left.x + i * (kw + u * 0.3), ky, kw, u * 0.6, () => pauseKey(id), {key: 1})
   );
   const kr = Math.min(L.right.w * 0.2, L.right.h * 0.27, u * 0.75);
@@ -626,6 +628,9 @@ function pauseKey(id) {
   if (id == 'quit') {
     pauseClose();
     evQuit();
+  } else if (id == 'restart') {
+    pauseClose();
+    evRestart();
   } else if (id == 'reset') {
     pauseClose();
     IN.respawn = 1;
@@ -794,7 +799,9 @@ function pauseDraw(c, W_, H_, u) {
             ? 'RESET CAR'
             : b.id == 'quit'
               ? 'QUIT EVENT'
-              : b.id == 'mode'
+              : b.id == 'restart'
+                ? 'RESTART'
+                : b.id == 'mode'
                 ? STORY.on
                   ? 'FREE ROAM'
                   : 'STORY'

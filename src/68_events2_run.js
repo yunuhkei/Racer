@@ -550,6 +550,19 @@ function evQuit() {
   safeToast('EVENT ABANDONED', 2);
   if (r.ev.story && typeof storyEvDone == 'function') storyEvDone(r.ev, false, {why: 'QUIT'});
 }
+/* RESTART from the pause console: the same event from its start line again (a story mission stays the story's current job: STORY.curEv is kept, so a win
+   still moves the story on); nothing is recorded for the try you threw away */
+function evRestart() {
+  const r = EV.run;
+  if (!r || r.ev.street) return;
+  COP.on = r.copsWas;
+  navClear();
+  EV.run = null;
+  racerClear();
+  GAME.state = 0;
+  evStart(r.ev);
+  safeToast('RESTART', 1.4);
+}
 function evTick(dt) {
   EV.t += dt;
   const r = EV.run;
