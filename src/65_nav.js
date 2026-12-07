@@ -877,6 +877,44 @@ function navMapOverlay(ctx, pxm, s) {
   if (NAV.wp) flag(NAV.wp, '#38d3ff');
   if (NAV.pend) flag(NAV.pend, '#ffd24a');
 }
+/* TEMPORARY fast travel (the owner asked for it to get around the county quickly while testing): put the car on the road at a map pin, in the nearest lane,
+   facing the way that lane runs, stopped, with the cops called off. Not allowed during a race or on the wreck/busted screen. */
+function navFastTravel(x, z) {
+  if (EV.run) return {ok: false, msg: 'Finish or quit the race first'};
+  if (GAME.state) return {ok: false, msg: 'Not now'};
+  const sn = navSnap(x, z, 80);
+  if (!sn) return {ok: false, msg: 'No road near there'};
+  const la = navLane(sn, sn.x, sn.z);
+  let px = sn.x,
+    pz = sn.z,
+    py = ROADS[sn.ri].Y[sn.i],
+    yaw;
+  if (la) {
+    const e = la.e,
+      u = Math.min(e.n - 2, Math.max(0, la.u)),
+      v = e.closed ? (u + 1) % e.n : u + 1;
+    px = e.X[u];
+    pz = e.Z[u];
+    py = e.Y[u];
+    yaw = Math.atan2(e.X[v] - e.X[u], -(e.Z[v] - e.Z[u]));
+  } else {
+    const t = _tan(ROADS[sn.ri], sn.i);
+    yaw = Math.atan2(t[0], -t[1]);
+  }
+  carPlace(px, pz, yaw, py + 0.5);
+  C.vx = C.vz = 0;
+  C.speed = 0;
+  C.camYaw = yaw;
+  camStep(0, true);
+  IN.thr = IN.brk = IN.hand = IN.nitro = 0;
+  if (COP.w || COP.heat || GAME.wanted) {
+    copClear(true);
+    GAME.wanted = false;
+  }
+  C.flash = 1;
+  navClear();
+  return {ok: true};
+}
 /* ---------------- the touchable world map ---------------- */
 const MAPV = {x: 0, z: 0, k: 1, k0: 1, kMax: 2.6, g: new Map(), mt: 0, btns: [], moved: 0, t0: 0, sx: 0, sy: 0};
 function mapFit(W_, H_) {
@@ -1122,6 +1160,20 @@ function drawWorldMap(c, W_, H_, u) {
     },
     !!NAV.pend
   );
+  add(
+    'FAST TRAVEL',
+    '#3fd0ff',
+    () => {
+      if (!NAV.pend) return;
+      const r = navFastTravel(NAV.pend.x, NAV.pend.z);
+      if (r.ok) {
+        UI.mapOpen = false;
+        MAPV.g.clear();
+        safeToast('FAST TRAVEL', 2);
+      } else NAV.pendMsg = r.msg;
+    },
+    !!NAV.pend
+  );
   mapLegend(c, W_, H_, u);
   mapPopDraw(c, W_, H_, u, b);
   MAPV.btns = b;
@@ -1133,7 +1185,7 @@ function drawWorldMap(c, W_, H_, u) {
       rr(c, q.x, q.y, q.w, q.h, u * 0.14);
       c.fill();
     }
-    c.fillStyle = q.col == '#ff7a1a' ? '#111' : '#fff';
+    c.fillStyle = q.col == '#ff7a1a' || q.col == '#3fd0ff' ? '#111' : '#fff';
     c.textAlign = 'center';
     c.font = '800 ' + Math.round(u * 0.25) + 'px ' + UIF;
     c.fillText(q.label, q.x + q.w / 2, q.y + q.h * 0.66);
@@ -1145,7 +1197,7 @@ function drawWorldMap(c, W_, H_, u) {
     c.font = '800 ' + Math.round(u * 0.26) + 'px ' + UIF;
     c.shadowColor = 'rgba(0,0,0,.8)';
     c.shadowBlur = 5;
-    c.fillText('Pin: ' + fmtLen(d) + ' away (straight line) - tap SET WAYPOINT', W_ * 0.5 - u * 1.2, H_ - u * 0.4);
+    c.fillText('Pin: ' + fmtLen(d) + ' away (straight line) - tap SET WAYPOINT or FAST TRAVEL', W_ * 0.5 - u * 1.2, H_ - u * 0.4);
     c.shadowBlur = 0;
   } else if (NAV.wp && NAV.route) {
     c.textAlign = 'center';
