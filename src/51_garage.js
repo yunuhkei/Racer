@@ -15,7 +15,20 @@ const CAR_PAINTS = [
   _PT([22, 96, 58], 1),
   _PT([196, 22, 32], 0),
   _PT([236, 238, 244], 2, [130, 180, 255]),
-  _PT([64, 66, 70], 3)
+  _PT([64, 66, 70], 3),
+  /* more colours for the STYLE page (53_upg2_style.js); added at the end so the old ones keep their numbers in saves */
+  _PT([120, 190, 240], 0),
+  _PT([96, 40, 150], 1),
+  _PT([250, 120, 180], 2, [255, 220, 120]),
+  _PT([10, 120, 130], 1),
+  _PT([150, 98, 52], 1),
+  _PT([16, 16, 18], 3),
+  _PT([86, 96, 64], 3),
+  _PT([170, 10, 20], 2, [255, 120, 30]),
+  _PT([200, 160, 60], 1),
+  _PT([128, 132, 130], 0),
+  _PT([150, 230, 30], 0),
+  _PT([30, 30, 90], 2, [90, 200, 255])
 ];
 /* FOR NOW EVERY CAR IS UNLOCKED (CAR_ALL_DEFAULT): the game starts with all 30 open. The earning system will switch this off and call carUnlock(id) as cars are earned. */
 const CAR_ALL_DEFAULT = false; /* cars are bought with money; the switch in the menu still opens them all, for testing */
@@ -186,6 +199,7 @@ function menuClose() {
 } /* (out of the garage through the fade) */
 function menuCloseNow() {
   if (!MENU.open) return;
+  styPrevClear(); /* a look only being tried on comes off */
   MENU.garage = null;
   MENU.open = 0;
   if (MENU.prevEnv) envApply(MENU.prevEnv);
@@ -242,7 +256,11 @@ function menuChoose() {
 }
 function menuPaint(k) {
   const id = CAR_ROSTER[MENU.i].id;
-  CAROWN.color[id] = k;
+  if (!styOwned(id, 'p', k)) {
+    safeToast('BUY PAINT IN A GARAGE: STYLE', 2.2);
+    return;
+  } /* paint is bought now (53_upg2_style.js); this row only switches between the ones the car has */
+  styEquip(id, 'p', k);
   carInstall(CAR_ROSTER[MENU.i], carPaintOf(MENU.i));
   CARM.idx = MENU.i;
   carSave();
@@ -298,7 +316,11 @@ function menuLayout(W_, H_, u) {
   L.paintLabel = y;
   y += u * 0.08;
   L.sy = y;
-  for (let k = 0; k < CAR_PAINTS.length; k++) add('paint' + k, x0 + k * (u * 0.385), y, u * 0.34, u * 0.34, () => menuPaint(k));
+  {
+    /* the paints this car has (the factory one and the ones bought on the STYLE page) */ const id = CAR_ROSTER[MENU.i].id;
+    let n = 0;
+    for (let k = 0; k < CAR_PAINTS.length; k++) if (styOwned(id, 'p', k) && n < 16) add('paint' + k, x0 + n++ * (u * 0.385), y, u * 0.34, u * 0.34, () => menuPaint(k));
+  }
   y += u * 0.5;
   {
     const hw2 = (iw - m) / 2;
@@ -311,12 +333,16 @@ function menuLayout(W_, H_, u) {
   y += u * 0.42;
   L.by = y;
   if (MENU.garage) {
-    const bw = (iw - m * 2) / 3;
+    const bw = (iw - m * 3) / 4;
     add('select', x0, y, bw, u * 0.5, () => menuChoose());
     add('upg', x0 + bw + m, y, bw, u * 0.5, () => {
       MENU.tab = 1;
     });
-    add('close', x0 + (bw + m) * 2, y, bw, u * 0.5, () => menuClose());
+    add('style', x0 + (bw + m) * 2, y, bw, u * 0.5, () => {
+      MENU.tab = 2;
+      STY.pick = null;
+    });
+    add('close', x0 + (bw + m) * 3, y, bw, u * 0.5, () => menuClose());
   } /* (UPGRADES, in a garage) */ else {
     const bw = (iw - m) / 2;
     add('select', x0, y, bw, u * 0.5, () => menuChoose());
@@ -328,6 +354,10 @@ function menuLayout(W_, H_, u) {
 function menuDraw(c, W_, H_, u) {
   if (MENU.tab == 1) {
     upgDraw(c, W_, H_, u);
+    return;
+  }
+  if (MENU.tab == 2) {
+    styDraw(c, W_, H_, u);
     return;
   }
   const L = menuLayout(W_, H_, u),
@@ -422,11 +452,12 @@ function menuDraw(c, W_, H_, u) {
   {
     const kk = CAROWN.color[d.id] | 0,
       fn = CAR_FIN_NAME[kk > 0 ? CAR_PAINTS[kk].fin | 0 : d.fin | 0] || 'SOLID';
-    c.fillText('PAINT  \u00b7  ' + fn, x0, L.paintLabel);
+    c.fillText('PAINT  \u00b7  ' + fn + (MENU.garage ? '' : '   (more paint, rims and tyres: STYLE, in a garage)'), x0, L.paintLabel);
   }
   for (let k = 0; k < CAR_PAINTS.length; k++) {
-    const bt = L.b.find(q => q.id == 'paint' + k),
-      pc = CAR_PAINTS[k] || d.paint,
+    const bt = L.b.find(q => q.id == 'paint' + k);
+    if (!bt) continue;
+    const pc = CAR_PAINTS[k] || d.paint,
       sel = (CAROWN.color[d.id] | 0) == k;
     c.fillStyle = 'rgb(' + pc[0] + ',' + pc[1] + ',' + pc[2] + ')';
     c.beginPath();
@@ -461,16 +492,22 @@ function menuDraw(c, W_, H_, u) {
     c.fill();
     c.fillStyle = sel && (own || canB) ? '#111' : '#fff';
     c.font = fs(0.26, 800);
-    c.fillText(sel ? (own ? (cur ? 'DRIVE IT' : 'DRIVE THIS') : canB ? 'BUY' : 'LOCKED') : 'BACK', bt.x + bt.w / 2, bt.y + bt.h * 0.66);
+    const tx = sel ? (own ? (cur ? 'DRIVE IT' : 'DRIVE THIS') : canB ? 'BUY' : 'LOCKED') : 'BACK',
+      tw = c.measureText(tx).width;
+    if (tw > bt.w * 0.9) c.font = fs((0.26 * bt.w * 0.9) / tw, 800);
+    c.fillText(tx, bt.x + bt.w / 2, bt.y + bt.h * 0.66);
   }
-  {
-    const bt = L.b.find(q => q.id == 'upg');
+  for (const id of ['upg', 'style']) {
+    const bt = L.b.find(q => q.id == id);
     if (bt) {
-      const dd = dKey(c, bt.x, bt.y, bt.w, bt.h, u * 0.14, DASH.press.upg && performance.now() - DASH.press.upg < 160);
+      const dd = dKey(c, bt.x, bt.y, bt.w, bt.h, u * 0.14, DASH.press[id] && performance.now() - DASH.press[id] < 160);
       c.fillStyle = own ? DASH.ink : '#6f6c66';
       c.font = fs(0.24, 800);
       c.textAlign = 'center';
-      c.fillText('UPGRADES', bt.x + bt.w / 2, bt.y + bt.h * 0.66 + dd);
+      const tx = id == 'upg' ? 'UPGRADES' : 'STYLE',
+        tw = c.measureText(tx).width;
+      if (tw > bt.w * 0.9) c.font = fs((0.24 * bt.w * 0.9) / tw, 800);
+      c.fillText(tx, bt.x + bt.w / 2, bt.y + bt.h * 0.66 + dd);
     }
   }
   if (!own) {

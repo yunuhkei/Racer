@@ -100,12 +100,16 @@ function upgLayout(W_, H_, u) {
   });
   y += rh * 5 + u * 0.12;
   L.money = y;
-  const bw = (iw - m) / 2,
+  const bw = (iw - m * 2) / 3,
     by = py + ph - m - u * 0.5;
   add('cars', x0, by, bw, u * 0.5, () => {
     MENU.tab = 0;
   });
-  add('close', x0 + bw + m, by, bw, u * 0.5, () => menuClose());
+  add('style', x0 + bw + m, by, bw, u * 0.5, () => {
+    MENU.tab = 2;
+    STY.pick = null;
+  });
+  add('close', x0 + (bw + m) * 2, by, bw, u * 0.5, () => menuClose());
   L.by = by;
   return L;
 }
@@ -201,14 +205,14 @@ function upgDraw(c, W_, H_, u) {
   }
   c.font = dLcd(u * 0.24);
   dLcdText(c, 'YOU HAVE ' + evMoney(ECON.money), L.x0, L.money + u * 0.3, u * 0.24);
-  for (const id of ['cars', 'close']) {
+  for (const id of ['cars', 'style', 'close']) {
     const bt = L.b.find(q => q.id == id),
       pr = DASH.press[id] && performance.now() - DASH.press[id] < 160,
       dd = dKey(c, bt.x, bt.y, bt.w, bt.h, u * 0.12, pr);
     c.textAlign = 'center';
     c.fillStyle = DASH.ink;
     c.font = dFont(u * 0.24, 700);
-    c.fillText(id == 'cars' ? 'CARS & PAINT' : 'BACK', bt.x + bt.w / 2, bt.y + bt.h * 0.66 + dd);
+    c.fillText(id == 'cars' ? 'CARS' : id == 'style' ? 'STYLE' : 'BACK', bt.x + bt.w / 2, bt.y + bt.h * 0.66 + dd);
   }
   c.restore();
 }

@@ -1,6 +1,15 @@
 /* ===== wheels, parts, final assembly (split out of 70_carmesh.js; the build joins the files in name order) ===== */
 /* ---------------- wheels: tyre, rim with spokes, brake disc, caliper; axis along x, the outer face at +x ---------------- */
+/* the player's bought wheel look (53_upg2_style.js), set only while carInstall builds the player's car: a rim design (which also gives a Close Call car the full
+   detail wheel) and a sidewall stripe */
+let CGW_OVR = null;
 function cgWheel(R, w, rimR, spokes, style, rimCol, lo, tread) {
+  const O = CGW_OVR;
+  if (O && O.style) {
+    style = O.style[0];
+    spokes = O.style[1];
+    lo = 0;
+  }
   const mb = new CGB(),
     seg = lo ? (lo == 2 ? 14 : 10) : 32;
   const revolve = (prof, m) => {
@@ -35,6 +44,27 @@ function cgWheel(R, w, rimR, spokes, style, rimCol, lo, tread) {
   };
   const sw = R - rimR,
     h = w / 2;
+  /* the sidewall stripe: a flat ring standing just proud of the outer sidewall */
+  const stripe = x => {
+    if (!O || !O.stripe) return;
+    const r0 = rimR + sw * 0.6,
+      r1 = rimR + sw * 0.74,
+      n = 40,
+      a0 = [],
+      a1 = [];
+    for (let j = 0; j < n; j++) {
+      const a = (j / n) * Math.PI * 2,
+        ca = Math.cos(a),
+        sa = Math.sin(a);
+      a0.push(mb.v(x, ca * r0, sa * r0, 1, 0, 0, CGM.tside));
+      a1.push(mb.v(x, ca * r1, sa * r1, 1, 0, 0, CGM.tside));
+    }
+    for (let j = 0; j < n; j++) {
+      const k = (j + 1) % n;
+      mb.q(a0[j], a1[j], a1[k], a0[k]);
+      mb.q(a0[k], a1[k], a1[j], a0[j]); /* both windings: it shows whichever way the car's culling is set */
+    }
+  };
   if (lo) {
     revolve(
       [
@@ -98,6 +128,7 @@ function cgWheel(R, w, rimR, spokes, style, rimCol, lo, tread) {
         ],
         CGM.rim
       );
+    stripe(h * 0.96);
     mb.rim = rimCol;
     return mb;
   }
@@ -323,6 +354,7 @@ function cgWheel(R, w, rimR, spokes, style, rimCol, lo, tread) {
   const ca = 0.9;
   cgBox(mb, fx - 0.05, Math.cos(ca) * rimR * 0.72, Math.sin(ca) * rimR * 0.72, 0.04, 0.095, 0.065, CGM.caliper, 0);
   cgBox(mb, fx - 0.012, Math.cos(ca) * rimR * 0.72, Math.sin(ca) * rimR * 0.72, 0.012, 0.08, 0.05, CGM.caliper, 0);
+  stripe(h * 1.004);
   mb.rim = rimCol;
   return mb;
 }

@@ -12,6 +12,7 @@ let smokeHead = 0;
 function smokeNew() {
   const s = SMOKE[smokeHead++ % SMOKE.length];
   s.dust = s.gv = 0;
+  s.tc = null;
   return s;
 }
 const SPARK = [];
@@ -91,6 +92,7 @@ function fxUpdate(dt) {
       s.fire = !act;
       s.dark = 0;
       s.k = 0;
+      s.tc = act ? CARM.smoke : null; /* the tyre smoke colour bought on the STYLE page */
     }
   }
   /* racers and cops sliding through a bend: black marks from the rear tyres and a little smoke (only near you) */
@@ -491,6 +493,10 @@ function fxDraw() {
       cr = 0.3;
       cg = 0.28;
       cb = 0.26;
+    } else if (s.tc) {
+      cr = s.tc[0];
+      cg = s.tc[1];
+      cb = s.tc[2];
     } else {
       const dk = s.dark && !s.fire ? 0.25 : 1;
       cr = (s.fire ? 1 : 0.8) * dk;

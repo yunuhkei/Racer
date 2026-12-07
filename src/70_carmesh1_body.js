@@ -23,7 +23,8 @@ const CGM = {
   amber: 17,
   grille: 18,
   gloss: 19,
-  ink: 20
+  ink: 20,
+  tside: 21 /* a coloured stripe on the tyre sidewall (bought in the garage: STYLE, 53_upg2_style.js) */
 };
 /* per material: colour (sRGB bytes) and [metal, roughness, emissive, clear coat] / 255 for the car shader */
 const CGCOL = [
@@ -47,7 +48,8 @@ const CGCOL = [
   [255, 150, 24],
   [30, 30, 32],
   [12, 12, 14],
-  [10, 10, 12]
+  [10, 10, 12],
+  [240, 240, 240]
 ];
 const CGMAT = [
   [140, 66, 0, 255],
@@ -70,7 +72,8 @@ const CGMAT = [
   [0, 60, 150, 0],
   [110, 255, 0, 0],
   [40, 26, 0, 230],
-  [0, 184, 0, 0]
+  [0, 184, 0, 0],
+  [0, 150, 0, 0]
 ];
 class CGB {
   constructor() {

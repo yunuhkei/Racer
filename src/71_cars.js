@@ -61,18 +61,28 @@ function carPaintU(P, paint, paint2, fin, seam) {
 const CAR_FIN0 = new Float32Array(4),
   CAR_SEAM0 = new Float32Array(12);
 function carInstall(def, paint) {
+  /* the look bought on the STYLE page (53_upg2_style.js): rim design and sidewall stripe go into the wheel mesh, the colours below */
+  const st = typeof styleOf == 'function' ? styleOf(def.id) : {};
+  CGW_OVR = st.w || st.t ? {style: st.w, stripe: !!st.t} : null;
+  let B;
+  try {
+    B = def.cc ? ccBuild(def.cc) : cgBuild(def.spec);
+  } finally {
+    CGW_OVR = null;
+  }
   const gl = G.gl,
-    B = def.cc ? ccBuild(def.cc) : cgBuild(def.spec),
     S = B.S; /* a Close Call car (73_ccars.js) or a generated supercar */
+  CARM.smoke = st.s ? [st.s[0] / 255, st.s[1] / 255, st.s[2] / 255] : null;
   for (const m of [CARM.body, ...(CARM.wheels || [])])
     if (m && m.vb) {
       gl.deleteBuffer(m.vb);
       gl.deleteBuffer(m.ib);
     }
-  const rim = def.rim || [190, 194, 200],
-    cal = def.caliper || [205, 28, 28];
+  const rim = st.r || def.rim || [190, 194, 200],
+    cal = st.c || def.caliper || [205, 28, 28],
+    tsd = st.t || CGCOL[CGM.tside];
   const inter = def.interior || CGCOL[CGM.inter],
-    col = m => (m == CGM.paint ? [255, 255, 255] : m == CGM.rim ? rim : m == CGM.caliper ? cal : m == CGM.inter ? inter : CGCOL[m]);
+    col = m => (m == CGM.paint ? [255, 255, 255] : m == CGM.rim ? rim : m == CGM.caliper ? cal : m == CGM.inter ? inter : m == CGM.tside ? tsd : CGCOL[m]);
   CARM.body = _mkMesh(gl, B.body, col);
   CARM.wheels = [
     Object.assign(_mkMesh(gl, B.wheelF, col), {x: S.fz, R: S.rf, lat: S.tf}),
