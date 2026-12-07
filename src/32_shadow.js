@@ -178,7 +178,7 @@ function shdPass() {
       for (const sd of [-1, 1]) {
         const st = w == 0 ? C.steerVis : 0;
         M4.trs(mw, sd * wh.lat, wh.R, wh.x, st, -C.spin, 0, sd * S, S, S);
-        carPose(mf, a, 1);
+        carPose(mf, a, 1, 0, 1);
         M4.mul(mb, mf, mw);
         mesh(wh, mb);
       }

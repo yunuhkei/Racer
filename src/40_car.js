@@ -79,7 +79,7 @@ function carDraw() {
     for (const sd of [-1, 1]) {
       const st = w == 0 ? C.steerVis : 0;
       M4.trs(_mw, sd * wh.lat, wh.R, wh.x, st, -C.spin, 0, sd * S, S, S);
-      /* body transform without its own scale */ carPose(_mf, a, 1, -fdrop);
+      /* body transform without its own scale, and without the hit jolt */ carPose(_mf, a, 1, -fdrop, 1);
       M4.mul(_mb, _mf, _mw);
       drawCarMesh(wh, _mb);
     }

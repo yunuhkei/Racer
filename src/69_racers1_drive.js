@@ -197,6 +197,18 @@ function racerStep(c, dt) {
       if (racerRespot(c)) return;
     }
   }
+  /* (batch 107) NO PROGRESS for 3 s: under 12 m along its route (about 9 mph), however fast it is going. A racer spun out against a guard rail ground along it at ~10 mph (too fast for the stuck check
+     below) or circled its own aim point; it is put back on the route. Not while it is spinning, ambushing or fighting you. */
+  if (R.go && R.done < 0 && c.state == 3) {
+    if (R.pgS == null || R.s > R.pgS + 12 || R.s < R.pgS - 40) {
+      R.pgS = R.s;
+      R.pgT = 0;
+    } else R.pgT += dt;
+    if (R.pgT > 3 && !(c.spinT > 0) && !(R.amb > 0) && !(R.fT > 0)) {
+      R.pgT = 0;
+      if (racerRespot(c)) return;
+    }
+  }
   /* stuck for 5 s (a jam, a pile-up, a wall): it is put back on the route a little further on, on a clear spot */
   if (R.go && R.done < 0) {
     R.still = c.v < 2.5 ? (R.still || 0) + dt : 0;

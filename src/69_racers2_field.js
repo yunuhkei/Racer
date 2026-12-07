@@ -246,6 +246,8 @@ function racerRespot(c, back) {
       R.fi = j;
       R.s = Rt.S[j];
       R.off = R.offT = lat;
+      R.pgS = R.s;
+      R.pgT = 0;
       return true;
     }
   return false;

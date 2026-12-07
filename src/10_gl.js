@@ -278,9 +278,9 @@ const SH = {
     'vec3 rt(vec3 p,float cy,float sy,float cp,float sp,float cr,float sr){float x=p.x*cr-p.y*sr,y=p.x*sr+p.y*cr,z=p.z;float y2=y*cp+z*sp,z2=z*cp-y*sp;return vec3(cy*x+sy*z2,y2,sy*x-cy*z2);}\n' +
     /* dents: up to two per car (centre x,z on the body, depth, radius), the metal near them is pushed in towards the middle of the car and crumpled */
     'float dent(inout vec3 p,vec4 d){if(d.z<=0.)return 0.;vec3 dv=p-vec3(d.x,.62,d.y);float w=exp(-dot(dv,dv)/(d.w*d.w));vec2 dir=-normalize(d.xy+vec2(1e-4));float n=.7+.6*fract(sin(dot(floor(p*9.),vec3(12.9898,78.233,37.719)))*43758.5453);p.xz+=dir*d.z*w*n;p.y-=d.z*w*.22;return w*min(1.,d.z*4.);}\n' +
-    'void main(){vec3 p=aP;float dm=max(dent(p,aI2),max(dent(p,aI3),dent(p,aI4)));\n' +
+    /* (batch 107) the wheels (part 5) are never dented: a dent on a corner crushed the tyre, and the crushed tyre then wobbled round as it turned */
+    'void main(){vec3 p=aP;int idr=int(aN.w*127.+.5);float pt=floor(float(idr)/16.+.01);float dm=pt>4.5?0.:max(dent(p,aI2),max(dent(p,aI3),dent(p,aI4)));\n' +
     /* panels that spring open on a damaged car (flag bits 16 bonnet, 32 boot, 64 right door, 128 left door; the part number rides in the high bits of the material byte) */
-    'int idr=int(aN.w*127.+.5);float pt=floor(float(idr)/16.+.01);\n' +
     'vec3 nn=aN.xyz;if(pt>4.5){float sp=floor(aI1.w/256.+.01)*(6.2831853/4096.);vec4 ax=p.z>(uWA.z+uWB.z)*.5?uWA:uWB;vec3 c0=vec3(p.x<0.?-ax.x:ax.x,ax.y,ax.z);vec3 q0=p-c0;float cs=cos(sp),sn=sin(sp);p=c0+vec3(q0.x,q0.y*cs-q0.z*sn,q0.y*sn+q0.z*cs);nn=vec3(nn.x,nn.y*cs-nn.z*sn,nn.y*sn+nn.z*cs);}\n' +
     'if(pt>.5&&pt<4.5){float bit=pt<1.5?16.:(pt<2.5?32.:(pt<3.5?64.:128.));if(mod(floor(aI1.w/bit+.01),2.)>.5){vec4 h=uHg[int(pt+.01)-1];float a=h.w+sin(uT*(pt<2.5?9.:3.)+aI0.x*.7)*(pt<2.5?.06:.09);float c0=cos(a),s0=sin(a);vec3 q=p;\n' +
     '  if(pt<2.5){float dy=q.y-h.y,dz=q.z-h.z;q.y=h.y+dy*c0+dz*s0;q.z=h.z-dy*s0+dz*c0;}else{float dx=q.x-h.x,dz=q.z-h.z;q.x=h.x+dx*c0+dz*s0;q.z=h.z-dx*s0+dz*c0;}p=q;}}\n' +

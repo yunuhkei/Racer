@@ -27,7 +27,8 @@ const TUM_COM = 0.55,
   TUM_H = 1.22,
   GRAV_T = 9.81;
 /* the matrix of the car's pose (scale sc), interpolated by a between the last two physics steps: the tumble's own matrix, or yaw / pitch / roll */
-function carPose(o, a, sc, dy) {
+/* nj: leave out the hit jolt (C.jr/C.jp): the wheels stay on the road while the body rocks on its springs (batch 107; they rocked with it and dipped into the road) */
+function carPose(o, a, sc, dy, nj) {
   const x = lerp(C.px, C.x, a),
     y = lerp(C.py, C.y, a) + C.bob + (dy || 0),
     z = lerp(C.pz, C.z, a);
@@ -52,8 +53,8 @@ function carPose(o, a, sc, dy) {
     return o;
   }
   const yaw = C.pyaw + angd(C.yaw, C.pyaw) * a,
-    pit = lerp(C.ppitch, C.pitch, a) + (C.jp || 0),
-    rol = lerp(C.proll, C.roll, a) + (C.jr || 0);
+    pit = lerp(C.ppitch, C.pitch, a) + (nj ? 0 : C.jp || 0),
+    rol = lerp(C.proll, C.roll, a) + (nj ? 0 : C.jr || 0);
   return M4.trs(o, x, y, z, -yaw, pit, rol, sc, sc, sc);
 }
 /* R (column-major 3 x 3) times a body vector */
