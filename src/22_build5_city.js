@@ -1697,15 +1697,31 @@ function buildCity() {
       const q = Wd(a, 0);
       pboxR(1, q[0], q[1], 1.25, hw - 0.4, cs, sn, terrainH(q[0], q[1]) + 0.02, terrainH(q[0], q[1]) + 0.05, 46, 50, 58, false, 1);
     } /* the floor */
-    /* two gravel aprons: from the road shoulder to each opening */
-    for (const e of [-1, 1])
-      for (let k = 0; k < 6; k++) {
-        const f = k / 5,
-          a = e * (hl + 2 + f * 9),
-          b = -p.side * (hw + 3) * f * 0 + -p.side * (f * (hw + 5.5)),
-          q = Wd(a, b);
-        pboxR(1, q[0], q[1], 1.6, 2.4, cs, sn, terrainH(q[0], q[1]) + 0.015, terrainH(q[0], q[1]) + 0.04, 88, 86, 80, false, 1);
+    /* (batch 111) the slip road: paved from the edge of the road, round to each opening, with white edge lines (it was two gravel patches) */
+    {
+      repairPath(p);
+      const r = ROADS.find(q => q.id == p.road),
+        li = laneInfo(r.hw, r.style),
+        edge = r.hw - (li.x0 + li.lw * (li.nl - 0.5)),
+        P = p.path,
+        A = (p.pn - 1) * 2;
+      for (let k = 0; k < p.pn - 1; k++) {
+        const a = -A / 2 + k * 2 + 1;
+        if (Math.abs(a) < hl || Math.max(p.sep[k], p.sep[k + 1]) < edge - 2.2) continue;
+        const x0 = P[k * 2],
+          z0 = P[k * 2 + 1],
+          x1 = P[k * 2 + 2],
+          z1 = P[k * 2 + 3],
+          l = Math.hypot(x1 - x0, z1 - z0) || 1,
+          c2 = (x1 - x0) / l,
+          s2 = (z1 - z0) / l,
+          mx = (x0 + x1) / 2,
+          mz = (z0 + z1) / 2,
+          y = terrainH(mx, mz);
+        pboxR(1, mx, mz, l / 2 + 0.35, 2.9, c2, s2, y + 0.015, y + 0.045, 62, 63, 66, false, 1);
+        for (const sd of [-1, 1]) pboxR(1, mx - s2 * sd * 2.7, mz + c2 * sd * 2.7, l / 2 + 0.3, 0.09, c2, s2, y + 0.045, y + 0.06, 225, 225, 215, false, 1);
       }
+    }
     /* the sign: a blue board on a post by the road with a white cross that glows */
     {
       const q = Wd(0, -p.side * (hw + 3.5)),

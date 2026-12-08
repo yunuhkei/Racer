@@ -182,6 +182,77 @@ function repairStep(dt) {
     if (hurt && typeof sparkAt === 'function') for (let k = 0; k < 3; k++) sparkAt(C.x, C.y + 1, C.z, 0, 0, 8, 3);
   }
 }
+/* (batch 111) LANE / ROAD ASSIST THROUGH A REPAIR SHOP: steer out of your lane towards a shop's slip road and the assist takes you along it,
+   through the bay and back into the lane; it lets go when you steer, as on the road. Returns the turn rate it asks for, or null when you are not on a slip road. */
+function repairAssist(af) {
+  let hit = null,
+    hk = 0;
+  for (const p of REPAIRS) {
+    const dx = C.x - p.x,
+      dz = C.z - p.z;
+    if (dx * dx + dz * dz > 48 * 48) continue;
+    repairPath(p);
+    const P = p.path,
+      lock = SAFE.rpLock === p;
+    let bk = 0,
+      bd = 1e9;
+    for (let k = 0; k < p.pn; k++) {
+      const ex = P[k * 2] - C.x,
+        ez = P[k * 2 + 1] - C.z,
+        d2 = ex * ex + ez * ez;
+      if (d2 < bd) {
+        bd = d2;
+        bk = k;
+      }
+    }
+    const d = Math.sqrt(bd),
+      sp = p.sep[bk];
+    if (lock) {
+      if (d > 4 || sp < 0.7) continue;
+    } else {
+      /* taken only when you are heading out of your lane towards the shop: over 0.9 m out of the lane's middle and still moving out at over 0.5 m/s (a car that only runs close to the edge stays on the road) */
+      if (sp < 1.2 || d > sp + 1) continue;
+      const lx = p.lane[bk * 2],
+        lz = p.lane[bk * 2 + 1],
+        ux = (P[bk * 2] - lx) / sp,
+        uz = (P[bk * 2 + 1] - lz) / sp;
+      const ka = Math.max(0, bk - 1),
+        kb = Math.min(p.pn - 1, bk + 1),
+        qx = p.lane[kb * 2] - p.lane[ka * 2],
+        qz = p.lane[kb * 2 + 1] - p.lane[ka * 2 + 1],
+        ql = Math.hypot(qx, qz) || 1,
+        vq = (C.vx * qx + C.vz * qz) / ql; /* moving out relative to the lane, which bends too */
+      if ((C.x - lx) * ux + (C.z - lz) * uz < 0.9 || C.vx * ux + C.vz * uz - (vq * (qx * ux + qz * uz)) / ql < 0.5) continue;
+    }
+    hit = p;
+    hk = bk;
+    break;
+  }
+  if (!hit) {
+    SAFE.rpLock = null;
+    return null;
+  }
+  const P = hit.path,
+    k1 = Math.max(0, hk - 1),
+    k2 = Math.min(hit.pn - 1, hk + 1),
+    tx = P[k2 * 2] - P[k1 * 2],
+    tz = P[k2 * 2 + 1] - P[k1 * 2 + 1],
+    tl = Math.hypot(tx, tz) || 1,
+    al0 = (tx * Math.sin(C.yaw) - tz * Math.cos(C.yaw)) / tl,
+    s = al0 >= 0 ? 1 : -1;
+  if (Math.abs(al0) < 0.55) {
+    SAFE.rpLock = null;
+    return null;
+  } /* only along it, either way (within ~55 degrees) */
+  SAFE.rpLock = hit;
+  const ld = Math.max(8, af * 0.7),
+    kt = clamp(hk + s * Math.round(ld / 2), 0, hit.pn - 1),
+    px = P[kt * 2],
+    pz = P[kt * 2 + 1],
+    al = angd(Math.atan2(px - C.x, -(pz - C.z)), C.yaw),
+    dl = Math.hypot(px - C.x, pz - C.z) || ld;
+  return (2 * af * Math.sin(clamp(al, -0.6, 0.6))) / dl;
+}
 function safeStep(dt) {
   SAFE.t += dt;
   if (SAFE.msgT > 0) SAFE.msgT -= dt;

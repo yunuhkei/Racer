@@ -745,7 +745,12 @@ function carStep(dt) {
     C.laneOn = 0;
     /* LANE ASSIST: with the thumb off the stick the car follows the road and steers to the middle of the nearest lane, yours or an oncoming one (either way along the road);
        steer and it lets go at once; let go again and it settles into whichever lane you are nearest, so a lane change is just a steer across */
-    if (IN.lane && C.onRoad && dr < 0.2 && af > 8 && f > 0 && roadAt(C.x, C.z, C.y) && ROADS[RQ.ri]) {
+    const rpw = (IN.lane || IN.assist) && dr < 0.2 && af > 4 && f > 0 && REPAIRS.length ? repairAssist(af) : null;
+    if (rpw != null) {
+      const fade = PHYS.classic ? 1 - Math.min(1, Math.abs(steer) / 0.22) : 1 - sstep(0.015, 0.05, Math.abs(steer));
+      wt += rpw * fade;
+      C.laneOn = fade > 0.5 ? 1 : 0;
+    } /* (batch 111) on a repair shop's slip road the assist follows it through the bay (63_safe.js) */ else if (IN.lane && C.onRoad && dr < 0.2 && af > 8 && f > 0 && roadAt(C.x, C.z, C.y) && ROADS[RQ.ri]) {
       const sg = angd(Math.atan2(RQ.tx, -RQ.tz), C.yaw),
         s = Math.abs(sg) < Math.PI / 2 ? 1 : -1,
         angT = s > 0 ? Math.atan2(RQ.tx, -RQ.tz) : Math.atan2(-RQ.tx, RQ.tz),

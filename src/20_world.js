@@ -53,7 +53,8 @@ function defineWorld(ring, sh, H) {
     dv: 62,
     gates: [
       [-1, 0, -0.04],
-      [1, 0]
+      [1, 0],
+      [0, -1]
     ]
   });
   const gFre = makeOrganic('fre', TOWN_FRE, 'farm', {
@@ -61,7 +62,8 @@ function defineWorld(ring, sh, H) {
     dv: 60,
     gates: [
       [1, 0],
-      [0, 1]
+      [0, 1],
+      [0, -1]
     ]
   });
   const gBar = makeOrganic('bar', TOWN_BAR, 'desert', {
@@ -78,7 +80,8 @@ function defineWorld(ring, sh, H) {
     dv: 62,
     gates: [
       [0, 1],
-      [1, 0]
+      [1, 0],
+      [-1, 0]
     ]
   });
   const gHar = makeOrganic('har', IND_HAR, 'ind', {
@@ -91,7 +94,11 @@ function defineWorld(ring, sh, H) {
     warp: 9,
     rk: 0.9,
     arm: 0.12,
-    gates: [[0, -1]]
+    gates: [
+      [0, -1],
+      [1, 0],
+      [-1, 0]
+    ]
   });
   const gMoj = makeOrganic('moj', IND_MOJ, 'ind', {
     kind: 'ind',
@@ -106,7 +113,8 @@ function defineWorld(ring, sh, H) {
     gates: [
       [-1, 0],
       [0, -1],
-      [1, 0]
+      [1, 0],
+      [0, 1]
     ]
   });
   /* the three new cities (world 1c): Las Vegas with the Strip down its middle, Sacramento, San Jose */
@@ -122,7 +130,8 @@ function defineWorld(ring, sh, H) {
     ],
     gates: [
       [0, -1],
-      [-1, 0]
+      [-1, 0],
+      [0, 1]
     ]
   });
   const gSac = makeOrganicCity('sac', CITY_SAC, 'cap', {
@@ -151,7 +160,9 @@ function defineWorld(ring, sh, H) {
     ],
     gates: [
       [0, 1],
-      [-1, 0]
+      [-1, 0],
+      [0, -1],
+      [1, 0]
     ]
   });
   /* four towns on the empty highways */
@@ -179,7 +190,8 @@ function defineWorld(ring, sh, H) {
     dv: 66,
     gates: [
       [0, 1],
-      [1, 0]
+      [1, 0],
+      [-1, 0]
     ]
   });
   const gTah = makeOrganic('tah', TOWN_TAH, 'pines', {
@@ -747,6 +759,37 @@ function defineWorld(ring, sh, H) {
       ])
       .concat(tJoin(R_('bisp'), jn(R_('bisp'), 1985, -2700), 1985, -2700).reverse())
   });
+  /* ---------- (batch 111) MORE WAYS INTO THE TOWNS: every town had one or two roads in; each now has at least three. The new roads go where a road would really be built:
+     to the nearest town or highway on a side that had none, joined on a straight stretch at least ~100 m from any other junction. ---------- */
+  const tw = (id, yFrom, to, seed, pts, o) =>
+    buildCurvy(Object.assign({id, hw: 9, lanes: 1, style: 0, yFrom, to, lift: 0.08, smooth: 60, minR: 45, wig: cw(12, 220, seed), pts}, o || {}));
+  /* Fresno north over the hills to Big Pines (the two had no road between them) */
+  tw(
+    'fb1',
+    'frep',
+    'bigp',
+    301,
+    gate(gFre, 0, -1)
+      .concat([
+        [-1450, -2600],
+        [-1150, -2950],
+        [-750, -3180]
+      ])
+      .concat(gateIn(gBig, -1, 0)),
+    {grade: 0.12, wig: cw(18, 260, 301)}
+  );
+  /* Pacifica north to the coast road */
+  tw('pc2', 'pacp', 'cr', 302, gate(gPac, 0, -1).concat(into(cr, -1726, 1220, 0.4, 1)));
+  /* Hesperia west down to the east highway, between the desert-loop turn and Hesperia's own south road */
+  tw('hs3', 'hesp', 'eh', 303, gate(gHes, -1, 0).concat([[2330, -20]]).concat(into(R_('eh'), 2290, 170, 0, -1)));
+  /* San Jose north to the ring and east to Mulholland */
+  tw('sj3', 'sjp', 'ring', 304, gate(gSj, 0, -1).concat(into(ring, -190, -1300, 0.3, 1)), {wig: cw(6, 160, 304)});
+  tw('sj4', 'sjp', 'mh', 305, gate(gSj, 1, 0).concat([[450, -400]]).concat(into(R_('mh'), 616, -82, -0.5, -1)));
+  /* the Harbor: east and west onto the southern highway (it had one road in) */
+  tw('hb2', 'harp', 'sh', 306, gate(gHar, 1, 0).concat([[1700, 2620]]).concat(into(sh, 1840, 2430, 0, 1)), {hw: 8});
+  tw('hb3', 'harp', 'sh', 307, gate(gHar, -1, 0).concat([[820, 2560]]).concat(into(sh, 786, 2377, 0, 1)), {hw: 8});
+  /* Las Vegas south and round to the Mojave works (Las Vegas had two roads, both north and west) */
+  tw('vm1', 'vegp', 'mojp', 308, gate(gVeg, 0, 1).concat([[4050, 2540], [3700, 2580]]).concat(gateIn(gMoj, 0, 1)));
   /* ---------- farms along the farm roads, each with a yard and a field behind it ---------- */
   {
     const FC = [

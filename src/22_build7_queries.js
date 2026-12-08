@@ -50,6 +50,17 @@ function nearRepair(x, z, m) {
       a = dx * p.cs + dz * p.sn,
       b = -dx * p.sn + dz * p.cs;
     if (Math.abs(a) < p.L * 1.7 + m && Math.abs(b) < p.W + m + 4) return true;
+    /* (batch 111) and its slip road, round to the road at each end */
+    if (Math.abs(a) < p.L / 2 + RP_TAPER + m + 6 && Math.abs(b) < 26 + m) {
+      repairPath(p);
+      const P = p.path,
+        r2 = (3.4 + m) * (3.4 + m);
+      for (let k = 0; k < p.pn; k++) {
+        const ex = P[k * 2] - x,
+          ez = P[k * 2 + 1] - z;
+        if (ex * ex + ez * ez < r2) return true;
+      }
+    }
   }
   for (const p of RSTOPS) {
     const dx = x - p.x,

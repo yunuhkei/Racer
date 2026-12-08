@@ -13,7 +13,8 @@
      a rubble mound rises where it stood and the pieces land on it and on each other; a few ground floor corners stay standing as ruins; everything that lands gets a coat of dust;
    - a low dust cloud rolls out from the base as it comes down, small chunks fly from the hit, a heavy crash plays, and it pays a little cash (+$150 a building, more for tall ones);
    - buildings touching the broken part break after it, up to 2.
-   Up to 12 broken buildings at once; after that the one furthest from the car stands up again (it is out of sight by then). Nothing is saved. */
+   Up to 12 broken buildings at once; after that the one furthest from the car stands up again (it is out of sight by then). Nothing is saved.
+   Batch 111: only a bad crash breaks one (nearly head-on, 72 mph for a house), and each stands up again 40 s later once you are away and not looking. */
 const WRECK = {
   D: [] /* per COLO index of a destructible building: its ground height */,
   L: [] /* per COLO index: what it looks like, [cx, cz, hx, hz, y0, y1, r, g, b, wall code, roof height, roof r, g, b] per part (a row of houses has one per house) */,
@@ -65,8 +66,8 @@ function wreckHit(j, vi, sp) {
     top = QH.CO[j * 7 + 6];
   if (gy === undefined || top < gy || wreckDown(j)) return false;
   const h = top - gy,
-    thr = 16 + Math.min(h, 80) * 0.35;
-  if (sp < thr || vi < thr * 0.45) return false;
+    thr = 30 + Math.min(h, 80) * 0.3;
+  if (sp < thr || vi < thr * 0.85) return false; /* (batch 111) only a bad crash: nearly head-on at 72 mph for a house, 87 mph for a 30 m block, 121 mph for a tower (it was 40 / 60 / 100 mph at any angle) */
   wreckFall(j, true, C.x + Math.sin(C.yaw) * 2, C.z - Math.cos(C.yaw) * 2);
   C.shake = 1;
   if (!(typeof sfxCollapse == 'function' && sfxCollapse(1)) && typeof sfxThump == 'function') sfxThump(1);
@@ -478,15 +479,13 @@ function wreckFall(j, main, ix, iz) {
   if (si < 0) {
     let bd = -1;
     WRECK.S.forEach((s, k) => {
-      const d = Math.hypot(s.x - C.x, s.z - C.z);
+      const d = s ? Math.hypot(s.x - C.x, s.z - C.z) : 1e9;
       if (d > bd) {
         bd = d;
         si = k;
       }
     });
-    WRECK.P = WRECK.P.filter(P => P.s !== si);
-    WRECK.bt = -1e9;
-    WRECK.dirty = true;
+    wreckRespawn(si);
   }
   /* what goes with it: what stands inside the broken box; what touches it breaks next */
   const gone = [j];
@@ -656,7 +655,24 @@ function _wLie(P, dt) {
   return false;
 }
 /* each frame: the chained ones that are due, the mounds rising and the pieces falling */
+/* (batch 111) a broken building stands up again 40 s later, once you are 70 m away and not looking at it (the rubble goes, the building is back as it was) */
+function wreckRespawn(si) {
+  WRECK.S[si] = null;
+  WRECK.P = WRECK.P.filter(P => P.s !== si);
+  const o = si * 4;
+  WRECK.B[o] = WRECK.B[o + 1] = 0;
+  WRECK.bt = -1e9;
+  WRECK.dirty = true;
+}
 function wreckUpdate() {
+  for (let si = 0; si < WRECK.S.length; si++) {
+    const s = WRECK.S[si];
+    if (!s || R.time - s.t0 < 40) continue;
+    const dx = s.x - C.x,
+      dz = s.z - C.z,
+      d = Math.hypot(dx, dz);
+    if (d > 70 && (dx * Math.sin(C.yaw) - dz * Math.cos(C.yaw)) / d < 0.3) wreckRespawn(si);
+  }
   for (let k = WRECK.q.length - 1; k >= 0; k--)
     if (R.time >= WRECK.q[k][1]) {
       const [j, , x, z] = WRECK.q[k];

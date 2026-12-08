@@ -15,6 +15,25 @@ const L=require('./rlib.js');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'
       o.fixed=+fixed.toFixed(1);o.hits=IMP.q.slice(-(IMP.n-imp0)||IMP.q.length).filter(q=>IMP.n>imp0&&q.vn>3).length;o.src=IMP.q.slice(-(IMP.n-imp0)).map(q=>q.src+":"+(q.vn||0).toFixed(1)).join(" ");o.end=+(((C.x-p.x)*p.cs+(C.z-p.z)*p.sn)).toFixed(0);out.push(o)}
     return{out,n:REPAIRS.length,minD:Math.min(...REPAIRS.map((p,i)=>Math.min(...REPAIRS.filter((q,j)=>j!=i).map(q=>Math.hypot(p.x-q.x,p.z-q.z)))))}});
   for(const o of R.out)console.log('     '+JSON.stringify(o));
+  /* (batch 111) the slip road and the assist: on the shop's side of the road at 45 mph (and 60 mph) with lane assist on, a short nudge towards the shop and then hands off:
+     the assist takes the car along the slip road, through the bay (repaired) and back into its lane */
+  const AS=await T.ev(()=>{const {C,UI,IN}=RACER;UI.paused=true;IN.assist=true;IN.lane=true;const out=[];
+    for(const p of REPAIRS)for(const v of [20,27]){if(v==27&&+p.id.slice(2)%4)continue;repairPath(p);const r=ROADS.find(q=>q.id==p.road),P=p.path,A=p.L/2+2+RP_TAPER;
+      const sx=P[0],sz=P[1],tx=P[2]-P[0],tz=P[3]-P[1];RACER.carPlace(sx-p.cs*40,sz-p.sn*40,Math.atan2(tx,-tz),p.y+.5);
+      {let bi=0,bd=1e18;for(let i=0;i<r.n;i++){const d=(r.X[i]-C.x)**2+(r.Z[i]-C.z)**2;if(d<bd){bd=d;bi=i}}const t=_tan(r,bi),dir=t[0]*p.cs+t[1]*p.sn>0?1:-1;
+        const li=laneInfo(r.hw,r.style),lo=li.x0+li.lw*(li.nl-.5);RACER.carPlace(r.X[bi]-t[1]*p.side*lo,r.Z[bi]+t[0]*p.side*lo,Math.atan2(t[0]*dir,-t[1]*dir),r.Y[bi]+.3)}
+      dmgReset();DMG.total=4e5;C.flatT=0;C.vx=Math.sin(C.yaw)*v;C.vz=-Math.cos(C.yaw)*v;const imp0=IMP.n,rep0=SAFE.repairs||0;let nud=-1,fixed=-1,maxOff=0,lockT=0;
+      for(let s=0;s<120*9;s++){const a=(C.x-p.x)*p.cs+(C.z-p.z)*p.sn;
+        if(nud<0&&a>-A+2)nud=s;
+        if(nud>=0&&s-nud<60){let bk=0,bd=1e9;for(let k=0;k<p.pn;k++){const d=(P[k*2]-C.x)**2+(P[k*2+1]-C.z)**2;if(d<bd){bd=d;bk=k}}const kt=Math.min(p.pn-1,bk+10);C.steer=clamp(angd(Math.atan2(P[kt*2]-C.x,-(P[kt*2+1]-C.z)),C.yaw)*1.8,-1,1)}else C.steer=0;
+        IN.thr=C.speed<v?1:0;IN.brk=0;RACER.worldStep(1/120);if(SAFE.rpLock===p)lockT+=1/120;
+        if(fixed<0&&(SAFE.repairs||0)>rep0)fixed=s/120;if(a>A+25)break}
+      const a=(C.x-p.x)*p.cs+(C.z-p.z)*p.sn;let bi=0,bd=1e18;for(let i=0;i<r.n;i++){const d=(r.X[i]-C.x)**2+(r.Z[i]-C.z)**2;if(d<bd){bd=d;bi=i}}
+      out.push({id:p.id,v,fixed:+fixed.toFixed(1),hits:IMP.q.slice(-(IMP.n-imp0)||IMP.q.length).filter(q=>IMP.n>imp0&&q.vn>3).length,lockT:+lockT.toFixed(1),past:+(a-A).toFixed(0),fromRoad:+Math.sqrt(bd).toFixed(1),hw:r.hw,onRoad:C.onRoad,mph:Math.round(C.speed*2.237)})}
+    IN.steer=0;C.steer=0;return out});
+  for(const o of AS)console.log('   A '+JSON.stringify(o));
+  ok(AS.every(o=>o.fixed>0&&o.hits==0&&o.lockT>1),'with lane assist, a nudge towards the shop and hands off: the assist takes the slip road through the bay (repaired) without touching a wall, at every shop at 45 mph and some at 60 mph');
+  ok(AS.every(o=>o.past>0&&o.onRoad&&o.fromRoad<o.hw),'and back onto the road past the shop');
   ok(R.n>=10,R.n+' repair shops on the map (at least '+Math.round(R.minD)+' m apart)');
   ok(R.out.every(o=>o.blocked==0),'the bay and its approaches are clear of posts, trees and buildings');
   ok(R.out.every(o=>o.rail==0),'no guard rail between the road and any shop');

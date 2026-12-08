@@ -215,6 +215,7 @@ function flattenGarages() {
 /* DRIVE-THROUGH REPAIR SHOPS: a roofed bay open at both ends, beside a main road out of town, parallel to it: leave the road, drive through, and the car is fixed.
    Picked here (the terrain and the roads are known): every 600 m along the wide roads outside the towns, on whichever side the ground is level with the road for the whole bay and its two
    approaches, away from junctions (120 m), garages (150 m), water, bridges and other asphalt; at least 1.1 km apart. */
+const RP_TAPER = 44; /* (batch 111) the length of each bend of a repair shop's slip road (m) */
 function pickRepairs() {
   REPAIRS.length = 0;
   const L = 17,
@@ -231,9 +232,9 @@ function pickRepairs() {
     ZONES.some(zn => inZone(x, z, zn, 80)) ||
     FIELDS.some(f => inBox(x, z, f.b, 20));
   for (const r of ROADS) {
-    if (r.city || r.hw < 7 || r.n * r.ds < 900) continue;
-    const st = Math.round(600 / r.ds),
-      m = Math.round(60 / r.ds);
+    if (r.city || r.hw < 7 || r.n * r.ds < 650) continue;
+    const st = Math.round(380 / r.ds),
+      m = Math.round(70 / r.ds);
     for (let i = m; i < r.n - m; i += st) {
       if (r.br[i] || r.br[Math.max(0, i - 8)] || r.br[Math.min(r.n - 1, i + 8)]) continue;
       const t = _tan(r, i),
@@ -244,7 +245,7 @@ function pickRepairs() {
         const off = r.hw + RSH + 6.5,
           cx = r.X[i] + nx * sd * off,
           cz = r.Z[i] + nz * sd * off;
-        if (built(cx, cz) || !far(cx, cz, 1100)) continue;
+        if (built(cx, cz) || !far(cx, cz, 720)) continue; /* (batch 111) one every ~720 m of open road, not every 1100 m: about twice as many */
         let okk = true;
         for (let a = -1.6; a <= 1.6 && okk; a += 0.4)
           for (const b of [-1, -0.3, 0.3, 1]) {
@@ -256,11 +257,11 @@ function pickRepairs() {
               break;
             }
           }
-        /* the way in and out: level from the road's edge to each opening (no drop off an embankment) */
+        /* the way in and out: level along the slip road from the road's edge to each opening (no drop off an embankment) */
         for (const e of [-1, 1])
           for (let f = 0; f <= 1 && okk; f += 0.1) {
-            const a = e * (L * 0.5 + 3 + 12 * (1 - f)),
-              b = -(off - r.hw - RSH) * (1 - f) - W2 * 0.2 * f,
+            const a = e * (L * 0.5 + 2 + RP_TAPER * f),
+              b = -(off - r.hw) * sstep(0, 1, f),
               px = cx + t[0] * a + nx * sd * b,
               pz = cz + t[1] * a + nz * sd * b,
               h = terrainH(px, pz);
@@ -269,11 +270,48 @@ function pickRepairs() {
         if (!okk) continue;
         for (let a = -1; a <= 1 && okk; a += 0.25) if (otherAsphalt(cx + t[0] * a * L, cz + t[1] * a * L, r, y, 4)) okk = false;
         if (!okk) continue;
-        REPAIRS.push({id: 'rp' + REPAIRS.length, x: cx, z: cz, cs: t[0], sn: t[1], side: sd, road: r.id, y, L, W: W2});
+        REPAIRS.push({id: 'rp' + REPAIRS.length, x: cx, z: cz, cs: t[0], sn: t[1], side: sd, road: r.id, ri: i, y, L, W: W2});
         break;
       }
     }
   }
+}
+/* (batch 111) THE SLIP ROAD through a repair shop: it leaves the road's lane nearest the shop, bends out to the bay, runs straight through it and bends back into the same lane.
+   path: x, z pairs every 2 m along the road; lane: that lane's middle beside each; sep: how far apart the two are (0 where the slip road is still the lane). The assist follows it (40_car.js), the builder paves it. */
+function repairPath(p) {
+  if (p.path) return p;
+  const r = ROADS.find(q => q.id == p.road),
+    hl = p.L / 2,
+    A = hl + 2 + RP_TAPER,
+    li = laneInfo(r.hw, r.style),
+    lo = li.x0 + li.lw * (li.nl - 0.5),
+    nP = Math.round(A) + 1,
+    P = new Float32Array(nP * 4),
+    Q = new Float32Array(nP * 4),
+    sep = new Float32Array(nP * 2);
+  let k = 0;
+  for (let a = -A; a <= A + 0.01; a += 2, k++) {
+    const j = clamp(Math.round(p.ri + a / r.ds), 0, r.n - 1),
+      t = _tan(r, j),
+      lx = r.X[j] - t[1] * p.side * lo,
+      lz = r.Z[j] + t[0] * p.side * lo,
+      bx = p.x + p.cs * a,
+      bz = p.z + p.sn * a,
+      w = Math.abs(a) <= hl + 2 ? 1 : 1 - sstep(0, 1, (Math.abs(a) - hl - 2) / RP_TAPER),
+      x = lx + (bx - lx) * w,
+      z = lz + (bz - lz) * w;
+    P[k * 2] = x;
+    P[k * 2 + 1] = z;
+    Q[k * 2] = lx;
+    Q[k * 2 + 1] = lz;
+    sep[k] = Math.hypot(x - lx, z - lz);
+  }
+  p.path = P.subarray(0, k * 2);
+  p.lane = Q.subarray(0, k * 2);
+  p.sep = sep.subarray(0, k);
+  p.pn = k;
+  p.rA = A + 4;
+  return p;
 }
 /* ROADSIDE STOPS: something every 650 m along the long roads outside the towns, where the land beside the road is level: a gas station, a diner, a motel or a few houses,
    set back from the road on a gravel lot, with a sign you can see from far away. Away from towns (450 m), junctions, garages, repair shops, farms and each other. */
