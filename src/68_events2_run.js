@@ -730,6 +730,7 @@ function evTick(dt) {
 function evTakedown(c) {
   const r = EV.run;
   if (!r || r.t < 0 || c.kind !== 2) return;
+  if (typeof sfxTakedown == 'function' && AU.ready && (r.ev.type == 'death' || r.ev.type == 'rage')) sfxTakedown(c);
   if (r.ev.type == 'death') {
     r.wrecks++;
     r.pop = 1.2;
@@ -751,6 +752,7 @@ function evFinishFail(why) {
   racerClear();
   copClear(true);
   EV.card = evResultCard(r.ev, false, why);
+  if (typeof sfxJingle == 'function' && AU.ready) sfxJingle(false);
   if (r.ev.story && typeof storyEvDone == 'function') storyEvDone(r.ev, false, {why});
 }
 function evPlace(r) {
@@ -829,7 +831,8 @@ function evFinish(ok) {
   rec.n = (rec.n | 0) + 1;
   evSave();
   if (pay > 0) ECON.add(pay);
-  evBeep(990, 0.3);
+  if (typeof sfxJingle == 'function' && AU.ready) sfxJingle(medal > 0 || (ok && ev.type == 'escape')); /* (batch 112) a jingle: up for a medal, down without one */
+  else evBeep(990, 0.3);
   if (ev.street) {
     delete EV.rec.street;
     evSave();

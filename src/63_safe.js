@@ -331,6 +331,7 @@ function gameWrecked() {
   gameEnd(1, EV.run && (C.t - (C.hitByT ?? -9) < 2.5 || (CC.tdn && C.t - (CC.crashT ?? -99) < 12)) ? 'TAKEN DOWN' : 'WRECKED');
 } /* a racer put you out: say so */
 function gameBusted() {
+  if (typeof sfxJingle == 'function' && AU.ready) sfxJingle(false);
   gameEnd(2, 'BUSTED');
 }
 function gameStep(dt) {

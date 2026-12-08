@@ -230,8 +230,10 @@ const IN = {
 }; /* lane: LANE ASSIST (the game turns it on at start, the tests leave it off) */
 /* impacts: everything the car hits (src 0 a building/pole/tree, 1 a steep bank, 2 a hard landing, 3 traffic) is recorded with its energy for the damage system.
    E = energy lost in the crash in joules (1/2 m v^2 style: for a wall 1/2 m_player (1-e^2) vn^2, for a car 1/2 mu (1-e^2) vn^2 with mu the reduced mass), zone 0 front 1 rear 2 left 3 right (-1 unknown/underside) */
-const IMP = {q: [], n: 0, total: 0, last: null, max: 24};
+const IMP = {q: [], n: 0, total: 0, last: null, max: 24, nk: 0};
 function impactAdd(src, vn, E, mass, x, z, nx, nz) {
+  const kind = IMP.nk | 0; /* (batch 112) what was hit, for its sound: 0 a wall or building, 1 a pole, 2 a pillar */
+  IMP.nk = 0;
   if (C.shield > 0) return; /* (the spawn shield: no damage) */
   if (E <= 0) E = 0.5 * 1400 * (1 - 0.22 * 0.22) * vn * vn;
   if (src != 2) crashImpact(E, src);
@@ -242,7 +244,7 @@ function impactAdd(src, vn, E, mass, x, z, nx, nz) {
     lz = dx * fx + dz * fz,
     lx = dx * Math.cos(C.yaw) + dz * Math.sin(C.yaw);
   const zone = src == 2 ? -1 : Math.abs(lz) / 2.2 > Math.abs(lx) / 0.95 ? (lz > 0 ? 0 : 1) : lx > 0 ? 3 : 2;
-  const r = {t: C.t, src, vn, E, mass, x, z, nx, nz, zone};
+  const r = {t: C.t, src, vn, E, mass, x, z, nx, nz, zone, kind};
   IMP.last = r;
   IMP.n++;
   IMP.total += E;
@@ -1123,7 +1125,10 @@ function collide(fx, fz) {
             }
             C.hit = Math.max(C.hit, -vn);
             C.shake = Math.min(1, C.shake + -vn * 0.04);
-            if (-vn > 1.2) impactAdd(0, -vn, 0, 0, cx, cz, nx, nz);
+            if (-vn > 1.2) {
+              IMP.nk = k >= QH.nR && k < QH.nR + QH.nC ? (QH.CC[(k - QH.nR) * 5 + 2] < 0.8 ? 1 : 2) : 0;
+              impactAdd(0, -vn, 0, 0, cx, cz, nx, nz);
+            }
             /* a glancing hit turns the nose along the wall */ if (PHYS.classic) {
               const tx = -nz,
                 tz = nx,

@@ -986,7 +986,7 @@ function audioStart() {
 function audioBang(k) {
   if (!AU.ready) return;
   k = k == null ? 1 : Math.max(0.15, Math.min(1, k));
-  if (typeof SFX != 'undefined' && SFX.ready) {
+  if (typeof SFX != 'undefined' && (SFX.ready || SFX.buf.crashA)) {
     sfxHit(k);
     return;
   }

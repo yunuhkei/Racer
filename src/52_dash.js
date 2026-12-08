@@ -561,7 +561,7 @@ function pauseLayout(W_, H_, u) {
   const dr = Math.min(L.left.h * 0.36, u * 1.05);
   add('drive', L.left.x, L.left.y + u * 0.05, dr * 2, dr * 2, () => pauseClose(), {round: dr});
   const rx0 = L.left.x + dr * 2 + u * 0.2,
-    RK = ['fps', 'assist', 'lane', 'arrows', 'units', 'diff'].concat(MUSB64.length ? ['music'] : []),
+    RK = ['fps', 'assist', 'lane', 'arrows', 'units', 'diff'].concat(['music']),
     rw = (L.left.x + L.left.w - rx0) / RK.length;
   RK.forEach((id, i) =>
     add(
@@ -670,15 +670,15 @@ function pauseDraw(c, W_, H_, u) {
     Lc.y + Lc.h * 0.7,
     u * 0.44
   );
-  /* (batch 54/55) sound and music credits (all CC0; credited anyway) */ if (MUSB64.length || Object.keys(SFXB64).length) {
+  /* (batch 54/55) sound and music credits (all CC0; credited anyway) */ if (MUSL.length || Object.keys(SFXB64).length) {
     c.save();
     c.globalAlpha = 0.55 * L.p;
     c.fillStyle = '#cfe9f5';
     c.font = '600 ' + Math.round(u * 0.14) + 'px ' + UIF;
     c.textAlign = 'center';
     c.fillText(
-      (SFXB64.v8idle ? 'Sounds: BigSoundBank + OpenGameArt + Freesound (CC0)' : 'Sound effects: Freesound (CC0)') +
-        (MUSB64.length ? ' · Music: mintodog, congusbongus, joth, Zane Little (CC0)' : '') /* (batch 107) names only what is embedded */,
+      'Sounds: Freesound + BigSoundBank + OpenGameArt (CC0)' +
+        ' · Music: MintoDog, OwlishMedia, Samza, Sudocolon, OOG37, congusbongus, joth, Zane Little (CC0)',
       L.x + L.w / 2,
       L.y + L.h - u * 0.12
     );

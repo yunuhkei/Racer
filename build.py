@@ -13,7 +13,7 @@ assert '</script' not in js
 import subprocess,shutil
 _ter=os.path.join(here,'node_modules','.bin','terser')
 if not os.environ.get('RACER_NOMIN') and os.path.exists(_ter):
-  _MK={'/*TEXB64*/':'__TEXB64__:0','/*SFXB64*/':'__SFXB64__:0','/*VOXB64*/':'__VOXB64__:0','/*MUSB64*/':'"__MUSB64__"','/*SAVE0*/':'__SAVE0__:0'}   # the data markers survive minifying as sentinels, then go back
+  _MK={'/*TEXB64*/':'__TEXB64__:0','/*SFXB64*/':'__SFXB64__:0','/*VOXB64*/':'__VOXB64__:0','/*SAVE0*/':'__SAVE0__:0'}   # the data markers survive minifying as sentinels, then go back
   for _a,_b in _MK.items():js=js.replace(_a,_b)
   _r=subprocess.run([_ter,'--compress','passes=2','--mangle','--comments','false','--ecma','2020'],input=js.encode('utf-8'),capture_output=True)
   if _r.returncode==0 and len(_r.stdout)>1000:
@@ -44,6 +44,8 @@ REC_AUDIO=False
 sd=os.path.join(here,'assets','sfx');sfx=[]
 # (batch 107) the owner asked for sound effects for the things that had none: these are embedded even with REC_AUDIO off (the synthesised engine, wind, tyres, siren and crashes stay)
 FX107={'tyrepop','splash','collapse','heli','hornA','hornB','hornC','passby','gravel','land','garage','start','cash','click'}
+# (batch 112) the owner asked for more sounds (drifting, crashing, boosting and the rest): recorded crashes, hits, glass, metal, debris, tyre squeal, nitro (the engine and wind stay synthesised)
+FX107|={'crashA','crashB','crashC','crashD','crashE','crashF','hitA','hitB','hitC','hitD','hitE','glassA','glassB','thud1','thud2','scr1','scr2','scr3','clangA','clangB','clangC','rubble','scrapfall','concrete','chirp','squeal','nitro','boost','whoosh'}
 if os.path.isdir(sd):
   for fn in sorted(os.listdir(sd)):
     if (REC_AUDIO or fn.rsplit('.',1)[0] in FX107) and (fn.endswith('.wav') or fn.endswith('.mp3')):sfx.append("%s:'%s'"%(fn.rsplit('.',1)[0],base64.b64encode(open(os.path.join(sd,fn),'rb').read()).decode()))
@@ -59,12 +61,7 @@ if os.path.isdir(vd):
   for fn in sorted(os.listdir(vd)):
     if fn.endswith('.mp3'):vox.append("%s:'%s'"%(fn[:-4],base64.b64encode(open(os.path.join(vd,fn),'rb').read()).decode()))
 if '/*VOXB64*/' in js:js=js.replace('/*VOXB64*/',','.join(vox))
-# (batch 55) music (CC0, OpenGameArt; see assets/music/CREDITS.md): assets/music/*.mp3 become base64 strings in MUSB64 (played as streamed <audio>, not decoded)
-md=os.path.join(here,'assets','music');mus=[]
-if REC_AUDIO and os.path.isdir(md):
-  for fn in sorted(os.listdir(md)):
-    if fn.endswith('.mp3'):mus.append("'%s'"%base64.b64encode(open(os.path.join(md,fn),'rb').read()).decode())
-if '/*MUSB64*/' in js:js=js.replace('/*MUSB64*/',','.join(mus))
+# (batch 112) music (CC0, OpenGameArt; see assets/music/CREDITS.md) is no longer embedded: assets/music/*.mp3 are published beside the page and fetched as they are needed (49_sfx.js MUSL)
 assert '/*TEXB64*/' in js
 js=js.replace('/*TEXB64*/',','.join(tex))
 # (batch 57/60) the loading screens: assets/load/ls1-20.jpg (in-engine action shots) go into the template as data URIs

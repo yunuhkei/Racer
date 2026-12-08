@@ -605,7 +605,7 @@ function lampHit(j, nx, nz) {
   C.bob = Math.min(C.bob, -0.04);
   /* knocking a pole down does no damage to your car */ if (typeof sparkAt === 'function')
     sparkAt(L[0], L[2] + 0.6, L[1], C.vx * 0.05, C.vz * 0.05, 10, 5);
-  if (typeof audioBang === 'function') audioBang(0.5);
+  if (!(typeof sfxClang == 'function' && AU.ready && sfxClang(v0)) && typeof audioBang === 'function') audioBang(0.5);
   return true;
 }
 function lampRestore(q) {
