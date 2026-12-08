@@ -287,6 +287,7 @@ function evBuild(d) {
       const S = (R.len * k) / n;
       let j = 0;
       while (j < R.n - 2 && R.S[j + 1] < S) j++;
+      if (k < n) j = evGateIdx(R, S, j);
       const a = Math.min(R.n - 2, j),
         x = R.pts[a * 3],
         y = R.pts[a * 3 + 1],
@@ -658,10 +659,10 @@ function evTick(dt) {
     r.rd = Math.sqrt(bd);
   }
   if (ev.type == 'race' || ev.type == 'death') {
-    const p = ev.cps[r.cp],
-      R = Math.max(14, (ROADS[navSnap(p.x, p.z, 40)?.ri] || {hw: 9}).hw + 5);
-    /* through the gate, or past it along the route (a corner cut wide of a narrow gate still counts) */
-    if ((Math.hypot(C.x - p.x, C.z - p.z) < R && Math.abs(C.y - p.y) < 6) || (p.S != null && r.ps >= p.S + 2 && r.rd < 30)) {
+    const p = ev.cps[r.cp];
+    /* (batch 116) THROUGH the gate: the owner could skip a whole race by cutting across to the end. Now the car has to pass within the road's width plus 2 m of the
+       checkpoint (the road and about 10 feet either side of it); it is checked along the line the car moved this frame, so no speed is too fast to register */
+    if (evThroughGate(r, p)) {
       r.cp++;
       if (r.cp >= ev.cps.length) {
         evFinish(true);
@@ -677,10 +678,10 @@ function evTick(dt) {
       r.gt -= 0.1;
       r.ghost.push(+C.x.toFixed(1), +C.y.toFixed(2), +C.z.toFixed(1), +C.yaw.toFixed(3));
     }
-    const p = ev.cps[r.cp],
-      R = Math.max(14, (ROADS[navSnap(p.x, p.z, 40)?.ri] || {hw: 9}).hw + 5);
-    /* through the gate, or past it along the route (a corner cut wide of a narrow gate still counts) */
-    if ((Math.hypot(C.x - p.x, C.z - p.z) < R && Math.abs(C.y - p.y) < 6) || (p.S != null && r.ps >= p.S + 2 && r.rd < 30)) {
+    const p = ev.cps[r.cp];
+    /* (batch 116) THROUGH the gate: the owner could skip a whole race by cutting across to the end. Now the car has to pass within the road's width plus 2 m of the
+       checkpoint (the road and about 10 feet either side of it); it is checked along the line the car moved this frame, so no speed is too fast to register */
+    if (evThroughGate(r, p)) {
       r.cp++;
       if (r.cp >= ev.cps.length) {
         evFinish(true);
@@ -758,6 +759,38 @@ function evFinishFail(why) {
 function evPlace(r) {
   return 1 + r.racers.filter(c => c.race && c.race.done >= 0 && !c.race.ally).length;
 } /* a racer on your side (Jules in the finale) does not beat you */
+/* (batch 116) the gates are strict (you have to drive through them), so each one stands on a straight bit of road, not in the middle of a turn at a junction: the route
+   point nearest distance S (j is the plain one) within 100 m where the route has run straight for 40 m and goes on straight for 20 m, on a road */
+function evGateIdx(R, S, j) {
+  const ok = q => {
+    if (q < 2 || q > R.n - 3) return false;
+    let b = q,
+      c = q;
+    while (b > 0 && R.S[q] - R.S[b] < 40) b--; /* (40 m straight before it: out of a corner and lined up) */
+    while (c < R.n - 1 && R.S[c] - R.S[q] < 20) c++;
+    const h1 = Math.atan2(R.pts[q * 3] - R.pts[b * 3], R.pts[q * 3 + 2] - R.pts[b * 3 + 2]),
+      h2 = Math.atan2(R.pts[c * 3] - R.pts[q * 3], R.pts[c * 3 + 2] - R.pts[q * 3 + 2]);
+    if (Math.abs(angd(h2, h1)) > 0.12) return false;
+    const sn = navSnap(R.pts[q * 3], R.pts[q * 3 + 2], 14);
+    return !!sn && sn.d < ROADS[sn.ri].hw + 1;
+  };
+  for (let dq = 0; dq < 60; dq++) for (const q of [j + dq, j - dq]) if (q >= 0 && q < R.n && Math.abs(R.S[q] - S) < 100 && ok(q)) return q;
+  return j;
+}
+/* (batch 116) has the car passed through checkpoint p since the last frame: the checkpoint is within the road's half width + 3.5 m of the line from where the car was to where it is */
+function evThroughGate(r, p) {
+  if (p.R == null) p.R = Math.max(9, (ROADS[navSnap(p.x, p.z, 40)?.ri] || {hw: 7}).hw + 3.5);
+  const x0 = r.gx == null ? C.x : r.gx,
+    z0 = r.gz == null ? C.z : r.gz,
+    ex = C.x - x0,
+    ez = C.z - z0,
+    l2 = ex * ex + ez * ez;
+  r.gx = C.x;
+  r.gz = C.z;
+  let t = l2 > 1e-6 && l2 < 3600 ? ((p.x - x0) * ex + (p.z - z0) * ez) / l2 : 1; /* (a respawn jumps: only where it lands counts) */
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  return Math.hypot(x0 + ex * t - p.x, z0 + ez * t - p.z) < p.R && Math.abs(C.y - p.y) < 6;
+}
 function evFinish(ok) {
   const r = EV.run,
     ev = r.ev;

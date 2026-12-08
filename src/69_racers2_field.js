@@ -378,6 +378,7 @@ function racerStreetStart(c, Rp, Rr, name, prize) {
     const S = (Rp.len * k) / n;
     let j = 0;
     while (j < Rp.n - 2 && Rp.S[j + 1] < S) j++;
+    if (k < n && typeof evGateIdx == 'function') j = Math.min(Rp.n - 2, evGateIdx(Rp, S, j)); /* (batch 116) on a straight bit of road (the gates are strict now) */
     const x = Rp.pts[j * 3],
       y = Rp.pts[j * 3 + 1],
       z = Rp.pts[j * 3 + 2],

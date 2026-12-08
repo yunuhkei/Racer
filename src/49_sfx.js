@@ -224,9 +224,9 @@ function sfxPlay(name, vol, rate, out, dl, lp) {
   s.start(dl ? x.currentTime + dl : 0);
 }
 /* a sound from a place in the world: from there (its own panner: full level within 10 m, half at about 20 m) */
-function sfxAt(name, vol, rate, x, z, y, dl, lp) {
+function sfxAt(name, vol, rate, x, z, y, dl, lp, ref) {
   if (!AU.ready || Math.hypot(x - C.x, z - C.z) > 400) return;
-  const p = sfxPanner(AU.ctx, 10, 1);
+  const p = sfxPanner(AU.ctx, ref || 10, 1);
   sfxPos(p, x, y == null ? C.y + 1 : y, z);
   p.connect(AU.master);
   sfxPlay(name, vol, rate, p, dl, lp);
@@ -266,15 +266,26 @@ function sfxTyrePop() {
   sfxThump(0.45);
   return true;
 }
-/* a building coming down: concrete and steel falling, over a rumble, from the building */
-function sfxCollapse(k, x, z) {
+/* a building coming down: concrete and steel falling, over a rumble, from the building (a big thing: loud from further off). dl: after a delay (it has to start falling) */
+function sfxCollapse(k, x, z, dl) {
   if (!SFX.buf.collapse) return false;
-  const at = (n, v, r, dl) => (x != null ? sfxAt(n, v, r, x, z, C.y + 6, dl) : sfxPlay(n, v, r, null, dl));
-  at('collapse', 0.6 + 0.5 * k, 0.85 + Math.random() * 0.15);
+  dl = dl || 0;
+  const at = (n, v, r, d) => (x != null ? sfxAt(n, v, r, x, z, C.y + 6, d + dl, 0, 28) : sfxPlay(n, v, r, null, d + dl));
+  at('collapse', 0.6 + 0.5 * k, 0.85 + Math.random() * 0.15, 0);
   if (SFX.buf.rubble) at('rubble', 0.4 + 0.4 * k, 0.8 + Math.random() * 0.1, 0.35);
   sfxThump(k, x, z);
   musDuck(0.4);
   return true;
+}
+/* (batch 116) a piece of a falling building hitting the ground (44_wreck.js): a crunch of concrete or rubble and a thump from where it lands, harder for a faster fall;
+   at most a few a second, so a whole building coming down rumbles all the way down instead of going quiet after the first hit */
+function sfxDebris(x, y, z, k) {
+  if (!AU.ready || !SFX.buf.rubble) return;
+  const t = AU.ctx.currentTime;
+  if (t - (SFX.dbT || -9) < 0.14) return;
+  SFX.dbT = t;
+  sfxAt(Math.random() < 0.5 ? 'rubble' : 'concrete', 0.25 + 0.55 * k, 0.75 + Math.random() * 0.35, x, z, y, 0, 900 + 2500 * k, 22);
+  if (k > 0.4 && Math.random() < 0.5) sfxThump(0.35 + 0.4 * k, x, z);
 }
 /* cars going past you: a whoosh from the spot where they pass, timed to the moment of passing (it is started 0.8 s before, as the sound peaks 1.1 s in), louder the faster they go past; and the horns waiting to sound */
 function sfxCars(t, mute) {
@@ -641,10 +652,24 @@ function musStart(x) {
   try {
     const el = (MUS.el = new Audio());
     el.preload = 'auto';
-    el.addEventListener('ended', () => musPlay(MUS.mood || musMood()));
+    el.addEventListener('ended', () => MUS.cur >= 0 && musPlay(MUS.mood || musMood()));
     el.addEventListener('error', () => {
+      if (MUS.unlock) return;
       if (++MUS.fails < 6) setTimeout(() => musPlay(MUS.mood || musMood()), 1500);
     });
+    /* (batch 116) PHONES: a phone only lets a page start a sound element from a tap. The first track arrives later (it is fetched), so the element is started right now,
+       inside the tap that turned the sound on, with a moment of silence; after that the phone lets it play anything. And any later tap starts it again if it is
+       meant to be playing and the phone stopped it (a call, the app in the background). */
+    MUS.unlock = 1;
+    el.src = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQgAAAAAAAAAAAAAAA==';
+    const pu = el.play();
+    if (pu && pu.then) pu.then(() => (MUS.unlock = 0), () => (MUS.unlock = 0));
+    else MUS.unlock = 0;
+    const kick = () => {
+      if (x.state == 'suspended' && x.resume) x.resume().catch(() => {});
+      if (MUS.on && MUS.el && MUS.cur >= 0 && MUS.el.paused && !document.hidden) MUS.el.play().catch(() => {});
+    };
+    for (const ev of ['touchend', 'click', 'keydown']) window.addEventListener(ev, kick, true);
     try {
       const src = x.createMediaElementSource(el);
       MUS.g = x.createGain();

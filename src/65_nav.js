@@ -418,9 +418,10 @@ function navFx(quad, sprite, time) {
         p = Rt.pts,
         n = Rt.n,
         i0 = Math.max(0, (r.fi | 0) - 1),
-        maxS = Rt.S[i0] + 450;
+        LA = Math.min(1100, Math.max(450, C.speed * 9)) /* (batch 116) how far ahead it is shown: 9 seconds at your speed (it popped up late at 200 mph) */,
+        maxS = Rt.S[i0] + LA;
       let nq = 0;
-      for (let i = i0; i < n - 1 && Rt.S[i] < maxS && nq < 70; i++, nq++) {
+      for (let i = i0; i < n - 1 && Rt.S[i] < maxS && nq < 220; i++, nq++) {
         const x0 = p[i * 3],
           y0 = p[i * 3 + 1] + 0.12,
           z0 = p[i * 3 + 2],
@@ -432,14 +433,15 @@ function navFx(quad, sprite, time) {
           l = Math.hypot(dx, dz) || 1,
           nx = (-dz / l) * 2.2,
           nz = (dx / l) * 2.2,
-          fd = Math.min(1, (maxS - Rt.S[i]) / 200);
+          fd = Math.min(1, (maxS - Rt.S[i]) / 150);
         quad(x0 - nx, y0, z0 - nz, x0 + nx, y0, z0 + nz, x1 + nx, y1, z1 + nz, x1 - nx, y1, z1 - nz, 0.2, 1, 0.4, 0.62 * fd);
       }
       /* chevrons: one every 14 m, sliding forwards */
       const s0 = Rt.S[i0],
-        ph = (EV.t * 30) % 12;
+        ph = (EV.t * 30) % 12,
+        CL = LA * 0.8;
       let k = i0;
-      for (let sc = s0 + 4 + ph; sc < s0 + 340; sc += 12) {
+      for (let sc = s0 + 4 + ph; sc < s0 + CL; sc += 12) {
         while (k < n - 2 && Rt.S[k + 1] < sc) k++;
         if (k >= n - 2) break;
         const t = (sc - Rt.S[k]) / Math.max(0.01, Rt.S[k + 1] - Rt.S[k]),
@@ -453,8 +455,8 @@ function navFx(quad, sprite, time) {
           uz = dz / l,
           rx = -uz,
           rz = ux,
-          w = 3,
-          al = 1 * Math.min(1, (s0 + 340 - sc) / 100);
+          w = 3.6,
+          al = 1 * Math.min(1, (s0 + CL - sc) / 100);
         for (const sd of [-1, 1])
           quad(
             x + ux * 3.2,
@@ -484,7 +486,8 @@ function navFx(quad, sprite, time) {
           p = Rt.pts,
           n = Rt.n,
           i0 = Math.max(0, (r.fi | 0) - 1),
-          s0 = Rt.S[i0];
+          s0 = Rt.S[i0],
+          LB = Math.min(1100, Math.max(500, C.speed * 9)); /* (batch 116) 9 seconds ahead at your speed */
         let k2 = i0;
         const hdA = q => {
           let a = k2;
@@ -492,7 +495,7 @@ function navFx(quad, sprite, time) {
           return a;
         };
         let lastB = -99;
-        for (let sc = s0 + 30; sc < s0 + 380; sc += 8) {
+        for (let sc = s0 + 20; sc < s0 + LB; sc += 8) {
           const a = hdA(sc - 12),
             b = hdA(sc),
             c2 = hdA(sc + 12);
@@ -510,14 +513,15 @@ function navFx(quad, sprite, time) {
             gx = p[b * 3] - rx * sg * 9,
             gz = p[b * 3 + 2] - rz * sg * 9,
             gy = p[b * 3 + 1];
-          for (let m = -2; m <= 2; m++) {
-            const bx = gx + fx * m * 3.2,
-              bz = gz + fz * m * 3.2,
+          for (let m = -3; m <= 3; m++) {
+            /* (batch 116) bigger and taller (seen from far off), seven of them */
+            const bx = gx + fx * m * 4,
+              bz = gz + fz * m * 4,
               yb = gy + 1.2,
-              yt = gy + 3.6,
-              hw = 0.9,
-              pk = sg * 0.9,
-              al = 0.95;
+              yt = gy + 6,
+              hw = 1.4,
+              pk = sg * 1.4,
+              al = 1;
             /* two slanted bars: < or > seen from the road */
             quad(
               bx - fx * hw,

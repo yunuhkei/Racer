@@ -126,6 +126,7 @@ function wreckPunch(j, sp) {
   }
   WRECK.punched = (WRECK.punched || 0) + 1;
   if (typeof sfxPunch == 'function') sfxPunch(Math.min(1, sp / 120));
+  if (typeof sfxCollapse == 'function') sfxCollapse(0.8, _wb(j)[0], _wb(j)[1], 0.5); /* (batch 116) and the building coming down behind you */
   else if (!(typeof sfxCollapse == 'function' && sfxCollapse(1)) && typeof sfxThump == 'function') sfxThump(1);
   /* dust and plaster thrown out of the far side as the car bursts out */
   const ex = ix + dx * depth,
@@ -853,6 +854,7 @@ function wreckUpdate() {
       P.c[1] = sup - lo;
       if (P.v[1] < -6 && !P.b) {
         P.b = 1;
+        if (typeof sfxDebris == 'function') sfxDebris(P.c[0], P.c[1], P.c[2], Math.min(1, (-P.v[1] - 6) / 18)); /* (batch 116) every piece that comes down is heard */
         P.v[1] *= -0.18;
         P.v[0] *= 0.5;
         P.v[2] *= 0.5;
