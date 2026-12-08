@@ -13,7 +13,7 @@ assert '</script' not in js
 import subprocess,shutil
 _ter=os.path.join(here,'node_modules','.bin','terser')
 if not os.environ.get('RACER_NOMIN') and os.path.exists(_ter):
-  _MK={'/*TEXB64*/':'__TEXB64__:0','/*SFXB64*/':'__SFXB64__:0','/*VOXB64*/':'__VOXB64__:0','/*MUSB64*/':'"__MUSB64__"'}   # the data markers survive minifying as sentinels, then go back
+  _MK={'/*TEXB64*/':'__TEXB64__:0','/*SFXB64*/':'__SFXB64__:0','/*VOXB64*/':'__VOXB64__:0','/*MUSB64*/':'"__MUSB64__"','/*SAVE0*/':'__SAVE0__:0'}   # the data markers survive minifying as sentinels, then go back
   for _a,_b in _MK.items():js=js.replace(_a,_b)
   _r=subprocess.run([_ter,'--compress','passes=2','--mangle','--comments','false','--ecma','2020'],input=js.encode('utf-8'),capture_output=True)
   if _r.returncode==0 and len(_r.stdout)>1000:
@@ -48,6 +48,11 @@ if os.path.isdir(sd):
   for fn in sorted(os.listdir(sd)):
     if (REC_AUDIO or fn.rsplit('.',1)[0] in FX107) and (fn.endswith('.wav') or fn.endswith('.mp3')):sfx.append("%s:'%s'"%(fn.rsplit('.',1)[0],base64.b64encode(open(os.path.join(sd,fn),'rb').read()).decode()))
 if '/*SFXB64*/' in js:js=js.replace('/*SFXB64*/',','.join(sfx))
+# (batch 109) the owner's save, carried over from the old page's cloud save: assets/save/save0.json (racer.* keys) becomes SAVE0, written into browser storage once (00_save0.js)
+sv=os.path.join(here,'assets','save','save0.json')
+if '/*SAVE0*/' in js:
+  import json as _j
+  js=js.replace('/*SAVE0*/',(','.join('%s:%s'%(_j.dumps(k),_j.dumps(v)) for k,v in _j.load(open(sv)).items())) if os.path.isfile(sv) else '')
 # (batch 58) story voices: assets/vox/<line id>.mp3 become VOXB64 (none yet; ids come from tools/story_lines.js)
 vd=os.path.join(here,'assets','vox');vox=[]
 if os.path.isdir(vd):
