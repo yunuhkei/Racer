@@ -375,6 +375,11 @@ function carPlace(x, z, yaw, yh) {
   C.safeY = C.y;
   C.safeYaw = yaw;
   C.t = 0;
+  /* (batch 117) and the times the traffic and the racers were stamped with on the old clock go too: a racer you had touched carried a 'last touched' time
+     far in the future of the new clock, so for minutes every touch of yours counted as one long lean (no fresh hit): it kept pressing its speed into you
+     and you could not knock it off ("it spins out and gets stuck to me"), and a hit long ago still armed its takedown */
+  if (typeof TR != 'undefined' && TR.cars) for (const c of TR.cars) if (c) c.hitT = c.pHitT = c.nmT = -99;
+  C.hitByT = -99;
   if (typeof DMG != 'undefined') DMG.weakT = null; /* the clock starts again: a WEAK CAR warning stamped on the old clock would pop up later on a healthy car */
   C.nos = 0.6;
   C.flatT = 0;

@@ -351,6 +351,21 @@ function partsStep(dt) {
 function partsReset() {
   partsInit();
 }
+/* (batch 117) back on the road after the crash cam: the damage stays. A bonnet, boot lid or door that tore off is hung back on (a hole would show the empty
+   inside of the mesh), swinging stopped; everything else (bumpers and mirrors gone, cracks, dead lights, latches) is left as the crash made it */
+function partsKeep() {
+  if (!PP.length) return partsInit();
+  for (let k = 1; k <= 8; k++) {
+    const P = PP[k];
+    if (!P || !P.d) continue;
+    if (P.off && k <= 4) {
+      P.off = 0;
+      P.a = P.min || 0;
+    }
+    P.v = 0;
+  }
+  for (let i = DEB.length - 1; i >= 0; i--) if (DEB[i].k <= 4) DEB.splice(i, 1); /* (the panel hung back on is not also lying on the road) */
+}
 /* ---- drawing ---- */
 function _scaleCols(o, s) {
   for (let i = 0; i < 12; i++) o[i] *= s;

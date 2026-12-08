@@ -478,7 +478,10 @@ function trBack(B, c, E) {
     {
       const v0 = c.v,
         vn = Math.max(0, B.vx * hx + B.vz * hz);
-      c.v = c.kind == 2 && TR.hitP && !(c.spinT > 0) ? Math.max(vn, C.t - (c.hitT || -9) > 0.4 ? v0 * 0.68 : v0 - 0.025) : vn;
+      /* (batch 117) the floor is for a racer you hit from behind or the side: one whose nose points INTO you (spun round in front of you) is not driven on into
+         your car (it ground against you and stopped dead: "it spins out and gets stuck to me") */
+      const into = hx * HIT.nx + hz * HIT.nz > 0.3;
+      c.v = c.kind == 2 && TR.hitP && !(c.spinT > 0) && !into ? Math.max(vn, C.t - (c.hitT || -9) > 0.4 ? v0 * 0.68 : v0 - 0.025) : vn;
     }
     /* a hit costs a racer 32 % of its speed */ /* the racer too: it loses the speed the hit takes */ /* a racer leaning on you does not grind to a halt either */ c.vx =
       B.vx;
@@ -497,6 +500,16 @@ function trBack(B, c, E) {
         kl = Math.max(-11, Math.min(11, lat * (TR.hitP ? 0.8 : 0.6)));
       /* heavier: your hits move it 20 % less */ c.kx = Math.cos(c.yaw) * kl;
       c.kz = Math.sin(c.yaw) * kl;
+      if (TR.hitP) {
+        /* (batch 117) and backwards too: a racer you push back (one turned round in front of you) is moved by the push instead of being held still on your
+           bumper (only its forward speed and the side slide were kept, so a backward shove was lost) */
+        const fw = B.vx * hx + B.vz * hz;
+        if (fw < 0) {
+          const kb = Math.max(-11, fw);
+          c.kx += hx * kb;
+          c.kz += hz * kb;
+        }
+      }
       c.ks = Math.max(-2.6, Math.min(2.6, (c.ks || 0) + B.om * (TR.hitP ? 0.35 : 0.12)));
       if (TR.hitP && !TR.rRam)
         c.loose = Math.max(
@@ -518,6 +531,16 @@ function trBack(B, c, E) {
             -B.vz
           );
           c.ks = (B.om >= 0 ? 1 : -1) * Math.min(4.5, 2.4 + ((TR.pin || 0) + Math.abs(kl)) * 0.08);
+        }
+      }
+      /* (batch 117) A SPINNING RACER SLIDES ON WITH ALL ITS MOMENTUM: its speed is the whole speed after the hit, along the way it is now going (it was cut to the
+         part along its nose, near nothing once it had turned sideways, so a car you spun at low speed stopped dead against you and you pushed it along) */
+      if (TR.hitP && c.spinT > 0) {
+        const vv = Math.hypot(B.vx, B.vz);
+        if (vv > 0.5) {
+          c.sdir = Math.atan2(B.vx, -B.vz);
+          c.v = vv;
+          c.kx = c.kz = 0;
         }
       }
     } else c.yaw += Math.max(-0.6, Math.min(0.6, B.om * 0.08));
@@ -736,6 +759,7 @@ function trPlayerCollide() {
         }
         if ((!C.grounded && C.y >= trTop(c) - 0.45) || ((c.air || c.rf) && c.y - (c.state == 1 ? trRestH(c) : 0) >= C.y + PL_H - 0.45)) continue; /* coming down on it from above: it lands, it is not shoved */
         if (Math.abs(c.y - C.y) > 2.2) continue;
+        if (c.hitT > C.t) c.hitT = -9; /* (a time from before your clock was reset is no recent touch) */
         trBody(BA, {x: C.x, z: C.z, yaw: C.yaw, state: 1, vx: C.vx, vz: C.vz, om: C.wyaw, m: P.m, hl: P.hl, hw: P.hw});
         trBody(BB, c);
         if (c.kind == 2 && c.state == 3) {
@@ -911,6 +935,23 @@ function trPlayerCollide() {
           );
           TR.hitP = 0;
           TR.rRam = 0;
+          /* (batch 117) A SLOW OR SPINNING RACER SLIDES OFF YOUR NOSE: one that stays on your car for over a third of a second (spun round in front of you, or
+             crawling) is slid off to the side it is already on, as a spinning car glances off a bumper, instead of being carried along on it */
+          if (c.kind == 2 && c.state == 3) {
+            const gap = C.t - (c.hitT ?? -9);
+            c.lean = gap >= 0 && gap < 0.05 ? (c.lean || 0) + gap : 0;
+            if (c.lean > 0.35 && (c.spinT > 0 || c.v < 6)) {
+              const rx = Math.cos(C.yaw),
+                rz = Math.sin(C.yaw),
+                sg = (c.x - C.x) * rx + (c.z - C.z) * rz >= 0 ? 1 : -1,
+                lat = ((c.vx - C.vx) * rx + (c.vz - C.vz) * rz) * sg;
+              if (lat < 3.5) {
+                c.kx = (c.kx || 0) + rx * sg * (3.5 - lat);
+                c.kz = (c.kz || 0) + rz * sg * (3.5 - lat);
+                c.loose = Math.max(c.loose || 0, 0.5);
+              }
+            }
+          }
           c.hitT = C.t;
           if (e > 50000) {
             c.pHitT = C.t;
@@ -985,7 +1026,7 @@ function trCarCollide() {
             trBack(BA, a, e);
             trBack(BB, b, e);
             if (e > 2500) {
-              a.hitT = b.hitT = TR.t;
+              a.hitT = b.hitT = C.t; /* (batch 117) on YOUR clock, as every reader of hitT counts it: it was the traffic clock, so after a racer bumped a car every touch of yours counted as one long lean (no fresh hit) and it kept pressing its speed into you */
             }
           } else {
             a.x = BA.x;

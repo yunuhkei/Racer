@@ -300,7 +300,7 @@ function dentApply(cx, cy, cz, dx, dy, dz, E) {
     s2 = 2 * sig * sig,
     R2 = 2.4 * sig * (2.4 * sig),
     ccD = typeof CC != 'undefined' && CC.on,
-    depth = Math.min(ccD ? 0.5 : 0.36, (0.015 + 0.33 * Math.sqrt(E / 260e3)) * (ccD ? 1.6 : 1)),
+    depth = Math.min(ccD ? 0.45 : 0.36, (0.015 + 0.33 * Math.sqrt(E / 260e3)) * (ccD ? 1.6 : 1)),
     hit = ++DMG.dentN; /* (deeper in the crash cam) */
   for (let v = 0; v < nv; v++) {
     const o = v * 8,
@@ -361,58 +361,23 @@ function dentApply(cx, cy, cz, dx, dy, dz, E) {
   DMG.dirty = 1;
   dmgLamps();
 }
-/* how deep a dent may go at a point of the body: the car must always look drivable, except while the crash cam shows a crash
-   (then anything goes); the front (the model's -z end) may crumple a little more than the sides and the roof */
+/* how deep a dent may go at a point of the body. (batch 117) A crash leaves its shape for good: the cap is the same in the crash cam and on the road
+   (the crash cam only hits harder), the front (the model's -z end, its crumple zone) folds furthest, the sides and the roof less, so the car still looks like a car */
+const DENT_CAP_F = 0.42,
+  DENT_CAP = 0.26;
 function dmgCap(pz) {
-  if (typeof CC != 'undefined' && CC.on) return 0.5;
-  return pz < -(CARM.hl || 2.2) * 0.35 ? 0.1 : 0.065;
+  return pz < -(CARM.hl || 2.2) * 0.35 ? DENT_CAP_F : DENT_CAP;
 }
-/* after the crash cam: the car comes back lightly knocked about: dents eased to scratches (1.5 cm at the front, 8 mm elsewhere; batch 27), the paint
-   and the creases mostly back, every part back on, the doors left ajar and the bonnet a little up; the health stays as it was */
+/* after the crash cam (batch 117): THE CAR KEEPS THE SHAPE THE CRASH GAVE IT. The dents, creases and scuffed paint stay exactly as they are (only a repair takes
+   them out); the bonnet, boot lid and doors that tore off in the crash are hung back on (latched ajar, so no hole shows), bumpers and mirrors that came off stay
+   off, cracked windows stay cracked and dead lights stay dark; the health stays as it was */
 function dmgSoften() {
-  if (DMG.ready && DMG.dirty) {
-    const B = CARM.body,
-      f = B.f16,
-      i8 = B.i8,
-      u8 = B.u8,
-      pf = DMG.pf16,
-      pn = DMG.pi8,
-      pu = DMG.pris,
-      nv = B.nv,
-      hl = CARM.hl || 2.2;
-    for (let v = 0; v < nv; v++) {
-      const o = v * 8,
-        px = pf[o],
-        py = pf[o + 1],
-        pz = pf[o + 2],
-        mx = f[o] - px,
-        my = f[o + 1] - py,
-        mz = f[o + 2] - pz,
-        ml = Math.hypot(mx, my, mz) / 8192;
-      if (ml < 1e-4) continue;
-      const cap = pz / 8192 < -hl * 0.35 ? 0.015 : 0.008;
-      if (ml > cap) {
-        const s = cap / ml;
-        f[o] = Math.round(px + mx * s);
-        f[o + 1] = Math.round(py + my * s);
-        f[o + 2] = Math.round(pz + mz * s);
-      }
-      const nb = v * 16 + 8,
-        cb = v * 16 + 12;
-      for (let a = 0; a < 3; a++) {
-        i8[nb + a] = Math.round(i8[nb + a] * 0.12 + pn[nb + a] * 0.88);
-        u8[cb + a] = Math.round(u8[cb + a] * 0.18 + pu[cb + a] * 0.82);
-      }
-    }
-    dentUpload();
-    dmgLamps();
-  }
-  if (typeof partsReset === 'function' && CARM.parts) {
-    partsReset();
+  if (typeof partsKeep === 'function' && CARM.parts) {
+    partsKeep();
     const big = DMG.total > 250e3;
     if (PP[3] && PP[3].d) PP[3].min = big ? 0.2 : 0.12;
     if (PP[4] && PP[4].d) PP[4].min = big ? -0.2 : -0.12;
-    if (PP[1] && PP[1].d) PP[1].min = 0.03;
+    if (PP[1] && PP[1].d) PP[1].min = Math.max(PP[1].min || 0, 0.03);
   }
 }
 function dentUpload() {
