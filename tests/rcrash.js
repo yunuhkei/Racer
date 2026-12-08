@@ -30,7 +30,9 @@ const L=require('./rlib.js');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'
   ok(Cc.start<0&&Cc.tilt<15,'3 sliding sideways at 86 km/h into a kerb no longer rolls the car (batch 27: a curb is only a rumble; tilt '+Cc.tilt+' degrees)');
   /* 4 normal driving does not tumble: flat out on the ring, braking hard, a hard drift */
   const D=await T.ev(()=>{const o={};const lane=()=>{const sn=navSnap(C.x,C.z,30);return sn?navLane(sn,C.x,C.z,Math.sin(C.yaw),-Math.cos(C.yaw)):null};
-    const drive=(id,f,vmax,secs,drift)=>{place(id,f,15,5);const n0=TUM.n;let dist=0;for(let s=0;s<secs*120;s++){const ln=lane();let st=0;if(ln){const e=ln.e;trPt(e,Math.min(e.n-1,ln.u+Math.max(2,Math.round(C.speed*.5/e.ds+2))));st=clamp(angd(Math.atan2(_pt.x-C.x,-(_pt.z-C.z)),C.yaw)*1.6,-1,1)}
+    const drive=(id,f,vmax,secs,drift)=>{place(id,f,15,5);const n0=TUM.n;let dist=0,pr=null,lost=0;for(let s=0;s<secs*120;s++){let ln=lane();
+        /* (batch 112) the bot stays on the road it is on: passing a junction it does not swerve for one moment into the side road's lane */ if(ln&&pr&&ln.e.road!==pr&&lost<60){ln=null;lost++}else{lost=0;if(ln)pr=ln.e.road}
+        let st=0;if(ln){const e=ln.e;trPt(e,Math.min(e.n-1,ln.u+Math.max(2,Math.round(C.speed*.5/e.ds+2))));st=clamp(angd(Math.atan2(_pt.x-C.x,-(_pt.z-C.z)),C.yaw)*1.6,-1,1)}
         C.steer=st;IN.thr=C.speed<vmax?1:0;IN.brk=C.speed>vmax+3?1:0;IN.hand=drift&&(s%(120*8))<40&&C.speed>15?1:0;if(!(s%60))for(const c of TR.cars)if(c.alive)trKill(c,0);RACER.worldStep(1/120);dist+=C.speed/120}IN.thr=IN.brk=IN.hand=0;return{tumbles:TUM.n-n0,why:TUM.n>n0?TUM.why:'',km:+(dist/1000).toFixed(1)}};
     o.ring=drive('ring',.42,42,60,1);o.city=drive('sfnu3',.3,20,40,0);o.hills=drive('mh',.3,30,50,1);return o});console.log('     '+JSON.stringify(D));
   ok(D.ring.tumbles+D.city.tumbles+D.hills.tumbles==0,'4 normal driving never tumbles (a bot on its lane, with a drift tap every 8 s on the ring and the hills: the ring at 150 km/h '+D.ring.km+' km, downtown '+D.city.km+' km, Mulholland '+D.hills.km+' km)');
