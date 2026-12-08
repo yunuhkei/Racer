@@ -77,7 +77,7 @@ function wreckHit(j, vi, sp) {
   if (sp < thr || vi < thr * 0.85) return false; /* (batch 111) only a bad crash: nearly head-on at 72 mph for a house, 87 mph for a 30 m block, 121 mph for a tower (it was 40 / 60 / 100 mph at any angle) */
   wreckFall(j, true, C.x + Math.sin(C.yaw) * 2, C.z - Math.cos(C.yaw) * 2);
   C.shake = 1;
-  if (!(typeof sfxCollapse == 'function' && sfxCollapse(1)) && typeof sfxThump == 'function') sfxThump(1);
+  if (!(typeof sfxCollapse == 'function' && sfxCollapse(1, _wb(j)[0], _wb(j)[1])) && typeof sfxThump == 'function') sfxThump(1);
   return true;
 }
 /* (batch 112) SMASHING THROUGH: the building crumbles where it stands instead of toppling: what is in the car's way is blasted out ahead of it (when the car gets there),
@@ -704,10 +704,10 @@ function wreckFall(j, main, ix, iz, punch) {
     }
   if (main) {
     const pay = Math.round((150 + Math.min(h, 120) * 6) * (punch ? 1.5 : 1));
-    if (typeof ECON != 'undefined') ECON.add(pay);
+    if (typeof ECON != 'undefined') ECON.add(pay, true); /* (batch 114) quietly: no till ding as a building comes down */
     if (typeof safeToast == 'function') safeToast((punch ? 'SMASHED THROUGH  +$' : 'BUILDING DOWN  +$') + pay, 2.2);
     BOOT.wrecked = (BOOT.wrecked || 0) + 1;
-  } else if (!(typeof sfxCollapse == 'function' && sfxCollapse(0.6)) && typeof sfxThump == 'function') sfxThump(0.8);
+  } else if (!(typeof sfxCollapse == 'function' && sfxCollapse(0.6, b[0], b[1])) && typeof sfxThump == 'function') sfxThump(0.8);
 }
 /* the pile height under (x, z) in slot s, and raising it */
 function _wPile(s, x, z) {

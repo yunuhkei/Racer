@@ -45,7 +45,7 @@ sd=os.path.join(here,'assets','sfx');sfx=[]
 # (batch 107) the owner asked for sound effects for the things that had none: these are embedded even with REC_AUDIO off (the synthesised engine, wind, tyres, siren and crashes stay)
 FX107={'tyrepop','splash','collapse','heli','hornA','hornB','hornC','passby','gravel','land','garage','start','cash','click'}
 # (batch 112) the owner asked for more sounds (drifting, crashing, boosting and the rest): recorded crashes, hits, glass, metal, debris, tyre squeal, nitro (the engine and wind stay synthesised)
-FX107|={'crashA','crashB','crashC','crashD','crashE','crashF','hitA','hitB','hitC','hitD','hitE','glassA','glassB','thud1','thud2','scr1','scr2','scr3','clangA','clangB','clangC','rubble','scrapfall','concrete','chirp','squeal','nitro','boost','whoosh'}
+FX107|={'crashD','crashE','crashF','glassA','glassB','rubble','concrete','chirp','squeal','whoosh'}   # (batch 114) the metal clangs, knocks, scrapes and the nitro recordings are out (the owner heard a metal pan); crashA-C have sheet steel in them
 if os.path.isdir(sd):
   for fn in sorted(os.listdir(sd)):
     if (REC_AUDIO or fn.rsplit('.',1)[0] in FX107) and (fn.endswith('.wav') or fn.endswith('.mp3')):sfx.append("%s:'%s'"%(fn.rsplit('.',1)[0],base64.b64encode(open(os.path.join(sd,fn),'rb').read()).decode()))

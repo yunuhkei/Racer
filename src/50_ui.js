@@ -889,7 +889,22 @@ function audioStart() {
     };
     const master = x.createGain();
     master.gain.value = 0.5;
-    master.connect(x.destination);
+    /* (batch 114) the mix goes through a compressor (loud crashes punch through without clipping, the quiet things stay audible) */
+    try {
+      const comp = x.createDynamicsCompressor();
+      comp.threshold.value = -14;
+      comp.knee.value = 10;
+      comp.ratio.value = 4;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.25;
+      master.connect(comp);
+      comp.connect(x.destination);
+    } catch (e) {
+      master.connect(x.destination);
+    }
+    /* (batch 114) sounds come from where they are: the car's own sounds (engine, tyres, hits) through a panner that follows the car, the listener is the camera */
+    const car = (AU.car = sfxPanner(x, 14, 1));
+    car.connect(master);
     AU.eng = x.createOscillator();
     AU.eng.type = 'sawtooth';
     AU.eng2 = x.createOscillator();
@@ -903,7 +918,7 @@ function audioStart() {
     AU.eng.connect(lp);
     AU.eng2.connect(lp);
     lp.connect(AU.gain);
-    AU.gain.connect(master);
+    AU.gain.connect(car);
     AU.eng.start();
     AU.eng2.start();
     const wn = mkNoise(),
@@ -925,7 +940,7 @@ function audioStart() {
     AU.tireG.gain.value = 0;
     tn.connect(tf);
     tf.connect(AU.tireG);
-    AU.tireG.connect(master);
+    AU.tireG.connect(car);
     tn.start();
     /* the scrape of metal on a guard rail: high, harsh noise */
     {
@@ -939,7 +954,7 @@ function audioStart() {
       AU.scrG.gain.value = 0;
       sn.connect(sf);
       sf.connect(AU.scrG);
-      AU.scrG.connect(master);
+      AU.scrG.connect(car);
       sn.start();
     }
     /* the helicopter: low noise chopped by a 14 Hz wave (the rotor) */
@@ -962,7 +977,9 @@ function audioStart() {
       AU.heliG = x.createGain();
       AU.heliG.gain.value = 0;
       hg.connect(AU.heliG);
-      AU.heliG.connect(master);
+      AU.heliP = sfxPanner(x, 1, 0); /* direction only: its level already falls off with distance */
+      AU.heliP.connect(master);
+      AU.heliG.connect(AU.heliP);
       hn.start();
       lfo.start();
       hg.gain.value = 0.5;
@@ -975,8 +992,11 @@ function audioStart() {
     AU.sirG = x.createGain();
     AU.sirG.gain.value = 0;
     AU.sir.connect(AU.sirG);
-    AU.sirG.connect(master);
+    AU.sirP = sfxPanner(x, 1, 0);
+    AU.sirP.connect(master);
+    AU.sirG.connect(AU.sirP);
     AU.sir.start();
+    if (typeof sfxGraph == 'function') sfxGraph(x, master, mkNoise);
     AU.ready = true;
     if (typeof sfxLoad == 'function') sfxLoad(x);
     if (typeof musStart == 'function') musStart(x);
@@ -1039,15 +1059,16 @@ function audioUpdate() {
   if (AU.heliG) AU.heliG.gain.setTargetAtTime(UI.paused || UI.mapOpen ? 0 : Math.max(0, 1 - HELI.near / 350) * 0.9, t, 0.2);
   if (AU.scrG) {
     const on = C.railT > 0 && !UI.paused && !UI.mapOpen;
-    AU.scrG.gain.setTargetAtTime(on ? 0.1 + 0.14 * Math.min(1, C.speed / 45) : 0, t, on ? 0.015 : 0.06);
+    AU.scrG.gain.setTargetAtTime(on ? 0.05 + 0.08 * Math.min(1, C.speed / 45) : 0, t, on ? 0.015 : 0.06); /* (batch 114) quieter: a scrape, not a shriek */
     AU.scrF.frequency.setTargetAtTime(2400 + C.speed * 30 + Math.random() * 600, t, 0.03);
   }
   /* the siren: a two-tone wail, louder the nearer the nearest chasing cop */
   if (AU.sir) {
     const ph = Math.sin(t * 5.2) > 0;
     AU.sir.frequency.setTargetAtTime(ph ? 960 : 720, t, 0.04);
-    AU.sirG.gain.setTargetAtTime(UI.paused || UI.mapOpen ? 0 : COP.sirenVol * 0.07, t, 0.1);
+    AU.sirG.gain.setTargetAtTime(UI.paused || UI.mapOpen ? 0 : COP.sirenVol * 0.11, t, 0.1);
   }
+  if (typeof sfxListen == 'function') sfxListen(t);
   if (typeof sfxUpdate == 'function') sfxUpdate(t, rpm, sp, UI.paused || UI.mapOpen);
   if (typeof musUpdate == 'function') musUpdate(t, UI.paused || UI.mapOpen);
 }

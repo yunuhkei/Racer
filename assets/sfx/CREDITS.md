@@ -41,22 +41,17 @@ Pages: https://freesound.org/s/<number>/
 ## Batch 112: more crashes, metal, debris, drifting and nitro
 
 All from Freesound, each checked on its own page as **CC0**. Trimmed, mixed to mono, high-passed, peak-normalised; the two loops cross-faded end into start.
-The batch 54 crashes, hits, glass, thuds, metal scrapes and whoosh (BigSoundBank / OpenGameArt, above) are now embedded as well.
+Batch 114: only crashD-F, glassA/B, rubble, concrete, chirp, squeal and whoosh are embedded now (no metal: the batch 54 crashA-C, hits, thuds and metal scrapes stay in the folder unused; the metal clangs, clank, falling scrap and both nitro recordings were removed).
 
 | file | what it is in the game | source | author |
 |---|---|---|---|
 | crashD | a big crash | #237375 "Car Crash" | squareal |
 | crashE | a big crash with glass | #592388 "Car Crash (with Glass)" | magnuswaker |
 | crashF | a big crash | #420356 "Crash.wav" | CogFireStudios |
-| hitD | a metal clank | #151624 "Clank Car Crash Collision" | qubodup |
 | hitE | a short knock | #332056 "Fast Collision" | qubodup |
-| clangA, clangB, clangC | a pole or a lamp post | #336000 "Metal Pole Hit", #321482 "Metal Hit 2", #617148 "Metal Pole Smack" | Ev-Dawg, dslrguide, adh.dreaming |
 | rubble | debris after smashing through or bringing down a building | #132929 "Explosion and Rubble/Debris" | deleted_user_1887925 |
-| scrapfall | bits of metal falling | #587443 "Scrap metal dropping / crashing" | SamsterBirdies |
 | concrete | concrete and glass breaking (a building smashed through, a pillar) | #321143 "Concrete and Glass breaking in dumpster" | OverlookHotelRecords |
 | chirp | the tyres as a drift starts | #104026 "Tires Squeaking.aif" | RutgerMuller |
 | squeal (loop) | the tyres in a drift | #71739 "Chrysler LHS tire squeal 04" | audible-edge |
-| nitro | the nitro lighting | #404333 "Nitro Activation" | strexet |
-| boost (loop) | the nitro burning | #146770 "Rocket Boost Engine Loop.wav" | qubodup |
 
-Synthesised (no file): the nitro blow-off hiss, the win and lose jingles at the end of an event.
+Synthesised (no file): the nitro (air rush, intake roar, blow-off hiss), small knocks, the tyres rolling on the road, the win and lose jingles at the end of an event.

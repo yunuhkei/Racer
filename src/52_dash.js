@@ -678,7 +678,7 @@ function pauseDraw(c, W_, H_, u) {
     c.textAlign = 'center';
     c.fillText(
       'Sounds: Freesound + BigSoundBank + OpenGameArt (CC0)' +
-        ' · Music: MintoDog, OwlishMedia, Samza, Sudocolon, OOG37, congusbongus, joth, Zane Little (CC0)',
+        ' · Music: Emma_MA, Kistol, nene, OwlishMedia, MintoDog, vitalezzz, TinyWorlds, Pro Sensory, obscure music, Umplix (CC0)',
       L.x + L.w / 2,
       L.y + L.h - u * 0.12
     );
