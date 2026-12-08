@@ -14,7 +14,8 @@
    - a low dust cloud rolls out from the base as it comes down, small chunks fly from the hit, a heavy crash plays, and it pays a little cash (+$150 a building, more for tall ones);
    - buildings touching the broken part break after it, up to 2.
    Up to 12 broken buildings at once; after that the one furthest from the car stands up again (it is out of sight by then). Nothing is saved.
-   Batch 111: only a bad crash breaks one (nearly head-on, 72 mph for a house), and each stands up again 40 s later once you are away and not looking. */
+   Batch 111: only a bad crash breaks one (nearly head-on, 72 mph for a house), and each stands up again 40 s later once you are away and not looking.
+   Batch 112: at an insane speed (about 180 mph for a house, 265 mph for a tower) the car smashes THROUGH it instead: wreckPunch. */
 const WRECK = {
   D: [] /* per COLO index of a destructible building: its ground height */,
   L: [] /* per COLO index: what it looks like, [cx, cz, hx, hz, y0, y1, r, g, b, wall code, roof height, roof r, g, b] per part (a row of houses has one per house) */,
@@ -66,12 +67,73 @@ function wreckHit(j, vi, sp) {
     top = QH.CO[j * 7 + 6];
   if (gy === undefined || top < gy || wreckDown(j)) return false;
   const h = top - gy,
-    thr = 30 + Math.min(h, 80) * 0.3;
+    thr = 30 + Math.min(h, 80) * 0.3,
+    thrP = Math.max(80, thr * 2.2);
+  /* (batch 112) at an insane speed, nearly head-on (179 mph for a house, 192 mph for a 30 m block, 266 mph for a tower), the car goes THROUGH: see wreckPunch */
+  if (sp >= thrP && vi >= thrP * 0.7) {
+    wreckPunch(j, sp);
+    return 2;
+  }
   if (sp < thr || vi < thr * 0.85) return false; /* (batch 111) only a bad crash: nearly head-on at 72 mph for a house, 87 mph for a 30 m block, 121 mph for a tower (it was 40 / 60 / 100 mph at any angle) */
   wreckFall(j, true, C.x + Math.sin(C.yaw) * 2, C.z - Math.cos(C.yaw) * 2);
   C.shake = 1;
   if (!(typeof sfxCollapse == 'function' && sfxCollapse(1)) && typeof sfxThump == 'function') sfxThump(1);
   return true;
+}
+/* (batch 112) SMASHING THROUGH: the building crumbles where it stands instead of toppling: what is in the car's way is blasted out ahead of it (when the car gets there),
+   the rest drops straight down into its rubble. The building stops being solid (it, and whatever stood inside its box, until it stands up again), so the car carries on
+   through, losing speed for the size of what it went through (8-45 %), and takes a hard knock, but it is not a crash: no bounce, no roll, no crash movie. */
+function wreckPunch(j, sp) {
+  const dx = C.vx / (sp || 1),
+    dz = C.vz / (sp || 1),
+    ix = C.x + dx * 2,
+    iz = C.z + dz * 2;
+  wreckFall(j, true, ix, iz, {dx, dz, sp});
+  const s = WRECK.S.find(q => q && q.j === j);
+  if (s) {
+    s.top0 = {};
+    for (const k of s.gone) {
+      s.top0[k] = QH.CO[k * 7 + 6];
+      QH.CO[k * 7 + 6] = WRECK.D[k] - 8;
+    }
+  }
+  const b = _wb(j),
+    h = QH.CO[j * 7 + 6] < WRECK.D[j] && s ? s.top0[j] - WRECK.D[j] : 10,
+    depth = 2 * (b[2] * Math.abs(dx * b[4] + dz * b[5]) + b[3] * Math.abs(-dx * b[5] + dz * b[4])),
+    keep = clamp(1 - 0.06 - 0.003 * Math.min(h, 80) - 0.005 * depth, 0.55, 0.92),
+    lost = sp * (1 - keep);
+  C.vx *= keep;
+  C.vz *= keep;
+  C.shake = 1;
+  C.hit = Math.max(C.hit || 0, lost);
+  if (typeof impactAdd == 'function') impactAdd(0, Math.min(28, lost * 0.6), 0, 0, ix, iz, -dx, -dz);
+  WRECK.punched = (WRECK.punched || 0) + 1;
+  if (typeof sfxPunch == 'function') sfxPunch(Math.min(1, sp / 120));
+  else if (!(typeof sfxCollapse == 'function' && sfxCollapse(1)) && typeof sfxThump == 'function') sfxThump(1);
+  /* dust and plaster thrown out of the far side as the car bursts out */
+  const ex = ix + dx * depth,
+    ez = iz + dz * depth;
+  for (let k = 0; k < 18; k++) {
+    const sm = smokeNew(),
+      a = Math.random() * TAU,
+      v = 2 + Math.random() * 5,
+      f = 0.15 + Math.random() * 0.35;
+    sm.x = ex + (Math.random() - 0.5) * 3;
+    sm.z = ez + (Math.random() - 0.5) * 3;
+    sm.y = C.y + 0.5 + Math.random() * 2.5;
+    sm.vx = Math.cos(a) * v + C.vx * f;
+    sm.vz = Math.sin(a) * v + C.vz * f;
+    sm.vy = 0.5 + Math.random() * 2;
+    sm.age = -Math.random() * 0.1;
+    sm.life = 2 + Math.random() * 2;
+    sm.k = 0;
+    sm.dark = 0;
+    sm.fire = 0;
+    sm.gv = 0;
+    sm.dust = 1;
+    sm.sz = 1.8 + Math.random() * 1.6;
+    sm.a = 0.3;
+  }
 }
 const _wr = () => Math.random();
 /* the wall code a part's walls had (the same byte the city builder wrote: window tile or one of the photo facades) */
@@ -147,7 +209,7 @@ function _wHexa(Q, X, fo, fi, fs) {
 }
 const _wPlain = c => ({code: 0, col: () => c, uv: () => [0.03, 0.03]});
 /* the pieces of the chosen parts of collider j (see wreckFall) */
-function wreckPieces(si, j, parts, main, ix, iz) {
+function wreckPieces(si, j, parts, main, ix, iz, punch) {
   const b = _wb(j),
     gyC = WRECK.D[j],
     cs = b[4],
@@ -342,7 +404,31 @@ function wreckPieces(si, j, parts, main, ix, iz) {
       P.v = [(_wr() - 0.5) * 0.6, 0, (_wr() - 0.5) * 0.6];
       P.w = [(_wr() - 0.5) * 0.9, (_wr() - 0.5) * 0.3, (_wr() - 0.5) * 0.9];
     }
-    if (main && d < 6 && P.c[1] - yLo < 4.5) {
+    if (punch) {
+      /* (batch 112) smashed through: what is in the car's way (3.4 m either side of its line, up to 5 m up) is blasted ahead when the car reaches it; the rest crumbles
+         straight down where it stands (walls fall in as often as out, and only a little way), the top going first */
+      const al = dx * punch.dx + dz * punch.dz,
+        lat = Math.abs(dx * punch.dz - dz * punch.dx);
+      if (lat < 3.4 && al > -2 && P.c[1] - yLo < 5) {
+        const f = 0.2 + _wr() * 0.4,
+          sd = dx * punch.dz - dz * punch.dx > 0 ? 1 : -1,
+          vl = 5 + _wr() * 11; /* out to the sides more than ahead: not into the camera behind the car */
+        P.t0 = R.time + Math.max(0, al) / punch.sp;
+        P.v = [punch.dx * punch.sp * f + punch.dz * sd * vl, 2 + _wr() * 6, punch.dz * punch.sp * f - punch.dx * sd * vl];
+        P.w = [(_wr() - 0.5) * 10, (_wr() - 0.5) * 6, (_wr() - 0.5) * 10];
+        P.st = 0;
+        if (P.keep) P.keep = 0;
+      } else if (P.k == 1) {
+        const sg = _wr() < 0.5 ? 1 : -1,
+          vo = (0.15 + _wr() * 0.45) * sg;
+        P.t0 = R.time + 0.12 + (1 - hr) * 0.35 + _wr() * 0.25;
+        P.v = [P.O[0] * vo, -1 - hr * 2, P.O[2] * vo];
+        P.w = [P.D[0] * om * sg * 0.8, (_wr() - 0.5) * 0.3, P.D[2] * om * sg * 0.8];
+      } else if (P.k != 4) {
+        P.t0 = R.time + 0.1 + (1 - hr) * 0.3 + _wr() * 0.15;
+        P.v = [(_wr() - 0.5) * 0.4, -1 - hr * 2, (_wr() - 0.5) * 0.4];
+      }
+    } else if (main && d < 6 && P.c[1] - yLo < 4.5) {
       /* what the car hit is knocked in */
       const k = 0.32 * (1 - d / 6);
       P.v[0] += cvx * k;
@@ -441,7 +527,7 @@ function _wMoundY(M, x, z) {
     o = i * n1 + k;
   return (Y(o) * (1 - fu) + Y(o + n1) * fu) * (1 - fv) + (Y(o + 1) * (1 - fu) + Y(o + n1 + 1) * fu) * fv;
 }
-function wreckFall(j, main, ix, iz) {
+function wreckFall(j, main, ix, iz, punch) {
   if (WRECK.S.some(s => s && (s.j === j || s.gone.includes(j)))) return;
   const b = _wb(j),
     gy = WRECK.D[j],
@@ -499,7 +585,7 @@ function wreckFall(j, main, ix, iz) {
       lx = dx * cs + dz * sn,
       lz = -dx * sn + dz * cs;
     if (Math.abs(lx) < box[2] && Math.abs(lz) < box[3]) gone.push(k);
-    else if (main && WRECK.q.length < 2 && wreckOverlap(box, c, 0.8)) WRECK.q.push([k, R.time + 0.45 + WRECK.q.length * 0.35, box[0], box[1]]);
+    else if (main && !punch && WRECK.q.length < 2 && wreckOverlap(box, c, 0.8)) WRECK.q.push([k, R.time + 0.45 + WRECK.q.length * 0.35, box[0], box[1]]);
   }
   /* how far round the box the original mesh is put away: the cornice, signs, bay windows and fire escapes stick out up to ~1.5 m; less if another standing building is that
      close; along a terrace, only to the party walls */
@@ -532,7 +618,7 @@ function wreckFall(j, main, ix, iz) {
   WRECK.B[o + 3] = R.time;
   WRECK.n = Math.max(WRECK.n, si + 1);
   WRECK.P.push(s.mound);
-  for (const P of wreckPieces(si, j, parts, main, ix, iz)) WRECK.P.push(P);
+  for (const P of wreckPieces(si, j, parts, main, ix, iz, punch)) WRECK.P.push(P);
   WRECK.dirty = true;
   /* a low dust cloud rolling out from the base as it comes down (it waits for the walls to fall), a little dust and plaster chunks from the hit */
   const dn = Math.min(22, 8 + Math.round((box[2] + box[3]) * 0.5));
@@ -600,9 +686,9 @@ function wreckFall(j, main, ix, iz) {
       sm.a = 1;
     }
   if (main) {
-    const pay = Math.round(150 + Math.min(h, 120) * 6);
+    const pay = Math.round((150 + Math.min(h, 120) * 6) * (punch ? 1.5 : 1));
     if (typeof ECON != 'undefined') ECON.add(pay);
-    if (typeof safeToast == 'function') safeToast('BUILDING DOWN  +$' + pay, 2.2);
+    if (typeof safeToast == 'function') safeToast((punch ? 'SMASHED THROUGH  +$' : 'BUILDING DOWN  +$') + pay, 2.2);
     BOOT.wrecked = (BOOT.wrecked || 0) + 1;
   } else if (!(typeof sfxCollapse == 'function' && sfxCollapse(0.6)) && typeof sfxThump == 'function') sfxThump(0.8);
 }
@@ -657,6 +743,8 @@ function _wLie(P, dt) {
 /* each frame: the chained ones that are due, the mounds rising and the pieces falling */
 /* (batch 111) a broken building stands up again 40 s later, once you are 70 m away and not looking at it (the rubble goes, the building is back as it was) */
 function wreckRespawn(si) {
+  const s0 = WRECK.S[si];
+  if (s0 && s0.top0) for (const k in s0.top0) QH.CO[k * 7 + 6] = s0.top0[k]; /* (batch 112) smashed through: solid again */
   WRECK.S[si] = null;
   WRECK.P = WRECK.P.filter(P => P.s !== si);
   const o = si * 4;

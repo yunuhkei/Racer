@@ -1100,7 +1100,7 @@ function collide(fx, fz) {
           /* a building hit hard enough breaks apart (44_wreck.js); the car still crashes into it like any wall, below */
           if (k >= QH.nR + QH.nC && WRECK.D[k - QH.nR - QH.nC] !== undefined) {
             const vi = -(C.vx * nx + C.vz * nz);
-            if (vi > 0) wreckHit(k - QH.nR - QH.nC, vi, Math.hypot(C.vx, C.vz));
+            if (vi > 0 && wreckHit(k - QH.nR - QH.nC, vi, Math.hypot(C.vx, C.vz)) === 2) continue; /* (batch 112) smashed through it: no wall to hit */
           }
           C.x += nx * pen;
           C.z += nz * pen;
