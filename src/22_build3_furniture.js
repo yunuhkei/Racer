@@ -150,6 +150,7 @@ function buildFurniture() {
       if (roadAt(px, pz, gy + 0.6) && Math.abs(RQ.lat) < RQ.hw + 0.25)
         continue; /* never a lamp post on asphalt: on a hairpin street the post of one leg stood in the lane of the next (the road bot got stuck on Lombard) */
       if (PLAZAS.length && plazaAt(px, pz, 1.5)) continue; /* nor in a square at a town crossing (batch 101) */
+      if (otherAsphalt(px, pz, r, gy + 0.1, 0.7)) continue; /* (batch 115) nor on another road's asphalt (a racing bend cuts across the corner where a lamp used to stand) */
       const lid = LAMPS.length / 3;
       PROP_TAG = 10000 + lid;
       pbox(0, px, gy, pz, 0.13, gy + 7.2, 0.13, 92, 94, 98, 0, 0.7);

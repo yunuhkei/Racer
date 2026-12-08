@@ -298,8 +298,10 @@ function buildCity() {
           for (let k = 0; k < 7; k++) {
             const u = lerp(B.u0 + 6, B.u1 - 6, k / 6),
               p = B.W(u, B.v1 - 5);
-            ppalm(p[0], p[1], rng, terrainH(p[0], p[1]));
-            COLC.push(p[0], p[1], 0.5, terrainH(p[0], p[1]) - 0.5, terrainH(p[0], p[1]) + 12);
+            if (!onBend(p[0], p[1])) {
+              ppalm(p[0], p[1], rng, terrainH(p[0], p[1]));
+              COLC.push(p[0], p[1], 0.5, terrainH(p[0], p[1]) - 0.5, terrainH(p[0], p[1]) + 12);
+            }
           }
         } else if (r < 0.84) {
           /* a neighbourhood of small stucco houses with palms */ const cols = 4,
@@ -318,8 +320,10 @@ function buildCity() {
               proofR(1, px, pz, hx0, hz0, cs, sn, gy + h, 2 + rng(), 150 + rng() * 40, 96, 78, rng() < 0.5);
               if (rng() < 0.7) {
                 const p = B.W(u + hx0 + 3.5, v + hz0 + 3);
-                ppalm(p[0], p[1], rng, terrainH(p[0], p[1]));
-                COLC.push(p[0], p[1], 0.5, terrainH(p[0], p[1]) - 0.5, terrainH(p[0], p[1]) + 12);
+                if (!onBend(p[0], p[1])) {
+                  ppalm(p[0], p[1], rng, terrainH(p[0], p[1]));
+                  COLC.push(p[0], p[1], 0.5, terrainH(p[0], p[1]) - 0.5, terrainH(p[0], p[1]) + 12);
+                }
               }
             }
         } else {
@@ -350,8 +354,10 @@ function buildCity() {
           for (const sd of [-1, 1]) {
             const px = r.X[i] - tz * sd * (r.hw + RSH + 3.4),
               pz = r.Z[i] + tx * sd * (r.hw + RSH + 3.4);
-            ppalm(px, pz, rng, r.Y[i] - 0.3);
-            COLC.push(px, pz, 0.5, terrainH(px, pz) - 0.5, terrainH(px, pz) + 12);
+            if (!onBend(px, pz)) {
+              ppalm(px, pz, rng, r.Y[i] - 0.3);
+              COLC.push(px, pz, 0.5, terrainH(px, pz) - 0.5, terrainH(px, pz) + 12);
+            }
           }
         }
       }
@@ -370,6 +376,7 @@ function buildCity() {
         [110, 150, 214]
       ];
       const palm = (x, z) => {
+        if (onBend(x, z)) return; /* (batch 115) not on a racing bend */
         const y = terrainH(x, z);
         if (y < 1.5) return;
         ppalm(x, z, rng, y);
@@ -575,6 +582,7 @@ function buildCity() {
           }
       };
       const palmAt = (x, z) => {
+        if (onBend(x, z)) return; /* (batch 115) not on a racing bend */
         const y = terrainH(x, z);
         ppalm(x, z, rng, y);
         COLC.push(x, z, 0.5, y - 0.5, y + 12);
@@ -635,6 +643,7 @@ function buildCity() {
               p = P(u, v);
             if (Math.hypot(p[0] - px, p[1] - pz) < 24 || Math.hypot(p[0] - cx0, p[1] - cz0) < 30) continue;
             const y = terrainH(p[0], p[1]);
+            if (onBend(p[0], p[1])) continue;
             if (rng() < 0.55) ppalm(p[0], p[1], rng, y);
             else ptree(p[0], p[1], rng, y, true);
             COLC.push(p[0], p[1], 0.55, y - 0.5, y + 12);
@@ -705,6 +714,7 @@ function buildCity() {
       /* round Downtown, the Valley, Santa Cruz and Palm Springs: houses on the outer side of the boulevard and along the roads leading in */
       const TH = {pal: g.theme == 'city' ? BRICK.concat(PASTEL.slice(0, 3)) : PASTEL, rf: g.theme == 'desert' || g.theme == 'la' ? 1 : 0};
       const tree = (x, z) => {
+        if (onBend(x, z)) return; /* (batch 115) not on a racing bend */
         const y = terrainH(x, z);
         if (y < 2) return;
         if (g.theme == 'city') ptree(x, z, rng, y, true);
@@ -742,6 +752,7 @@ function buildCity() {
           [214, 150, 90]
         ];
       const tree = (x, z) => {
+        if (onBend(x, z)) return; /* (batch 115) not on a racing bend */
         const y = terrainH(x, z);
         if (y < 2) return;
         if (g.theme == 'vegas') ppalm(x, z, rng, y);
@@ -806,6 +817,7 @@ function buildCity() {
       ];
       let lm = false;
       const tree = (x, z) => {
+        if (onBend(x, z)) return; /* (batch 115) not on a racing bend */
         const y = terrainH(x, z);
         if (y < 2) return;
         if (g.theme == 'desert' || g.theme == 'coast') ppalm(x, z, rng, y);
@@ -982,7 +994,7 @@ function buildCity() {
       const glow = (x, y, z, c, sz) => NEONS.push(x, y, z, c[0] / 255, c[1] / 255, c[2] / 255, sz),
         palmV = (x, z) => {
           const y = terrainH(x, z);
-          if (y < 2 || nearRoadXZ(x, z, 0.5)) return;
+          if (y < 2 || nearRoadXZ(x, z, 0.5) || onBend(x, z)) return;
           ppalm(x, z, vr, y);
           COLC.push(x, z, 0.5, y - 0.5, y + 12);
         };

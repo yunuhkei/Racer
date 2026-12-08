@@ -4,7 +4,7 @@ function buildRoadHash() {
     nc = (QH.nc = Math.ceil(W.size / cs));
   let nseg = 0;
   for (const r of ROADS) nseg += r.closed ? r.n : r.n - 1;
-  QH.segR = new Uint8Array(nseg);
+  QH.segR = new Uint16Array(nseg); /* (batch 115) more than 256 roads now (the racing bends) */
   QH.segI = new Int32Array(nseg);
   let g = 0;
   ROADS.forEach((r, ri) => {
@@ -94,6 +94,33 @@ function nearRoadXZ(x, z, m) {
     let t = ((x - ax) * dx + (z - az) * dz) / l2;
     t = t < 0 ? 0 : t > 1 ? 1 : t;
     if (Math.hypot(x - ax - dx * t, z - az - dz * t) < r.hw * Math.min(r.wk[i], r.wk[j]) + RSH + m) return true;
+  }
+  return false;
+}
+/* (batch 115) is (x, z) on (or within m of) a racing bend's asphalt: the street trees and palms that were planted at the corners keep off them */
+function onBend(x, z, m) {
+  if (!RACING_BENDS) return false;
+  m = m == null ? 1.5 : m;
+  const cs = QH.cs,
+    nc = QH.nc,
+    cx = Math.floor((x + W.half) / cs),
+    cz = Math.floor((z + W.half) / cs);
+  if (!QH.st || cx < 0 || cz < 0 || cx >= nc || cz >= nc) return false;
+  const c = cz * nc + cx;
+  for (let q = QH.st[c]; q < QH.st[c + 1]; q++) {
+    const s = QH.li[q],
+      r = ROADS[QH.segR[s]];
+    if (!r.def.bend) continue;
+    const i = QH.segI[s],
+      j = i + 1 < r.n ? i + 1 : i,
+      ax = r.X[i],
+      az = r.Z[i],
+      dx = r.X[j] - ax,
+      dz = r.Z[j] - az,
+      l2 = dx * dx + dz * dz || 1;
+    let t = ((x - ax) * dx + (z - az) * dz) / l2;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    if (Math.hypot(x - ax - dx * t, z - az - dz * t) < r.hw + m) return true;
   }
   return false;
 }

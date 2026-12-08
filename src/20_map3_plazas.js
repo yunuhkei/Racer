@@ -97,7 +97,7 @@ function _plzRoadY(r, x, z, k0, w) {
 function findPlazas() {
   PLAZAS.length = 0;
   PLZG.clear();
-  const town = r => r.city && r.style != 2 && r.style != 5 && !r.br.some(b => b);
+  const town = r => r.city && r.style != 2 && r.style != 5 && !r.br.some(b => b) && !r.def.bend; /* (batch 115) a racing bend gets no square */
   const cand = [];
   /* (1) two town streets crossing at one level */
   const sc = 64,
@@ -133,7 +133,7 @@ function findPlazas() {
       }
   /* (2) a street ending on a street, or a road coming into town onto one */
   for (const J of JUNC) {
-    if (!J.par || !J.par.city || !town(J.par) || J.r.br.some(b => b) || J.r.style == 2 || J.r.style == 5) continue;
+    if (!J.par || !J.par.city || !town(J.par) || J.r.br.some(b => b) || J.r.style == 2 || J.r.style == 5 || J.r.def.bend) continue;
     cand.push(J.x, J.z, Math.max(J.par.hw, J.r.city ? J.r.hw : J.par.hw));
   }
   /* merge the ones on the same spot */

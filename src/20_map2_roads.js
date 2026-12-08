@@ -1843,6 +1843,8 @@ function defineRoads() {
   const fixed = fixCrossings();
   findJunctions();
   matchJunctions();
+  /* (batch 115) sweeping bends across the town corners (20_organic.js): after the heights are final, so a bend only goes where it meets its streets flush */
+  RACING_BENDS = typeof racingBends == 'function' ? racingBends().length : 0;
   if (typeof findPlazas == 'function') findPlazas(); /* the big squares at town crossings (20_map3_plazas.js) */
   if (typeof console !== 'undefined' && fixed.length && window.__dbg) console.log('bridges added:', fixed.join('; '));
   BRIDGES_ADDED = fixed;
@@ -1850,6 +1852,7 @@ function defineRoads() {
   return GRIDS;
 }
 let BRIDGES_ADDED = [],
+  RACING_BENDS = 0,
   TRAILS = [];
 /* where the jump hills are: [x,z,radius] (for the map and the region name) */
 const JUMPZ = [];

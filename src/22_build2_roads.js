@@ -350,6 +350,7 @@ function buildRoadMeshes() {
         V,
         I: new Uint16Array(I),
         n1,
+        bend: !!(r.def && r.def.bend),
         cx: (bx0 + bx1) / 2,
         cy: (by0 + by1) / 2,
         cz: (bz0 + bz1) / 2,
@@ -357,6 +358,63 @@ function buildRoadMeshes() {
       });
       p0 = p1;
     }
+  }
+  /* (batch 115) the racing bends are short pieces of road each: merged into one mesh per 400 m square so they cost a draw call there, not one each */
+  {
+    const B = new Map(),
+      keep = [];
+    for (const p of out) {
+      if (!p.bend) {
+        keep.push(p);
+        continue;
+      }
+      const k = Math.floor(p.cx / 400) * 1000 + Math.floor(p.cz / 400);
+      if (!B.has(k)) B.set(k, []);
+      B.get(k).push(p);
+    }
+    for (const L of B.values()) {
+      let grp = [],
+        nv = 0;
+      const flush = () => {
+        if (!grp.length) return;
+        if (grp.length == 1) keep.push(grp[0]);
+        else {
+          const V = new Float32Array(nv * 7),
+            I1 = [],
+            I2 = [];
+          let o = 0,
+            x0 = 1e9,
+            x1 = -1e9,
+            y0 = 1e9,
+            y1 = -1e9,
+            z0 = 1e9,
+            z1 = -1e9;
+          for (const p of grp) {
+            V.set(p.V, o * 7);
+            for (let i = 0; i < p.I.length; i++) (i < p.n1 ? I1 : I2).push(p.I[i] + o);
+            o += p.V.length / 7;
+            x0 = Math.min(x0, p.cx - p.rad);
+            x1 = Math.max(x1, p.cx + p.rad);
+            y0 = Math.min(y0, p.cy - p.rad);
+            y1 = Math.max(y1, p.cy + p.rad);
+            z0 = Math.min(z0, p.cz - p.rad);
+            z1 = Math.max(z1, p.cz + p.rad);
+          }
+          keep.push({V, I: new Uint16Array(I1.concat(I2)), n1: I1.length, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, cz: (z0 + z1) / 2, rad: Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2});
+        }
+        grp = [];
+        nv = 0;
+      };
+      for (const p of L) {
+        const v = p.V.length / 7;
+        if (nv + v > 60000) flush();
+        grp.push(p);
+        nv += v;
+      }
+      flush();
+    }
+    out.length = 0;
+    for (const p of keep) out.push(p);
   }
   if (typeof buildPlazaMeshes == 'function') for (const q of buildPlazaMeshes()) out.push(q);
   return out;

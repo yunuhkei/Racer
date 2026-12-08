@@ -297,7 +297,7 @@ function lgBuild() {
   LG._seen = new Set();
   ROADS.forEach((r, ri) => {
     r.ri = ri;
-    if (r.style == 2) {
+    if (r.style == 2 || (r.def && r.def.bend)) { /* (batch 115) the racing bends are for the player: traffic keeps to the streets */
       LG.ofRoad[ri] = null;
       return;
     }

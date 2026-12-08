@@ -777,3 +777,302 @@ function makeOrganicCity(id, B, theme, o) {
   cityLand();
   return city;
 }
+/* (batch 115) RACING BENDS. The owner: the towns were boxy and neighbourhood-like, they should be built for racing. At every corner where two town streets meet
+   at something like a right angle (55 to 125 degrees), a sweeping bend is cut across the corner: a curve from one street to the other, tangent to both, starting
+   up to 75 m before the junction (at most 42 % of the way to the next junction), so the turn can be taken at speed (a 50 m radius is about 50 mph flat out, the
+   square corner about 22 mph). A bend is only laid where it fits: clear of every other road, of the safehouses, not steeper than 18 %. It shares the town's height
+   field, so it meets both streets flush; the buildings keep off it like any road (so the corner lot is cut back); it gets no square of its own (findPlazas). */
+function racingBends() {
+  const town = r => r.city && r.def && r.def.cityField && r.style != 2 && r.style != 5 && r.style != 1 && r.style != 4 && !r.def.bend /* not off a divided road: the bend would start on its median */,
+    RS = ROADS.filter(town),
+    D2R = Math.PI / 180,
+    meets = [],
+    onRoad = new Map();
+  RS.forEach(r => onRoad.set(r, []));
+  /* a point and the unit direction along road r at distance s (closed roads wrap) */
+  const at = (r, s) => {
+    if (r.closed) s = ((s % r.len) + r.len) % r.len;
+    else s = Math.max(0, Math.min(r.len, s));
+    let lo = 0,
+      hi = r.n - 1;
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1;
+      if (r.S[m] <= s) lo = m;
+      else hi = m;
+    }
+    let i = lo,
+      j = r.closed && s >= r.S[r.n - 1] ? 0 : Math.min(r.n - 1, lo + 1);
+    if (s >= r.S[r.n - 1]) i = r.n - 1;
+    const ex = r.X[j] - r.X[i],
+      ez = r.Z[j] - r.Z[i],
+      l = Math.hypot(ex, ez);
+    if (l < 1e-6) {
+      const a = Math.max(0, i - 1),
+        b = Math.min(r.n - 1, i + 1),
+        fx = r.X[b] - r.X[a],
+        fz = r.Z[b] - r.Z[a],
+        fl = Math.hypot(fx, fz) || 1;
+      return [r.X[i], r.Z[i], fx / fl, fz / fl];
+    }
+    const t = Math.max(0, Math.min(1, (s - r.S[i]) / l));
+    return [r.X[i] + ex * t, r.Z[i] + ez * t, ex / l, ez / l];
+  };
+  const addMeet = (x, z, arms) => {
+    for (const m of meets)
+      if (Math.hypot(m.x - x, m.z - z) < 8) {
+        for (const a of arms) if (!m.arms.some(b => b.r === a.r && b.d === a.d && Math.abs(b.s - a.s) < 12)) m.arms.push(a);
+        return;
+      }
+    meets.push({x, z, arms: arms.slice()});
+  };
+  const armsOf = (r, s) => {
+    const out = [];
+    if (r.closed || s < r.len - 4) out.push({r, s, d: 1});
+    if (r.closed || s > 4) out.push({r, s, d: -1});
+    return out;
+  };
+  /* (1) two town streets crossing */
+  const sc = 64,
+    SG = new Map();
+  RS.forEach((r, ri) => {
+    const c = r.closed ? r.n : r.n - 1;
+    for (let i = 0; i < c; i++) {
+      const j = (i + 1) % r.n;
+      for (let a = Math.floor(Math.min(r.X[i], r.X[j]) / sc); a <= Math.floor(Math.max(r.X[i], r.X[j]) / sc); a++)
+        for (let b = Math.floor(Math.min(r.Z[i], r.Z[j]) / sc); b <= Math.floor(Math.max(r.Z[i], r.Z[j]) / sc); b++) {
+          const k = a * 100000 + b;
+          let L = SG.get(k);
+          if (!L) SG.set(k, (L = []));
+          L.push(ri, i);
+        }
+    }
+  });
+  const seenX = new Set();
+  for (const L of SG.values())
+    for (let p = 0; p < L.length; p += 2)
+      for (let q = p + 2; q < L.length; q += 2) {
+        if (L[p] === L[q]) continue;
+        const A = RS[L[p]],
+          B = RS[L[q]],
+          ia = L[p + 1],
+          ib = L[q + 1],
+          key = L[p] + ':' + ia + ':' + L[q] + ':' + ib;
+        if (seenX.has(key)) continue;
+        seenX.add(key);
+        const ja = (ia + 1) % A.n,
+          jb = (ib + 1) % B.n,
+          h = segX(A.X[ia], A.Z[ia], A.X[ja], A.Z[ja], B.X[ib], B.Z[ib], B.X[jb], B.Z[jb]);
+        if (!h || Math.abs(A.Y[ia] - B.Y[ib]) > 2) continue;
+        const sa = A.S[ia] + Math.hypot(h[0] - A.X[ia], h[1] - A.Z[ia]),
+          sb = B.S[ib] + Math.hypot(h[0] - B.X[ib], h[1] - B.Z[ib]);
+        addMeet(h[0], h[1], armsOf(A, sa).concat(armsOf(B, sb)));
+      }
+  /* (2) a street ending on a street */
+  for (const r of RS) {
+    if (r.closed) continue;
+    for (const e of [0, 1]) {
+      const ie = e ? r.n - 1 : 0,
+        x = r.X[ie],
+        z = r.Z[ie];
+      let best = null;
+      for (const o of RS) {
+        if (o === r) continue;
+        const c = o.closed ? o.n : o.n - 1;
+        for (let k = 0; k < c; k++) {
+          const j = (k + 1) % o.n,
+            ex = o.X[j] - o.X[k],
+            ez = o.Z[j] - o.Z[k],
+            l2 = ex * ex + ez * ez || 1;
+          let t = ((x - o.X[k]) * ex + (z - o.Z[k]) * ez) / l2;
+          t = t < 0 ? 0 : t > 1 ? 1 : t;
+          const px = o.X[k] + ex * t,
+            pz = o.Z[k] + ez * t,
+            dd = Math.hypot(x - px, z - pz);
+          if (dd > o.hw + 3 || Math.abs(o.Y[k] - r.Y[ie]) > 2) continue;
+          if (!best || dd < best.dd) best = {dd, o, s: o.S[k] + Math.sqrt(l2) * t, px, pz};
+        }
+      }
+      if (best) addMeet(best.px, best.pz, armsOf(best.o, best.s).concat([{r, s: e ? r.len : 0, d: e ? -1 : 1}]));
+    }
+  }
+  for (const m of meets) for (const a of m.arms) onRoad.get(a.r).push(a.s);
+  /* how far along an arm until the next meeting (or the street's end) */
+  const room = a => {
+    let best = a.r.closed ? a.r.len : a.d > 0 ? a.r.len - a.s : a.s;
+    for (const s of onRoad.get(a.r)) {
+      let d = (s - a.s) * a.d;
+      if (a.r.closed) d = ((d % a.r.len) + a.r.len) % a.r.len;
+      if (d > 6 && d < best) best = d;
+    }
+    return best;
+  };
+  /* everything a bend must keep clear of: a grid of every road's segments */
+  const OG = new Map(),
+    og = 32;
+  const ogAdd = r => {
+      const c = r.closed ? r.n : r.n - 1;
+      for (let i = 0; i < c; i++) {
+        const j = (i + 1) % r.n;
+        for (let a = Math.floor(Math.min(r.X[i], r.X[j]) / og); a <= Math.floor(Math.max(r.X[i], r.X[j]) / og); a++)
+          for (let b = Math.floor(Math.min(r.Z[i], r.Z[j]) / og); b <= Math.floor(Math.max(r.Z[i], r.Z[j]) / og); b++) {
+            const k = a * 100000 + b;
+            let L = OG.get(k);
+            if (!L) OG.set(k, (L = []));
+            L.push(r, i);
+          }
+      }
+    };
+  for (const r of ROADS) ogAdd(r);
+  const clearOf = (x, z, hw, skip, nearEnd) => {
+    const a0 = Math.floor((x - 30) / og),
+      a1 = Math.floor((x + 30) / og),
+      b0 = Math.floor((z - 30) / og),
+      b1 = Math.floor((z + 30) / og);
+    for (let a = a0; a <= a1; a++)
+      for (let b = b0; b <= b1; b++) {
+        const L = OG.get(a * 100000 + b);
+        if (!L) continue;
+        for (let p = 0; p < L.length; p += 2) {
+          const o = L[p];
+          if (skip.includes(o) || (nearEnd && o.def && o.def.bend)) continue;
+          const i = L[p + 1],
+            j = (i + 1) % o.n,
+            ex = o.X[j] - o.X[i],
+            ez = o.Z[j] - o.Z[i],
+            l2 = ex * ex + ez * ez || 1;
+          let t = ((x - o.X[i]) * ex + (z - o.Z[i]) * ez) / l2;
+          t = t < 0 ? 0 : t > 1 ? 1 : t;
+          if (Math.hypot(x - o.X[i] - ex * t, z - o.Z[i] - ez * t) < hw + o.hw + 1.5) return false;
+        }
+      }
+    return true;
+  };
+  /* the distance to road r's centre-line and the height of its surface beside it, at (x, z) (its cross-fall included) */
+  clearOf.under = (r, x, z) => {
+    let bd = 1e18,
+      by = 0;
+    const c = r.closed ? r.n : r.n - 1;
+    for (let i = 0; i < c; i++) {
+      const j = (i + 1) % r.n,
+        ex = r.X[j] - r.X[i],
+        ez = r.Z[j] - r.Z[i],
+        l2 = ex * ex + ez * ez || 1;
+      let t = ((x - r.X[i]) * ex + (z - r.Z[i]) * ez) / l2;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const d = (x - r.X[i] - ex * t) ** 2 + (z - r.Z[i] - ez * t) ** 2;
+      if (d < bd) {
+        bd = d;
+        const lat = ((x - r.X[i]) * -ez + (z - r.Z[i]) * ex) / Math.sqrt(l2);
+        by = r.Y[i] + (r.Y[j] - r.Y[i]) * t + (r.cf ? Math.max(-r.hw, Math.min(r.hw, lat)) * (r.cf[i] + (r.cf[j] - r.cf[i]) * t) : 0);
+      }
+    }
+    return [Math.sqrt(bd), by];
+  };
+  const made = [];
+  let nb = 0;
+  for (const m of meets) {
+    if (m.arms.length < 2) continue;
+    for (const a of m.arms) {
+      const p = at(a.r, a.s + a.d * 8);
+      a.ang = Math.atan2(p[1] - m.z, p[0] - m.x);
+      a.room = room(a);
+    }
+    m.arms.sort((a, b) => a.ang - b.ang);
+    const N = m.arms.length;
+    for (let q = 0; q < N; q++) {
+      const a1 = m.arms[q],
+        a2 = m.arms[(q + 1) % N];
+      if (a1.r === a2.r || N < 2) continue;
+      let phi = a2.ang - a1.ang;
+      if (phi < 0) phi += 2 * Math.PI;
+      if (phi < 55 * D2R || phi > 125 * D2R) continue;
+      const tn = Math.tan((Math.PI - phi) / 2),
+        tmax = Math.min(0.42 * Math.min(a1.room, a2.room), 75, 95 * tn),
+        tmin = 28 * tn;
+      if (tmax < tmin) continue;
+      const t = tmax,
+        P1 = at(a1.r, a1.s + a1.d * t),
+        P2 = at(a2.r, a2.s + a2.d * t),
+        u1x = -P1[2] * a1.d,
+        u1z = -P1[3] * a1.d /* heading in along arm 1 (towards the junction) */,
+        u2x = P2[2] * a2.d,
+        u2z = P2[3] * a2.d /* heading out along arm 2 */;
+      const turn = Math.acos(Math.max(-1, Math.min(1, u1x * u2x + u1z * u2z))),
+        chord = Math.hypot(P2[0] - P1[0], P2[1] - P1[1]),
+        R = chord / (2 * Math.sin(Math.max(0.2, turn) / 2)),
+        h = (4 / 3) * Math.tan(turn / 4) * R;
+      if (!(turn > 0.6 && turn < 2.3) || R < 26) continue;
+      const hw = Math.min(8, a1.r.hw, a2.r.hw),
+        pts = [],
+        K = Math.max(6, Math.ceil((R * turn) / 6));
+      for (let k = 0; k <= K; k++) {
+        const u = k / K,
+          v = 1 - u,
+          c0 = v * v * v,
+          c1 = 3 * v * v * u,
+          c2 = 3 * v * u * u,
+          c3 = u * u * u;
+        pts.push([
+          c0 * P1[0] + c1 * (P1[0] + u1x * h) + c2 * (P2[0] - u2x * h) + c3 * P2[0],
+          c0 * P1[1] + c1 * (P1[1] + u1z * h) + c2 * (P2[1] - u2z * h) + c3 * P2[1]
+        ]);
+      }
+      /* clear of every other road (the bends sharing its ends excepted near those ends), of safehouses, and not too steep */
+      let ok = true,
+        ymax = 0;
+      for (let k = 0; k <= K && ok; k++) {
+        const [x, z] = pts[k],
+          ne = Math.min(Math.hypot(x - P1[0], z - P1[1]), Math.hypot(x - P2[0], z - P2[1])) < hw * 2 + 6;
+        if (!clearOf(x, z, hw, [a1.r, a2.r], ne)) ok = false;
+        else if (SAFEHOUSES.some(sh => Math.hypot(sh.x - x, sh.z - z) < 22 + hw)) ok = false;
+        /* the middle of the bend must leave both streets (else it is a ribbon along one of them) */
+        if (k == K >> 1) {
+          const dm = Math.min(Math.hypot(x - m.x, z - m.z));
+          if (dm < hw * 2 + 2) ok = false;
+        }
+      }
+      if (!ok) continue;
+      const r = buildRoad({
+        id: a1.r.id + '_b' + nb++,
+        hw,
+        lanes: 1,
+        style: 3,
+        city: 1,
+        cityField: 1,
+        smooth: 30,
+        grade: 0.26,
+        bend: 1,
+        from: a1.r.id,
+        to: a2.r.id,
+        lift: Math.min(a1.r.lift, a2.r.lift) - 0.002,
+        pts
+      }, true);
+      /* its heights (the town's, pulled to each street's surface at its ends): where it still lies on one of its streets it must be flush with it, and nowhere steeper than 18 % */
+      for (let i = 0; i < r.n && ok; i++) {
+        const a = Math.max(0, i - 1),
+          b = Math.min(r.n - 1, i + 1),
+          tl = Math.hypot(r.X[b] - r.X[a], r.Z[b] - r.Z[a]) || 1,
+          nx = -(r.Z[b] - r.Z[a]) / tl,
+          nz = (r.X[b] - r.X[a]) / tl;
+        for (const lat of [-hw, -hw / 2, 0, hw / 2, hw]) {
+          const x = r.X[i] + nx * lat,
+            z = r.Z[i] + nz * lat,
+            y = r.Y[i] + lat * (r.cf ? r.cf[i] : 0);
+          for (const pr of [a1.r, a2.r]) {
+            const u = clearOf.under(pr, x, z);
+            if (u[0] < pr.hw + 0.5 && Math.abs(u[1] - y) > 0.3) ok = false;
+          }
+        }
+        if (i) ymax = Math.max(ymax, Math.abs(r.Y[i] - r.Y[i - 1]) / (r.S[i] - r.S[i - 1] || 1));
+      }
+      if (!ok || ymax > 0.18) {
+        nb--;
+        continue;
+      }
+      ROADS.push(r);
+      made.push(r);
+      ogAdd(r);
+    }
+  }
+  return made;
+}

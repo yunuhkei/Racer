@@ -118,9 +118,9 @@ function trStopProps() {
         px = r.X[i] + nx * o,
         pz = r.Z[i] + nz * o,
         y = r.Y[i] + (r.sw ? CURB_H : 0);
-      if (otherAsphalt(px, pz, r, r.Y[i], 0.5)) continue;
       const cs = t[0],
         sn = t[1];
+      if (otherAsphalt(px, pz, r, r.Y[i], 0.5) || otherAsphalt(px + cs * 1.9, pz + sn * 1.9, r, r.Y[i], 0.5) || otherAsphalt(px - cs * 1.9, pz - sn * 1.9, r, r.Y[i], 0.5) || otherAsphalt(px - cs * 3.2 - nx * 0.4, pz - sn * 3.2 - nz * 0.4, r, r.Y[i], 0.5)) continue; /* (batch 115) both ends of the shelter and the sign too (a racing bend can pass the corner) */
       pboxR(0, px, pz, 1.9, 0.75, cs, sn, y + 2.35, y + 2.5, 60, 90, 140, false, 1);
       pboxR(0, px + nx * 0.68, pz + nz * 0.68, 1.85, 0.04, cs, sn, y + 0.15, y + 2.35, 150, 190, 210, false, 1);
       for (const q of [-1.8, 1.8]) pboxR(0, px + cs * q, pz + sn * q, 0.05, 0.05, cs, sn, y, y + 2.35, 150, 152, 158, false, 1);
