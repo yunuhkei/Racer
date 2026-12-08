@@ -32,7 +32,7 @@ const L=require('./rlib.js');
           if(!clear)continue;
           const x0=b[0]+ux*(hd+22),z0=b[1]+uz*(hd+22),yaw=Math.atan2(-ux,uz);RACER.carPlace(x0,z0,yaw,terrainH(x0,z0)+.4);C.vx=-ux*v;C.vz=-uz*v;C.shield=0;dmgReset();
           const n0=WRECK.punched||0,hp0=dmgHp(),t0=TUM.n;let vOut=0,through=0,cc=0,tum=0,top=0;
-          for(let s=0;s<120*1.2;s++){RACER.worldStep(1/120);if(CC.on)cc=1;if(TUM.on)tum=1;const al=-((C.x-b[0])*ux+(C.z-b[1])*uz);if(!through&&al>hd+3){through=1;vOut=C.speed;top=QH.CO[j*7+6]-WRECK.D[j]}}
+          for(let s=0;s<120*1.2;s++){RACER.worldStep(1/120);if(CC.on)cc=1;if(TUM.on)tum=1;const al=-((C.x-b[0])*ux+(C.z-b[1])*uz);if(!through&&al>hd+3){through=1;vOut=Math.hypot(C.vx,C.vz);top=QH.CO[j*7+6]-WRECK.D[j]}}
           return {j,h:+(QH.CO[j*7+6]-WRECK.D[j]).toFixed(1),v,punched:(WRECK.punched||0)-n0,through,mphIn:Math.round(v*2.237),mphOut:Math.round(vOut*2.237),cc,tum,tumN:TUM.n-t0,hpLost:+((hp0-dmgHp())*100).toFixed(1),top:+top.toFixed(1),down:wreckDown(j)}}}return null};
     out.push(tryHit(100));const fast=out[0];
     /* it stands up again, solid */ {const si=WRECK.S.findIndex(s=>s&&s.j===fast.j);if(si>=0)wreckRespawn(si);fast.solidAgain=QH.CO[fast.j*7+6]-WRECK.D[fast.j]>5}
@@ -42,7 +42,7 @@ const L=require('./rlib.js');
   const [F,S]=P;
   ok(F&&F.punched==1&&F.through&&F.top<0,'at 224 mph head-on into a house the car smashes THROUGH it (the building is no longer solid: '+(F&&F.top)+')');
   ok(F&&F.mphOut>=0.5*F.mphIn&&F.mphOut<F.mphIn,'and comes out the far side at '+(F&&F.mphOut)+' mph (from '+(F&&F.mphIn)+')');
-  ok(F&&!F.cc&&!F.tum&&F.hpLost>0,'it is not a crash: no crash movie, no roll ('+(F&&F.cc)+' '+(F&&F.tum)+'), but it costs health ('+(F&&F.hpLost)+' %)');
+  ok(F&&F.cc&&F.tum&&F.hpLost>5,'it is still a crash: the crash movie, the car rolls ('+(F&&F.cc)+' '+(F&&F.tum)+'), it costs health ('+(F&&F.hpLost)+' %), it just carries on through');
   ok(F&&F.solidAgain,'when it stands up again it is solid again');
   ok(S&&S.punched==0&&!S.through&&S.down,'at 150 mph the same house comes down the old way and the car crashes into it');
   ok(!o.house55,'a house ('+o.h[0]+' m) hit at 55 mph stays standing');

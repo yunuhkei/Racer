@@ -82,7 +82,7 @@ function wreckHit(j, vi, sp) {
 }
 /* (batch 112) SMASHING THROUGH: the building crumbles where it stands instead of toppling: what is in the car's way is blasted out ahead of it (when the car gets there),
    the rest drops straight down into its rubble. The building stops being solid (it, and whatever stood inside its box, until it stands up again), so the car carries on
-   through, losing speed for the size of what it went through (8-45 %), and takes a hard knock, but it is not a crash: no bounce, no roll, no crash movie. */
+   through, losing speed for the size of what it went through (8-45 %), and (batch 113) it is still a crash: the crash movie and the car rolling, carried on through by its speed. */
 function wreckPunch(j, sp) {
   const dx = C.vx / (sp || 1),
     dz = C.vz / (sp || 1),
@@ -106,7 +106,24 @@ function wreckPunch(j, sp) {
   C.vz *= keep;
   C.shake = 1;
   C.hit = Math.max(C.hit || 0, lost);
-  if (typeof impactAdd == 'function') impactAdd(0, Math.min(28, lost * 0.6), 0, 0, ix, iz, -dx, -dz);
+  /* (batch 113) it is still a crash (the owner: "when u crash u get the crash, the car just can go through the building"): the full impact on the car, the crash movie and the car
+     tumbling, but with the speed it kept, so it rolls on THROUGH the building (whose walls in its path are gone) instead of stopping dead at the wall */
+  if (typeof impactAdd == 'function') impactAdd(0, Math.max(30, lost), 0, 0, ix, iz, -dx, -dz);
+  if (C.shield <= 0 && !GAME.state) {
+    if (typeof crashStart == 'function' && !CC.on) {
+      crashStart('wall');
+      /* the crash camera waits on the far side, on the car's line, looking back as it bursts out (beside the crash it was often inside the next building) */
+      if (CC.on) {
+        const fx = ix + dx * (depth + 16) - dz * 3.5,
+          fz = iz + dz * (depth + 16) + dx * 3.5;
+        CC.cam[0] = fx;
+        CC.cam[2] = fz;
+        CC.cam[1] = Math.max(groundAt(fx, fz, C.y + 3) + 2.2, C.y + 2.6);
+      }
+    }
+    if (typeof tumbleStart == 'function' && !TUM.on)
+      tumbleStart((TR.rng() < 0.5 ? -1 : 1) * (1.2 + TR.rng()), (TR.rng() - 0.5) * 3, (TR.rng() < 0.5 ? -1 : 1) * (4 + 3 * TR.rng()), 2.5 + 1.5 * TR.rng(), 'wall');
+  }
   WRECK.punched = (WRECK.punched || 0) + 1;
   if (typeof sfxPunch == 'function') sfxPunch(Math.min(1, sp / 120));
   else if (!(typeof sfxCollapse == 'function' && sfxCollapse(1)) && typeof sfxThump == 'function') sfxThump(1);
