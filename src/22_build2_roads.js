@@ -363,6 +363,7 @@ function buildRoadMeshes() {
 }
 /* is (x,z) on another road's asphalt (plus 2 m) below height yTop? (for bridge piers) */
 function pierOnRoad(self, x, z, yTop) {
+  if (REPAIRS.length && nearRepair(x, z, 1.5)) return true; /* (batch 112) nor on a repair shop's slip road */
   for (const q of ROADS) {
     if (q === self) continue;
     if (!q._bb) {

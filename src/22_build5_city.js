@@ -1705,20 +1705,21 @@ function buildCity() {
         edge = r.hw - (li.x0 + li.lw * (li.nl - 0.5)),
         P = p.path,
         A = (p.pn - 1) * 2;
-      for (let k = 0; k < p.pn - 1; k++) {
-        const a = -A / 2 + k * 2 + 1;
-        if (Math.abs(a) < hl || Math.max(p.sep[k], p.sep[k + 1]) < edge - 2.2) continue;
+      for (let k = 0; k < p.pn - 1; k += 3) {
+        const k2 = Math.min(p.pn - 1, k + 3),
+          a = -A / 2 + k + k2;
+        if (Math.abs(a) < hl || Math.max(p.sep[k], p.sep[k2]) < edge - 2.2) continue; /* (batch 112) 6 m pieces: the long bends are gentle */
         const x0 = P[k * 2],
           z0 = P[k * 2 + 1],
-          x1 = P[k * 2 + 2],
-          z1 = P[k * 2 + 3],
+          x1 = P[k2 * 2],
+          z1 = P[k2 * 2 + 1],
           l = Math.hypot(x1 - x0, z1 - z0) || 1,
           c2 = (x1 - x0) / l,
           s2 = (z1 - z0) / l,
           mx = (x0 + x1) / 2,
           mz = (z0 + z1) / 2,
-          y = terrainH(mx, mz);
-        pboxR(1, mx, mz, l / 2 + 0.35, 2.9, c2, s2, y + 0.015, y + 0.045, 62, 63, 66, false, 1);
+          y = (p.py[k] + p.py[k2]) / 2 - 0.03; /* (batch 112) at the road's height (the car drives on it: slipAt), a slab down into the ground */
+        pboxR(1, mx, mz, l / 2 + 0.35, 2.9, c2, s2, y - 0.6, y + 0.045, 62, 63, 66, false, 1);
         for (const sd of [-1, 1]) pboxR(1, mx - s2 * sd * 2.7, mz + c2 * sd * 2.7, l / 2 + 0.3, 0.09, c2, s2, y + 0.045, y + 0.06, 225, 225, 215, false, 1);
       }
     }

@@ -51,11 +51,12 @@ function nearRepair(x, z, m) {
       b = -dx * p.sn + dz * p.cs;
     if (Math.abs(a) < p.L * 1.7 + m && Math.abs(b) < p.W + m + 4) return true;
     /* (batch 111) and its slip road, round to the road at each end */
-    if (Math.abs(a) < p.L / 2 + RP_TAPER + m + 6 && Math.abs(b) < 26 + m) {
+    if (dx * dx + dz * dz < (p.L / 2 + RP_TAPER + m + 12) ** 2) {
       repairPath(p);
       const P = p.path,
         r2 = (3.4 + m) * (3.4 + m);
       for (let k = 0; k < p.pn; k++) {
+        if (p.sep[k] < 0.3) continue; /* (batch 112) still the lane: the road itself keeps things off */
         const ex = P[k * 2] - x,
           ez = P[k * 2 + 1] - z;
         if (ex * ex + ez * ez < r2) return true;
@@ -218,6 +219,70 @@ function roadAt(x, z, yh) {
   }
   return found;
 }
+/* (batch 112) THE SLIP ROADS' SURFACE: a repair shop's slip road is a real road surface at the height of the road beside it (the ground beside a road is half a metre
+   lower, so at 300 mph the car dropped off the edge and landed hard). SLIPG: an 8 m grid of the path points; slipAt gives the surface height within 3.2 m of the line, or null. */
+const SLIPG = {m: null, P: null};
+function slipBuild() {
+  const m = new Map(),
+    P = [];
+  for (const p of REPAIRS) {
+    repairPath(p);
+    for (let k = 0; k < p.pn; k++) {
+      if (p.sep[k] < 0.3) continue;
+      const i = P.length / 4;
+      P.push(p.path[k * 2], p.path[k * 2 + 1], p.py[k], k + 1 < p.pn && p.sep[k + 1] >= 0.3 ? 1 : 0);
+      const key = (Math.floor(p.path[k * 2] / 8) + 4096) * 8192 + Math.floor(p.path[k * 2 + 1] / 8) + 4096;
+      let a = m.get(key);
+      if (!a) m.set(key, (a = []));
+      a.push(i);
+    }
+  }
+  SLIPG.m = m;
+  SLIPG.P = new Float32Array(P);
+}
+function slipAt(x, z) {
+  if (!SLIPG.m) slipBuild();
+  const gx = Math.floor(x / 8),
+    gz = Math.floor(z / 8),
+    P = SLIPG.P;
+  let best = 1e9,
+    bi = -1;
+  for (let a = -1; a <= 1; a++)
+    for (let b = -1; b <= 1; b++) {
+      const L = SLIPG.m.get((gx + a + 4096) * 8192 + gz + b + 4096);
+      if (L)
+        for (const i of L) {
+          const d = (P[i * 4] - x) ** 2 + (P[i * 4 + 1] - z) ** 2;
+          if (d < best) {
+            best = d;
+            bi = i;
+          }
+        }
+    }
+  if (bi < 0 || best > 3.2 * 3.2 + 4) return null;
+  /* the nearest stretch of the line (to the next point or from the one before), the height along it */
+  let y = P[bi * 4 + 2],
+    dd = 1e9;
+  for (const [i, j] of [
+    [bi, bi + 1],
+    [bi - 1, bi]
+  ]) {
+    if (i < 0 || j * 4 >= P.length || !P[i * 4 + 3]) continue;
+    const ax = P[i * 4],
+      az = P[i * 4 + 1],
+      dx = P[j * 4] - ax,
+      dz = P[j * 4 + 1] - az,
+      l2 = dx * dx + dz * dz || 1,
+      t = clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1),
+      e = (ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2;
+    if (e < dd) {
+      dd = e;
+      y = P[i * 4 + 2] + (P[j * 4 + 2] - P[i * 4 + 2]) * t;
+    }
+  }
+  if (Math.min(dd, best) > 3.2 * 3.2) return null;
+  return y;
+}
 /* ground height under a point (road surface if on a road at that level, else terrain) */
 /* RQ.cb = 1 when the spot is up on a sidewalk (behind a curb) */
 /* RQ.soft: the car's wheels (gw in 40_car.js) take the curb as a gentle 1 m ramp, and no curb at all on another road's asphalt (a junction), so the car rolls onto a sidewalk with only a rumble */
@@ -262,9 +327,20 @@ function groundAt(x, z, yh) {
       }
     } /* the raised median: a gentle 1.25 m ramp for the wheels (RQS.soft; a curb's is 1 m, the median gets more because the car crosses two of them in a row), a rumble like a curb */
     y += rampAt(x, z); /* the ramps in town (58_city.js) */
+    if (over > 0 && REPAIRS.length) {
+      const sy = slipAt(x, z);
+      if (sy != null && Math.abs(sy - y) < 0.6) y = Math.max(y, sy);
+    } /* (batch 112) where a slip road leaves the road the shoulder does not dip */
     if (y > ty - 2.2) {
       RQ.on = 1;
       return y;
+    }
+  }
+  if (REPAIRS.length) {
+    const sy = slipAt(x, z);
+    if (sy != null && sy > ty - 1 && (yh == null || sy < yh + 4.5)) {
+      RQ.on = 1;
+      return sy;
     }
   }
   return ty + rampAt(x, z);

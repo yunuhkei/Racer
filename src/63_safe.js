@@ -190,7 +190,7 @@ function repairAssist(af) {
   for (const p of REPAIRS) {
     const dx = C.x - p.x,
       dz = C.z - p.z;
-    if (dx * dx + dz * dz > 48 * 48) continue;
+    if (dx * dx + dz * dz > (p.rA || 48) ** 2) continue; /* (batch 112) the slip road is 600 m long now */
     repairPath(p);
     const P = p.path,
       lock = SAFE.rpLock === p;
@@ -208,9 +208,16 @@ function repairAssist(af) {
     const d = Math.sqrt(bd),
       sp = p.sep[bk];
     if (lock) {
-      if (d > 4 || sp < 0.7) continue;
+      /* (batch 112) a fast car lags the line on the long bend: it holds anywhere between the lane and the slip road, until you steer back towards the road */
+      if (d > Math.max(4, sp + 1) || sp < 0.7) continue;
+      const lx = p.lane[bk * 2],
+        lz = p.lane[bk * 2 + 1],
+        ux = (P[bk * 2] - lx) / sp,
+        uz = (P[bk * 2 + 1] - lz) / sp;
+      if ((C.steer || 0) * (Math.cos(C.yaw) * ux + Math.sin(C.yaw) * uz) < -0.12) continue;
     } else {
-      /* taken only when you are heading out of your lane towards the shop: over 0.9 m out of the lane's middle and still moving out at over 0.5 m/s (a car that only runs close to the edge stays on the road) */
+      /* taken only when you are heading out of your lane towards the shop: over 0.9 m out of the lane's middle and still moving out at over 0.5 m/s (a car that only runs close to the edge stays on the road);
+         (batch 112) or steering towards it while a little way out (at 300 mph a flick of the stick moves the car only a few tens of cm before the assist would pull it back) */
       if (sp < 1.2 || d > sp + 1) continue;
       const lx = p.lane[bk * 2],
         lz = p.lane[bk * 2 + 1],
@@ -222,7 +229,10 @@ function repairAssist(af) {
         qz = p.lane[kb * 2 + 1] - p.lane[ka * 2 + 1],
         ql = Math.hypot(qx, qz) || 1,
         vq = (C.vx * qx + C.vz * qz) / ql; /* moving out relative to the lane, which bends too */
-      if ((C.x - lx) * ux + (C.z - lz) * uz < 0.9 || C.vx * ux + C.vz * uz - (vq * (qx * ux + qz * uz)) / ql < 0.5) continue;
+      const out = (C.x - lx) * ux + (C.z - lz) * uz,
+        vout = C.vx * ux + C.vz * uz - (vq * (qx * ux + qz * uz)) / ql,
+        want = (C.steer || 0) * (Math.cos(C.yaw) * ux + Math.sin(C.yaw) * uz); /* (batch 112) the stick pushed towards the shop */
+      if ((out < 0.9 || vout < 0.5) && !(want > 0.12 && out > 0.2 && vout > 0)) continue;
     }
     hit = p;
     hk = bk;
@@ -245,11 +255,14 @@ function repairAssist(af) {
     return null;
   } /* only along it, either way (within ~55 degrees) */
   SAFE.rpLock = hit;
-  const ld = Math.max(8, af * 0.7),
+  SAFE.rpN = [-tz / tl, tx / tl, (C.x - P[hk * 2]) * (-tz / tl) + (C.z - P[hk * 2 + 1]) * (tx / tl)]; /* (batch 112) the slip road's sideways direction and how far off it the car is: 40_car.js pulls the car onto it */
+  /* (batch 112) aim by where the car is going (at 300 mph it slides a little) and look 0.4 s ahead, not 0.7 s, so a car swinging out too fast is caught before the bay's wall */
+  const ld = Math.max(8, af * 0.4),
     kt = clamp(hk + s * Math.round(ld / 2), 0, hit.pn - 1),
     px = P[kt * 2],
     pz = P[kt * 2 + 1],
-    al = angd(Math.atan2(px - C.x, -(pz - C.z)), C.yaw),
+    vh = C.yaw,
+    al = angd(Math.atan2(px - C.x, -(pz - C.z)), vh),
     dl = Math.hypot(px - C.x, pz - C.z) || ld;
   return (2 * af * Math.sin(clamp(al, -0.6, 0.6))) / dl;
 }

@@ -587,6 +587,7 @@ function carStep(dt) {
   if (C.y < gy - 0.03) C.y = gy - 0.03;
   const gr = C.grounded;
   /* ---- inputs ---- */
+  let rpF = 0; /* (batch 112) how much the repair shop assist is helping this step */
   let thr = IN.thr,
     brk = IN.brk;
   if (IN.auto && !IN.brk) thr = 1;
@@ -745,10 +746,13 @@ function carStep(dt) {
     C.laneOn = 0;
     /* LANE ASSIST: with the thumb off the stick the car follows the road and steers to the middle of the nearest lane, yours or an oncoming one (either way along the road);
        steer and it lets go at once; let go again and it settles into whichever lane you are nearest, so a lane change is just a steer across */
+    rpF = 0;
     const rpw = (IN.lane || IN.assist) && dr < 0.2 && af > 4 && f > 0 && REPAIRS.length ? repairAssist(af) : null;
     if (rpw != null) {
-      const fade = PHYS.classic ? 1 - Math.min(1, Math.abs(steer) / 0.22) : 1 - sstep(0.015, 0.05, Math.abs(steer));
+      let fade = PHYS.classic ? 1 - Math.min(1, Math.abs(steer) / 0.22) : 1 - sstep(0.015, 0.05, Math.abs(steer));
+      if (steer * rpw > 0) fade = Math.max(fade, 0.7); /* (batch 112) steering the same way as the slip road: it keeps helping */
       wt += rpw * fade;
+      rpF = fade;
       C.laneOn = fade > 0.5 ? 1 : 0;
     } /* (batch 111) on a repair shop's slip road the assist follows it through the bay (63_safe.js) */ else if (IN.lane && C.onRoad && dr < 0.2 && af > 8 && f > 0 && roadAt(C.x, C.z, C.y) && ROADS[RQ.ri]) {
       const sg = angd(Math.atan2(RQ.tx, -RQ.tz), C.yaw),
@@ -816,6 +820,14 @@ function carStep(dt) {
   /* back to world velocity with the OLD heading: the car turns, the velocity does not, so the difference becomes slip */
   C.vx = fx * f + rx * s;
   C.vz = fz * f + rz * s;
+  /* (batch 112) on a repair shop's slip road the assist also pulls the car sideways onto the line (up to 2.5 g, less as you steer): at 300 mph turning the nose alone is too slow to stop a car swinging out into the bay's wall */
+  if (rpF > 0 && SAFE.rpLock && SAFE.rpN) {
+    const [nx, nz, e] = SAFE.rpN,
+      vn = C.vx * nx + C.vz * nz,
+      dv = clamp(-clamp(e * 2, -12, 12) - vn, -25 * dt, 25 * dt) * rpF;
+    C.vx += nx * dv;
+    C.vz += nz * dv;
+  }
   C.yaw += C.wyaw * dt;
   /* ---- drift bookkeeping (nitro and score only while really sliding) ---- */
   const slipA = spd > 8 ? Math.abs(s - sK) / spd : 0;
