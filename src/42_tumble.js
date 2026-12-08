@@ -510,7 +510,25 @@ function trRestH(c) {
   );
 }
 function trTumble(c, dt) {
-  const g = groundAt(c.x, c.z, c.y + 0.5);
+  let g = groundAt(c.x, c.z, c.y + 0.5),
+    rfh = null;
+  if ((c.air || c.rf) && roofCands(c.x, c.z, c.y - trRestH(c), c, 0.5)) {
+    const t = roofOver(c.x, c.z);
+    if (t > g) {
+      g = t;
+      rfh = RC.hit;
+    }
+  } /* (batch 110) a wreck thrown into the air comes down on the roof of a car (yours) under it and rides there until it falls off */
+  if (!c.air && c.rf) {
+    if (!rfh) {
+      c.rf = null;
+      c.air = 1;
+      c.vy = 0;
+    } else {
+      c.rf = rfh;
+      c.rfLt = C.t;
+    }
+  }
   if (c.air) {
     c.vy -= GRAV_T * dt;
     c.y += c.vy * dt;
@@ -519,6 +537,12 @@ function trTumble(c, dt) {
     const rest = g + trRestH(c);
     if (c.y <= rest) {
       c.y = rest;
+      if (rfh && c.vy < -1.5) trRoofLand(rfh, -c.vy, c);
+      c.rf = rfh;
+      if (rfh) {
+        c.rfL = rfh;
+        c.rfLt = C.t;
+      }
       if (c.vy < -2.5) {
         c.vy *= -0.28;
         c.rr *= 0.6;

@@ -158,7 +158,7 @@ function trWreck(c, dt) {
     }
   }
   const flipped = trTumble(c, dt);
-  if (c.rec && !flipped && !c.air && c.wt > 2.4 && sp < 3 && trReattach(c)) return;
+  if (c.rec && !flipped && !c.air && !c.rf && c.wt > 2.4 && sp < 3 && trReattach(c)) return;
   if (c.block) {
     c.life -= dt;
     if (c.life <= 0) trKill(c, 1);
@@ -583,6 +583,133 @@ function trBack(B, c, E) {
   c.v = Math.hypot(c.vx, c.vz);
   trFlipKick(c, E);
 } /* a big hit throws it up and rolls it */
+/* (batch 110) CARS STACK. A car that comes down on another from above lands on its roof: the roof is ground to it (each wheel of yours, the middle of a racer or a wreck). It rides there
+   (metal on metal: it is dragged along with the friction of the roof) and slides or falls off when the car under it drives away. Nothing passes through the other or is pushed out sideways.
+   Only a car that is in the air, or is already riding a roof, looks for one: a car on the road beside or behind yours never climbs onto it (a steep hill puts one car's middle above the other's roof). */
+const RC = {n: 0, c: [null, null, null, null, null, null], top: new Float32Array(6), hit: null},
+  PL_H = 1.3; /* the height of your roof over the road */
+/* the top of a car: its roof, a side if it lies on its side, its belly if it lies on its roof */
+function trTop(c) {
+  if (c === C) return C.y + PL_H;
+  const r = c.roll || 0,
+    p = c.pitch || 0;
+  return c.y + Math.max(0, c.hw * 1.55 * Math.cos(r) * Math.cos(p)) + c.hw * Math.abs(Math.sin(r));
+}
+/* the cars near (x, z) whose top is no more than 0.7 m above y (the bottom of the car that looks for ground); you are one of them unless you look */
+function roofCands(x, z, y, self, r) {
+  RC.n = 0;
+  if (!TR.on) return 0;
+  const r2 = (r + 2.8) * (r + 2.8);
+  if (self !== C && !TUM.on) {
+    const t = C.y + PL_H,
+      dx = C.x - x,
+      dz = C.z - z;
+    if (t <= y + 0.7 && dx * dx + dz * dz < r2) {
+      RC.c[0] = C;
+      RC.top[0] = t;
+      RC.n = 1;
+    }
+  }
+  if (!TR.nAlive) return RC.n;
+  const cx = Math.floor(x / 48),
+    cz = Math.floor(z / 48),
+    cars = TR.cars;
+  for (let a = -1; a <= 1; a++)
+    for (let b = -1; b <= 1; b++) {
+      const k = (Math.imul(cx + a + 4096, 73856093) ^ Math.imul(cz + b + 4096, 19349663)) & 4095;
+      for (let q = TR.head[k]; q >= 0 && RC.n < 6; q = cars[q].nxt) {
+        const o = cars[q];
+        if (o === self || !o.alive) continue;
+        const dx = o.x - x,
+          dz = o.z - z;
+        if (dx * dx + dz * dz > r2) continue;
+        const t = trTop(o);
+        if (t > y + 0.7) continue;
+        RC.c[RC.n] = o;
+        RC.top[RC.n++] = t;
+      }
+    }
+  return RC.n;
+}
+/* the highest roof of those under the point (x, z), or -1e9; RC.hit is its car */
+function roofOver(x, z) {
+  let best = -1e9;
+  RC.hit = null;
+  for (let i = 0; i < RC.n; i++) {
+    const o = RC.c[i],
+      pl = o === C,
+      yaw = pl ? C.yaw : o.yaw,
+      hl = pl ? TR.P.hl : o.hl,
+      hw = pl ? TR.P.hw : o.hw,
+      dx = x - (pl ? C.x : o.x),
+      dz = z - (pl ? C.z : o.z),
+      sy = Math.sin(yaw),
+      cy = Math.cos(yaw);
+    if (Math.abs(dx * sy - dz * cy) > hl + 0.05 || Math.abs(dx * cy + dz * sy) > hw + 0.05) continue;
+    if (RC.top[i] > best) {
+      best = RC.top[i];
+      RC.hit = o;
+    }
+  }
+  return best;
+}
+/* a car came down on another's roof at vertical speed imp (m/s): a bang, and the car underneath feels it (you: a jolt and the landing's damage; a traffic driver leans on the horn) */
+function trRoofLand(under, imp, top) {
+  if (imp < 1.5) return;
+  if (under === C) {
+    if (typeof audioBang == 'function') audioBang(Math.min(0.8, 0.15 + imp / 16));
+    C.shake = Math.min(1, C.shake + imp * 0.05);
+    C.bob = -Math.min(0.22, imp * 0.015);
+    C.jpv = (C.jpv || 0) + Math.min(2, imp * 0.12);
+    if (imp > 4 && !(C.shield > 0) && typeof impactAdd == 'function') impactAdd(2, imp, 0.5 * (top.m || 1400) * imp * imp, top.m || 1400, top.x, top.z, 0, 0);
+  } else {
+    if (under.kind == 0 && under.state == 0 && !(under.hornT > 0)) under.hornT = 0.4 + (under.seed % 4) * 0.08;
+    under.jpv = (under.jpv || 0) + Math.min(2, imp * 0.1);
+  }
+}
+/* riding a roof: the car on top is dragged toward the speed of the one under it, and pushes back on that one by the masses. Your car on a roof rolls on its tyres: sideways they grip
+   (mu .5), along your heading they only roll (mu .05), as on any moving floor. A wreck on a roof is metal on metal (mu .5). A racer on yours drives itself (off it). */
+function trRoofRide(top, under, dt) {
+  if (top === C ? !C.grounded : top.air || top.state != 1) return;
+  const ux = under === C ? C.vx : under.state == 0 ? Math.sin(under.yaw) * under.v : under.vx,
+    uz = under === C ? C.vz : under.state == 0 ? -Math.cos(under.yaw) * under.v : under.vz;
+  let dx = ux - (top === C ? C.vx : top.vx),
+    dz = uz - (top === C ? C.vz : top.vz);
+  if (top === C) {
+    const hx = Math.sin(C.yaw),
+      hz = -Math.cos(C.yaw);
+    let a = dx * hx + dz * hz,
+      b = dx * hz - dz * hx;
+    const ma = 0.05 * GRAV * dt,
+      mb = 0.5 * GRAV * dt;
+    a = a > ma ? ma : a < -ma ? -ma : a;
+    b = b > mb ? mb : b < -mb ? -mb : b;
+    dx = a * hx + b * hz;
+    dz = a * hz - b * hx;
+    C.vx += dx;
+    C.vz += dz;
+  } else {
+    const d = Math.hypot(dx, dz),
+      mx = 0.5 * GRAV * dt;
+    if (d < 1e-4) return;
+    if (d > mx) {
+      dx *= mx / d;
+      dz *= mx / d;
+    }
+    top.vx += dx;
+    top.vz += dz;
+  }
+  const k = (top === C ? TR.P.m : top.m) / (under === C ? TR.P.m : under.m);
+  if (under === C) {
+    C.vx -= dx * k * 0.5;
+    C.vz -= dz * k * 0.5;
+  } else if (under.state == 1) {
+    under.vx -= dx * k;
+    under.vz -= dz * k;
+  }
+}
+/* the two are stacked: one rides the other, or did less than half a second ago and may still hang over it (the tail of a car that just drove off a roof) */
+const trStacked = (a, b) => a.rf === b || b.rf === a || (a.rfL === b && C.t - a.rfLt < 0.5) || (b.rfL === a && C.t - b.rfLt < 0.5);
 /* the player against every car near it (called from the fixed-step loop, 120 Hz) */
 function trPlayerCollide() {
   if (!TR.on || !TR.nAlive) return;
@@ -601,7 +728,14 @@ function trPlayerCollide() {
         c.stamp = st;
         const dx = c.x - C.x,
           dz = c.z - C.z;
-        if (dx * dx + dz * dz > 36 || Math.abs(c.y - C.y) > 2.2) continue;
+        if (dx * dx + dz * dz > 36) continue;
+        /* (batch 110) one on top of the other: the roof carries it (carStep, racerStep, trTumble); here only the friction between them */
+        if (trStacked(C, c)) {
+          if (C.rf === c || c.rf === C) trRoofRide(C.rf === c ? C : c, C.rf === c ? c : C, 1 / 120);
+          continue;
+        }
+        if ((!C.grounded && C.y >= trTop(c) - 0.45) || ((c.air || c.rf) && c.y - (c.state == 1 ? trRestH(c) : 0) >= C.y + PL_H - 0.45)) continue; /* coming down on it from above: it lands, it is not shoved */
+        if (Math.abs(c.y - C.y) > 2.2) continue;
         trBody(BA, {x: C.x, z: C.z, yaw: C.yaw, state: 1, vx: C.vx, vz: C.vz, om: C.wyaw, m: P.m, hl: P.hl, hw: P.hw});
         trBody(BB, c);
         if (c.kind == 2 && c.state == 3) {
@@ -822,6 +956,11 @@ function trCarCollide() {
           const dx = b.x - a.x,
             dz = b.z - a.z;
           if (dx * dx + dz * dz > 40 || Math.abs(a.y - b.y) > 2.2) continue;
+          if (trStacked(a, b)) {
+            if (a.rf === b || b.rf === a) trRoofRide(a.rf === b ? a : b, a.rf === b ? b : a, 1 / 60);
+            continue;
+          } /* (batch 110) stacked: the friction between them only */
+          if ((a.air && a.y - (a.state == 1 ? trRestH(a) : 0) >= trTop(b) - 0.45) || (b.air && b.y - (b.state == 1 ? trRestH(b) : 0) >= trTop(a) - 0.45)) continue;
           trBody(BA, a);
           trBody(BB, b);
           if (!trObb(BA, BB)) continue;

@@ -209,6 +209,7 @@ function racerRespot(c, back) {
   c.loose = 0;
   c.air = 0;
   c.vy = 0;
+  c.rf = null;
   for (const d of back ? [0, -15, -30, -45, -60, -80, -100] : [25, 45, 65, 85, 105, 125, 145])
     for (const lat of [R.off < 0 ? -3.4 : 3.4, 0, R.off < 0 ? 3.4 : -3.4]) {
       const S = Math.max(5, Math.min(Rt.len - 15, R.s + d));

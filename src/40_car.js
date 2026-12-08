@@ -349,6 +349,7 @@ function carPlace(x, z, yaw, yh) {
   C.jr = C.jrv = C.jp = C.jpv = 0;
   TUM.on = 0;
   C.shield = 0;
+  C.rf = null;
   CC.on = 0;
   CC.scale = 1;
   CC.fadeIn = 0;
@@ -395,6 +396,7 @@ function respawn() {
   C.flash = 1;
   C.dActive = 0;
   C.dLast = null;
+  C.rf = null;
   C.grounded = 1;
   C.air = 0;
   C.liftT = 0;
@@ -453,6 +455,42 @@ function carStep(dt) {
   g3 = gw(C.x - fx * ro + rx * hw, C.z - fz * ro + rz * hw, C.y);
   const on3 = RQ.on;
   nCb += RQ.cb;
+  /* (batch 110) ON ANOTHER CAR'S ROOF: in the air, or already riding a roof, each wheel takes the roof of a car under it as its ground (roofCands, 60_traffic2_collide.js).
+     Two wheels on it and two off tip the car over its edge; when the car underneath drives away, the wheels lose it and you drop off. */
+  let nRf = 0,
+    rfC = null;
+  if (TR.on && !TUM.on && (!C.grounded || C.rf) && roofCands(C.x, C.z, C.y, C, 2.5)) {
+    let t = roofOver(C.x + fx * fo - rx * hw, C.z + fz * fo - rz * hw);
+    if (t > g0) {
+      g0 = t;
+      nRf++;
+      rfC = RC.hit;
+    }
+    t = roofOver(C.x + fx * fo + rx * hw, C.z + fz * fo + rz * hw);
+    if (t > g1) {
+      g1 = t;
+      nRf++;
+      rfC = RC.hit;
+    }
+    t = roofOver(C.x - fx * ro - rx * hw, C.z - fz * ro - rz * hw);
+    if (t > g2) {
+      g2 = t;
+      nRf++;
+      rfC = RC.hit;
+    }
+    t = roofOver(C.x - fx * ro + rx * hw, C.z - fz * ro + rz * hw);
+    if (t > g3) {
+      g3 = t;
+      nRf++;
+      rfC = RC.hit;
+    }
+  }
+  const rfChg = (nRf > 0) != !!C.rf;
+  C.rf = rfC;
+  if (rfC) {
+    C.rfL = rfC;
+    C.rfLt = C.t;
+  }
   /* CURBS: the wheels roll up a curb as a gentle ramp (groundAt with RQS.soft), and a wheel going onto or off a sidewalk is only a light rumble */
   if (nCb != C.cbN) {
     if (C.grounded && C.speed > 1.5) {
@@ -473,6 +511,7 @@ function carStep(dt) {
   const tp = Math.atan2((g0 + g1) * 0.5 - (g2 + g3) * 0.5, fo + ro),
     tr = Math.atan2((g1 + g3) * 0.5 - (g0 + g2) * 0.5, hw * 2);
   /* ---- vertical: the car sticks to the road unless it really leaves it (small kinks must never let go of the tyres) ---- */
+  if (rfChg) C.gs = C.gsp = gy; /* onto or off a roof: a step, not a slope the car is moving on */
   const k = 1 - Math.exp(-dt / HND.gsTau);
   C.gs += (gy - C.gs) * k;
   let vG = (C.gs - C.gsp) / dt;
@@ -523,6 +562,7 @@ function carStep(dt) {
         } /* bottoming out costs a little more */
         C.hit = Math.max(C.hit, imp * 0.5);
         if (C.air > 0.25 && typeof sfxLand == 'function') sfxLand(imp);
+        if (C.rf) trRoofLand(C.rf, imp, null); /* (batch 110) you came down on a car */
         if (imp > 6) impactAdd(2, imp, 0, 0, C.x, C.z, 0, 0);
       }
       if (imp > 5) {

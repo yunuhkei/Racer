@@ -530,6 +530,7 @@ function evPullRacers(r) {
     c.loose = 0;
     c.air = 0;
     c.vy = 0;
+    c.rf = null;
     c.spinT = 0;
     c.race.fi = j;
     c.race.s = R.S[j];

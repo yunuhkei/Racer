@@ -153,6 +153,7 @@ function trPlace(e, u, type, col, v, seed) {
   c.loose = 0;
   c.air = 0;
   c.vy = 0;
+  c.rf = null;
   c.kv = 0;
   c.jr = c.jrv = c.jp = c.jpv = c.jpPrev = 0;
   c.pHitT = -99;

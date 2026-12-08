@@ -1042,12 +1042,42 @@ function racerStep(c, dt) {
   }; /* the guard rails stop racers too */
   /* JUMPS, with your car's rule: it follows the road only while the road pushes up on it; over a crest or off a ramp lip, where the ground falls away faster than gravity (24 m/s2, as yours) can pull it down,
      it leaves the road with the road's own vertical speed and flies a ballistic arc (no steering, no power) until it lands. */
+  /* (batch 110) riding a roof (yours, or another car's): it stays up while that car is under it, and drops off (a fall, not a slide down) when it is not */
+  if (c.rf && !c.air) {
+    const t = roofCands(c.x, c.z, c.y, c, 0.5) ? roofOver(c.x, c.z) : -1e9;
+    if (t < c.y - 0.4) {
+      c.rf = null;
+      c.air = 1;
+      c.airT = 0;
+      c.vy = Math.min(0, c.vy || 0);
+    } else {
+      c.rf = RC.hit;
+      c.rfY = t;
+      c.rfL = c.rf;
+      c.rfLt = C.t;
+    }
+  }
   if (c.air) {
     c.vy -= GRAV * dt * 1.35; /* a racer comes back down a little quicker than you */
     c.y += c.vy * dt;
     c.airT = (c.airT || 0) + dt;
-    const g = gw(c.x, c.z, (onR ? Math.max(c.y, rY) : c.y) + 0.5);
+    let g = gw(c.x, c.z, (onR ? Math.max(c.y, rY) : c.y) + 0.5),
+      rf = null;
+    if (roofCands(c.x, c.z, c.y, c, 0.5)) {
+      const t = roofOver(c.x, c.z);
+      if (t > g) {
+        g = t;
+        rf = RC.hit;
+      }
+    } /* (batch 110) it comes down on a car (on you): it lands on the roof */
     if (c.y <= g && c.vy <= 0) {
+      if (rf) trRoofLand(rf, -c.vy, c);
+      c.rf = rf;
+      c.rfY = g;
+      if (rf) {
+        c.rfL = rf;
+        c.rfLt = C.t;
+      }
       c.y = g;
       c.air = 0;
       c.vy = 0;
@@ -1059,7 +1089,7 @@ function racerStep(c, dt) {
     c.roll *= 0.97;
   } else {
     /* probed from its own height, as your car does (from up to 1 m higher, and from the smoothed ground that lags above it on a descent, it caught a curb or a crossing street's level and rode 0.5-0.7 m over the road down every steep hill); on the route never below the route's own height (bridges) */
-    const g = gw(c.x, c.z, Math.max(c.y, onR ? rY : -1e9) + 0.3);
+    const g = c.rf ? Math.max(c.rfY, gw(c.x, c.z, Math.max(c.y, onR ? rY : -1e9) + 0.3)) : gw(c.x, c.z, Math.max(c.y, onR ? rY : -1e9) + 0.3);
     const v = c.v;
     if (c.gs == null || Math.abs(c.gs - g) > 3) {
       c.gs = g;
