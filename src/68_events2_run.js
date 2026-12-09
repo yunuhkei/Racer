@@ -29,7 +29,7 @@ function evAt(id, f) {
   return {x: r.X[i] + Math.cos(yaw) * o, z: r.Z[i] + Math.sin(yaw) * o, y: r.Y[i], yaw, ri: ROADS.indexOf(r), i};
 }
 /* a route along the roads from a start (position and heading) to a point */
-function evRoute(s, gx, gz) {
+function evRoute(s, gx, gz, plain) {
   const sn = navSnap(s.x, s.z, 40);
   if (!sn) return null;
   const la = navLane(sn, s.x, s.z, Math.sin(s.yaw), -Math.cos(s.yaw));
@@ -38,15 +38,15 @@ function evRoute(s, gx, gz) {
   if (!g) return null;
   const e = la.e,
     u0 = e.closed ? (la.u + 2) % e.n : Math.min(e.n - 1, la.u + 2),
-    ch = navAStar(e, u0, {ri: g.ri, i: g.i, x: g.x, z: g.z}, 60000, 500, evCostMap(), 90);
-  /* (batch 120) event routes keep to the big roads and take few turns: a town street costs double, a boulevard or a plain road 15% more than the highway,
+    ch = plain ? navAStar(e, u0, {ri: g.ri, i: g.i, x: g.x, z: g.z}, 60000, 260) : navAStar(e, u0, {ri: g.ri, i: g.i, x: g.x, z: g.z}, 60000, 500, evCostMap(), 90);
+  /* (batch 120) event routes keep to the big roads and take few turns: a town street costs three times as much (batch 121; double in 120), a boulevard or a plain road 15% more than the highway,
      every junction turn costs 90 m more and a 90-degree one ~430 m on top (before, the routes wound through town streets and zigzagged) */ return ch ? navPolyline(ch) : null;
 }
 let EV_CM = null;
 function evCostMap() {
   if (EV_CM && EV_CM.length == ROADS.length) return EV_CM;
   EV_CM = new Float32Array(ROADS.length);
-  ROADS.forEach((r, i) => (EV_CM[i] = r.city || r.cityField ? 2 : r.style == 1 ? 1 : 1.15));
+  ROADS.forEach((r, i) => (EV_CM[i] = r.city || r.cityField ? 3 : r.style == 1 ? 1 : 1.15));
   return EV_CM;
 }
 /* (batch 120) how much sense a route makes: its turns (heading change over 30 degrees within 60 m), a sharp one counting double, per km, plus turns too close together */
@@ -164,12 +164,12 @@ function evLoopRoute(d, s, L) {
         z = R.pts[R.n * 3 - 1];
       return {x, z, yaw: Math.atan2(x - R.pts[k * 3], -(z - R.pts[k * 3 + 2]))};
     };
-  const lap = st => {
-    const R1 = evRoute(st, L[0], L[1]);
+  const lap = (st, pl) => {
+    const R1 = evRoute(st, L[0], L[1], pl);
     if (!R1 || R1.len < 150) return null;
-    const R2 = evRoute(end(R1), L[2], L[3]);
+    const R2 = evRoute(end(R1), L[2], L[3], pl);
     if (!R2 || R2.len < 150) return null;
-    const R3 = evRoute(end(R2), s.x, s.z);
+    const R3 = evRoute(end(R2), s.x, s.z, pl);
     if (!R3 || R3.len < 150) return null;
     const J = evJoin(evJoin(R1, R2), R3),
       n = J.n,
@@ -180,10 +180,14 @@ function evLoopRoute(d, s, L) {
     return Math.abs(angd(hA, hB)) < 1.2 ? J : null;
   };
   /* the start can face either way along the road: the circuit is the one that comes out at the length the search found */
-  let Lp = lap(s0);
-  if (!Lp || (L[5] && Math.abs(Lp.len - L[5]) > 250)) {
-    const B = lap({x: s.x, z: s.z, yaw: s0.yaw + Math.PI});
-    if (B && (!Lp || !L[5] || Math.abs(B.len - L[5]) < Math.abs(Lp.len - L[5]))) Lp = B;
+  let Lp = null;
+  /* (batch 121) the circuits were found with the plain routing: when the big-road routing makes a different circuit, the plain one is used */
+  for (const pl of [0, 1]) {
+    if (Lp && (!L[5] || Math.abs(Lp.len - L[5]) <= 250)) break;
+    for (const st of [s0, {x: s.x, z: s.z, yaw: s0.yaw + Math.PI}]) {
+      const B = lap(st, pl);
+      if (B && (!Lp || !L[5] || Math.abs(B.len - L[5]) < Math.abs(Lp.len - L[5]))) Lp = B;
+    }
   }
   if (!Lp || (L[5] && Math.abs(Lp.len - L[5]) > L[5] * 0.3)) return null; /* not the circuit that was found: the event keeps its old route */
   const len = Lp.len;
@@ -192,7 +196,7 @@ function evLoopRoute(d, s, L) {
       ? Math.ceil((((d.secs || 150) + 150) * 95) / len) + 1
       : d.type == 'trial'
         ? Math.max(2, Math.min(3, Math.round(5000 / len)))
-        : Math.max(2, Math.min(5, Math.round(7500 / len)));
+        : Math.max(2, Math.min(5, Math.max(Math.round(7500 / len), Math.ceil(9000 / len)))); /* (batch 121) never under ~9 km (5.6 mi) in all */
   const P = [];
   for (let l = 0; l < laps; l++) for (let i = l ? 1 : 0; i < Lp.n; i++) P.push(Lp.pts[i * 3], Lp.pts[i * 3 + 1], Lp.pts[i * 3 + 2]);
   const n = P.length / 3,
@@ -216,10 +220,11 @@ function evJoin(A, B) {
 }
 /* (batch 120) a longer race: up to two more legs, each to the edge of a town further on (the nearest point of its boulevard, never into its streets),
    the candidate legs tried and the one that makes most sense kept: few turns, no going back the way you came */
-function evExtend(d, s, R, maxLegs) {
+function evExtend(d, s, R, maxLegs, cap, lim) {
   let legs = 0;
+  cap = cap || 9000;
   const used = new Set([d.from && d.from[0], d.to && d.to[0]]);
-  while (R && R.len < 5500 && legs < (maxLegs || 2)) {
+  while (R && R.len < (maxLegs == 1 ? cap : 5500) && legs < (maxLegs || 2)) {
     const p = R.pts,
       n = R.n,
       ex = p[n * 3 - 3],
@@ -246,18 +251,44 @@ function evExtend(d, s, R, maxLegs) {
         dx = mx - ex,
         dz = mz - ez,
         dl = Math.hypot(dx, dz);
-      if (dl < 1200 || dl > 4500 || R.len + dl * 1.25 > 9000) continue;
+      if (dl < 1200 || dl > 4500 || R.len + dl * 1.25 > cap) continue;
       /* never past about 9 km (5.6 mi) in all */ const dot = (dx * hx + dz * hz) / (dl * hl);
       if (dot < 0.1) continue;
       cands.push({rd, x: mx, z: mz, dl, sc: dot * 2000 - Math.abs(dl - 2600)});
     }
+    /* (batch 121) or out along a highway (when no town lies ahead the right distance away: the races to Palm Springs were cut to 1.5 mi) */
+    ROADS.forEach(rd => {
+      if (rd.style != 1 || rd.city || rd.closed || used.has(rd.id)) return;
+      for (let i = 4; i < rd.n - 4; i += 25) {
+        const dx = rd.X[i] - ex,
+          dz = rd.Z[i] - ez,
+          dl = Math.hypot(dx, dz);
+        if (dl < 1500 || dl > 3500 || R.len + dl * 1.25 > cap) continue;
+        const dot = (dx * hx + dz * hz) / (dl * hl);
+        if (dot < 0.3) continue;
+        cands.push({rd, x: rd.X[i], z: rd.Z[i], dl, sc: dot * 2000 - Math.abs(dl - 2600) - 900});
+      }
+    });
     cands.sort((a, b) => b.sc - a.sc);
+    {
+      /* one candidate per road (the best one), so the tries are different ways out */ const one = new Set();
+      const keep = [];
+      for (const c of cands)
+        if (!one.has(c.rd.id)) {
+          one.add(c.rd.id);
+          keep.push(c);
+        }
+      cands.length = 0;
+      cands.push(...keep);
+    }
     let best = null,
       bs = 1e9;
     const s2 = {x: ex, z: ez, yaw: Math.atan2(hx, -hz)};
-    for (const c of cands.slice(0, 3)) {
+    /* (batch 121) the road already driven (but its last 150 m): a leg that runs back over it is no extra race, it is the same road twice */
+    const seen = evCells(R, 0, R.len - 150);
+    for (const c of cands.slice(0, 6)) {
       const R2 = evRoute(s2, c.x, c.z);
-      if (!R2 || R2.len < 500 || R2.len > c.dl * 1.7) continue;
+      if (!R2 || R2.len < 500 || R2.len > c.dl * 1.7 || !evLegOK(R2, seen, lim)) continue;
       /* winding the long way round: no */ const sc = evSense(R2) - c.sc / 1500;
       if (sc < bs) {
         bs = sc;
@@ -270,6 +301,91 @@ function evExtend(d, s, R, maxLegs) {
     R = evJoin(R, best.R2);
   }
   return R;
+}
+/* (batch 121) is an added leg a clean piece of road: no zigzag (evSense), not crossing itself, and over none of the road in seen (cells from evCells) */
+const evCk = (x, z) => Math.floor(x / 15) * 100003 + Math.floor(z / 15);
+function evCells(R, from, to) {
+  const seen = new Set();
+  for (let i = 0; i < R.n; i++) if (R.S[i] >= from && R.S[i] <= to) seen.add(evCk(R.pts[i * 3], R.pts[i * 3 + 2]));
+  return seen;
+}
+function evLegOK(L, seen, lim) {
+  lim = lim || 3;
+  const q = L.pts,
+    m = L.n,
+    own = new Set();
+  let ov = 0,
+    self = 0;
+  for (let i = 0, j = 0; i < m; i++) {
+    const a = q[i * 3],
+      b = q[i * 3 + 2];
+    if (seen.has(evCk(a, b)) || seen.has(evCk(a + 15, b)) || seen.has(evCk(a - 15, b)) || seen.has(evCk(a, b + 15)) || seen.has(evCk(a, b - 15))) ov++;
+    while (j < i && L.S[j] < L.S[i] - 150) own.add(evCk(q[j * 3], q[j * 3 + 2])), j++;
+    if (own.has(evCk(a, b))) self++;
+  }
+  return ov / m <= 0.08 && self <= (lim > 3 ? 10 : 3) && evSense(L) <= lim;
+}
+/* (batch 121) a race still short after its extra legs (it ends somewhere boxed in, like Palm Springs, where every road on goes back over the race) starts further
+   out instead: a lead-in leg from a town edge or a highway 1.5-3.5 km behind the start, joining the race the way it sets off (no U-turn at the join),
+   over none of the race's own road. Returns the longer route and its new start, or null */
+function evLeadIn(R, s, lim) {
+  const p = R.pts,
+    k = Math.min(R.n - 1, 8),
+    hx = p[k * 3] - p[0],
+    hz = p[k * 3 + 2] - p[2],
+    hl = Math.hypot(hx, hz) || 1;
+  const cands = [],
+    add = (rd, i, bonus) => {
+      const dx = rd.X[i] - s.x,
+        dz = rd.Z[i] - s.z,
+        dl = Math.hypot(dx, dz);
+      if (dl < 1500 || dl > 4000) return;
+      const dot = -(dx * hx + dz * hz) / (dl * hl);
+      if (dot < -0.35) return; /* behind, or off to one side (a town at the map's edge has nothing straight behind it) */
+      cands.push({rd, i, dl, sc: dot * 2000 - Math.abs(dl - 2600) + bonus});
+    };
+  for (const pl of PLACES) {
+    const rd = ROADS.find(q => q.id == pl.road);
+    if (rd) for (let i = 0; i < rd.n; i += 12) add(rd, i, -1500); /* a town's boulevard only when no highway will do (starting on one winds round the town) */
+  }
+  ROADS.forEach(rd => {
+    if (rd.style == 1 && !rd.city && !rd.closed) for (let i = 4; i < rd.n - 4; i += 25) add(rd, i, 0);
+  });
+  cands.sort((a, b) => b.sc - a.sc);
+  const one = new Set(),
+    tries = [];
+  for (const c of cands)
+    if (!one.has(c.rd.id) && tries.length < 8) {
+      one.add(c.rd.id);
+      tries.push(c);
+    }
+  const seen = evCells(R, 150, 1e9);
+  let best = null,
+    bs = 1e9;
+  for (const c of tries) {
+    const x = c.rd.X[c.i],
+      z = c.rd.Z[c.i],
+      i2 = Math.min(c.rd.n - 1, c.i + 2),
+      ry = Math.atan2(c.rd.X[i2] - x, -(c.rd.Z[i2] - z));
+    for (const yaw of [ry, ry + Math.PI]) {
+      const L = evRoute({x, z, yaw}, s.x, s.z);
+      if (!L || L.len < 1000 || L.len > c.dl * 1.7) continue;
+      const q = L.pts,
+        m = L.n,
+        j = Math.max(0, m - 8),
+        lh = Math.atan2(q[m * 3 - 3] - q[j * 3], -(q[m * 3 - 1] - q[j * 3 + 2]));
+      if (Math.abs(angd(lh, Math.atan2(hx, -hz))) > 1) continue;
+      if (!evLegOK(L, seen, lim)) continue;
+      const sc = evSense(L) - c.sc / 1500;
+      if (sc < bs) {
+        bs = sc;
+        const j2 = Math.min(m - 1, 3);
+        const sn = navSnap(q[0], q[2], 40);
+        best = {R: evJoin(L, R), s: {x: q[0], z: q[2], y: q[1], yaw: Math.atan2(q[j2 * 3] - q[0], -(q[j2 * 3 + 2] - q[2])), ri: sn ? sn.ri : c.rd && ROADS.indexOf(c.rd), i: sn ? sn.i : c.i}};
+      }
+    }
+  }
+  return best;
 }
 /* (batch 120) the route from a start to a destination, setting off whichever way along the road is shorter; when the destination is on a town's boulevard
    (a ring) the race ends where the route first reaches that ring, not after driving half way round it */
@@ -366,7 +482,18 @@ function evBuild(d) {
           Object.assign(s, bb.s);
         }
       }
-      if (R && (d.type == 'race' || d.type == 'death') && !d.short && (!d.story || R.len < 1600)) R = evExtend(d, s, R, d.story ? 1 : 2);
+      if (R && (d.type == 'race' || d.type == 'death') && !d.short) R = evExtend(d, s, R);
+      /* (batch 121) owner: races must not get shorter. Under 8.5 km (story) / 9 km: a lead-in before the start, then one more clean leg at the end, twice at most */
+      for (let k = 0, TG = d.story ? 8500 : 9000; R && k < 2 && R.len < TG && (d.type == 'race' || d.type == 'death') && !d.short; k++) {
+        /* the first try takes only clean legs; the second, if the race is still short, takes legs with a few more turns */ const LI = evLeadIn(R, s, k ? 5 : 3);
+        if (LI && LI.R.len < 12500) {
+          R = LI.R;
+          Object.assign(s, LI.s);
+          ev.s = s;
+        }
+        if (R.len < TG) R = evExtend(d, s, R, 1, 12500, k ? 5 : 3);
+      }
+      /* (batch 121) story races get their full length back too (batch 120 cut them to ~1.7 mi): the extra legs are clean now, to the edge of the next town on the big roads */
       /* (batch 120) a story race ends where the story says it does (Road to Vegas went on past Vegas, into another town and back) */
       if (R && R.len < 4000 && (d.type == 'race' || d.type == 'death') && !d.story && !d.at) {
         /* nowhere further to go: laps of its own town instead */ const rd = ROADS.find(q => q.id == d.from[0]);

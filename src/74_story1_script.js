@@ -620,7 +620,7 @@ const STORY_CH = {
           type: 'race',
           name: "Saint's Road",
           diff: 1,
-          from: ['mojp', 0.2],
+          from: ['sh3', 0.3] /* (batch 121) down the highway from the north (from Mojave Works it was boxed in: 1.5 mi) */,
           to: ['psp', 0.5],
           prize: 13000,
           lineup: [
