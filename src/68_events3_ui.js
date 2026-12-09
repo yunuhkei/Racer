@@ -256,40 +256,28 @@ function evHud(c, W_, H_, u) {
         W_ / 2,
         u * 1.82
       );
-      c.font = fs(0.22, 700);
-      c.fillStyle = 'rgba(255,255,255,.85)';
-      c.fillText(
-        EV_DIFF[evDiff(ev)] +
-          '  ·  ' +
-          ev.name +
-          '  ·  checkpoint ' +
-          Math.min(r.cp + 1, ev.cps.length) +
-          ' / ' +
-          ev.cps.length +
-          (ev.type == 'death' ? '  ·  wrecked ' + r.wrecks : ''),
-        W_ / 2,
-        u * 2.1
-      );
+      evGateHud(c, r, ev, W_, H_, u, u * 2.22);
+      c.font = fs(0.2, 700);
+      c.fillStyle = 'rgba(255,255,255,.7)';
+      c.fillText(EV_DIFF[evDiff(ev)] + '  ·  ' + ev.name + (ev.type == 'death' ? '  ·  wrecked ' + r.wrecks : ''), W_ / 2, u * 2.52);
     } else if (ev.type == 'trial') {
       c.fillText(evFmt(Math.max(0, r.t)), W_ / 2, u * 1.35);
-      c.font = fs(0.24, 700);
-      c.fillStyle = 'rgba(255,255,255,.85)';
+      evGateHud(c, r, ev, W_, H_, u, u * 1.75);
+      c.font = fs(0.2, 700);
+      c.fillStyle = 'rgba(255,255,255,.7)';
       c.fillText(
         EV_DIFF[evDiff(ev)] +
           '  ·  ' +
           ev.name +
-          '  ·  checkpoint ' +
-          Math.min(r.cp + 1, ev.cps.length) +
-          ' / ' +
-          ev.cps.length +
           (ev.laps ? '  ·  LAP ' + Math.min(ev.laps, 1 + Math.floor(Math.max(0, r.ps || 0) / ev.lapLen)) + ' / ' + ev.laps : '') +
           (r.best ? '  ·  best ' + evFmt(r.best) : ''),
         W_ / 2,
-        u * 1.7
+        u * 2.05
       );
       const m = evMedal(ev, Math.max(0, r.t));
+      c.font = fs(0.24, 800);
       c.fillStyle = EV_MCOL[m];
-      c.fillText(m ? EV_MEDAL[m] + ' PACE' : 'NO MEDAL PACE', W_ / 2, u * 2.0);
+      c.fillText(m ? EV_MEDAL[m] + ' PACE' : 'NO MEDAL PACE', W_ / 2, u * 2.36);
     } else if (ev.type == 'rage') {
       const left = ev.secs + r.bonus - Math.max(0, r.t);
       c.fillStyle = left < 10 ? '#ff6a4a' : '#fff';
@@ -401,6 +389,31 @@ function evTap(x, y) {
     }
   return false;
 }
+/* (batch 118) THE RACE SAYS WHERE TO GO, in words: the checkpoint you need and how far along the road it is (FINISH for the last); a big orange MISSED CHECKPOINT /
+   TURN BACK with the distance back when you went past it; a red WRONG WAY when you drive against the route. (It was 'checkpoint 2 / 33' in small type and a little
+   blue arrow pointing at the gate as the crow flies.) */
+function evGateHud(c, r, ev, W_, H_, u, y) {
+  const g = ev.cps && ev.cps[r.cp];
+  if (!g) return;
+  const fs = (k, w) => (w || 700) + ' ' + Math.round(u * k) + 'px ' + UIF,
+    last = r.cp == ev.cps.length - 1,
+    dS = g.S != null ? g.S - (r.ps || 0) : Math.hypot(g.x - C.x, g.z - C.z);
+  c.font = fs(0.32, 900);
+  c.fillStyle = r.miss ? '#ffa040' : last ? '#ffd23a' : '#7dffb0';
+  c.fillText((last ? 'FINISH' : 'CHECKPOINT ' + (r.cp + 1) + ' / ' + ev.cps.length) + '  ·  ' + fmtLen(Math.max(0, Math.abs(dS))) + (r.miss ? ' BACK' : ''), W_ / 2, y);
+  const fl = 0.6 + 0.4 * Math.abs(Math.sin(EV.t * 5));
+  if (r.miss) {
+    c.globalAlpha = fl;
+    fxText(c, 'MISSED CHECKPOINT', W_ / 2, u * 3.3, u * 0.75, '#ffa040', 'center', 'rgba(255,140,40,.6)');
+    c.globalAlpha = 1;
+    fxText(c, 'TURN BACK  ·  follow the orange road  ·  ' + fmtLen(Math.abs(dS)), W_ / 2, u * 3.85, u * 0.3, '#ffffff', 'center', 'rgba(0,0,0,.6)');
+  } else if (r.wwT > 1) {
+    c.globalAlpha = fl;
+    fxText(c, 'WRONG WAY', W_ / 2, u * 3.3, u * 0.8, '#ff4a3a', 'center', 'rgba(255,60,40,.6)');
+    c.globalAlpha = 1;
+    fxText(c, 'turn around  ·  follow the green road', W_ / 2, u * 3.85, u * 0.3, '#ffffff', 'center', 'rgba(0,0,0,.6)');
+  }
+}
 /* ---- in the world: the start markers (a glowing ring and a tall beam), the checkpoint gates ---- */
 function evFx(quad, flat, sprite, stage) {
   const r = EV.run;
@@ -445,22 +458,23 @@ function evFx(quad, flat, sprite, stage) {
         }
       }
     else if (r.ev.cps) {
-      for (let q = r.cp; q < Math.min(r.cp + 2, r.ev.cps.length); q++) {
+      /* (batch 118) only the gate you need (the one after it, faint, was one more light on the road to read), bigger dots; orange while it is a missed one */
+      for (let q = r.cp; q < Math.min(r.cp + 1, r.ev.cps.length); q++) {
         const p = r.ev.cps[q],
           last = q == r.ev.cps.length - 1,
           w = Math.max(9, (ROADS[navSnap(p.x, p.z, 40)?.ri] || {hw: 9}).hw + 2.5),
           d = Math.hypot(p.x - C.x, p.z - C.z),
-          al = q == r.cp ? pulse : 0.35;
+          al = Math.max(0.75, pulse);
         for (const sd of [-1, 1])
           for (let k = 0; k < 7; k++)
             sprite(
               p.x + p.nx * w * sd,
               p.y + 1 + k * 1.4,
               p.z + p.nz * w * sd,
-              1.1 + d * 0.006,
-              last ? 1 : 0.3,
-              last ? 0.85 : 1,
-              last ? 0.3 : 0.6,
+              1.5 + d * 0.008,
+              last ? 1 : r.miss ? 1 : 0.3,
+              last ? 0.85 : r.miss ? 0.5 : 1,
+              last ? 0.3 : r.miss ? 0.12 : 0.6,
               al
             );
         /* the gate is an arch: a bar of light across the road on top of the two pillars */
@@ -469,10 +483,10 @@ function evFx(quad, flat, sprite, stage) {
             p.x + (p.nx * w * k) / 6,
             p.y + 9.6,
             p.z + (p.nz * w * k) / 6,
-            1.0 + d * 0.006,
-            last ? 1 : 0.3,
-            last ? 0.85 : 1,
-            last ? 0.3 : 0.6,
+            1.4 + d * 0.008,
+            last ? 1 : r.miss ? 1 : 0.3,
+            last ? 0.85 : r.miss ? 0.5 : 1,
+            last ? 0.3 : r.miss ? 0.12 : 0.6,
             al
           );
       }

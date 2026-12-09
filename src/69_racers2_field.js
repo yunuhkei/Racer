@@ -385,7 +385,7 @@ function racerStreetStart(c, Rp, Rr, name, prize) {
       dx = Rp.pts[j * 3 + 3] - x,
       dz = Rp.pts[j * 3 + 5] - z,
       l = Math.hypot(dx, dz) || 1;
-    ev.cps.push({x, y, z, nx: -dz / l, nz: dx / l});
+    ev.cps.push({x, y, z, nx: -dz / l, nz: dx / l, S: Rp.S[j]});
   }
   c.state = 3;
   c.kind = 2;

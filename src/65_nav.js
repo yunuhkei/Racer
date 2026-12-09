@@ -410,7 +410,9 @@ function navFx(quad, sprite, time) {
         );
       }
     }
-  /* WHERE TO GO: the whole race route is painted on the road for 700 m ahead (a wide green band) with big chevrons running along it, bright and closer together before a turn */
+  /* WHERE TO GO: the race route is painted on the road ahead (a wide green band, 9 seconds ahead at your speed) with white arrows sliding along INSIDE it.
+     (batch 118) The arrows were wide yellow bars, 7 m across, sliding out from just in front of the car: they looked like wings on the car and crossed the whole road.
+     After a MISSED CHECKPOINT the band turns orange and runs back from you to that gate, the arrows pointing back */
   {
     const r = EV.run;
     if (r && r.t >= 0 && r.ev.R && r.ev.type != 'escape') {
@@ -418,10 +420,24 @@ function navFx(quad, sprite, time) {
         p = Rt.pts,
         n = Rt.n,
         i0 = Math.max(0, (r.fi | 0) - 1),
-        LA = Math.min(1100, Math.max(450, C.speed * 9)) /* (batch 116) how far ahead it is shown: 9 seconds at your speed (it popped up late at 200 mph) */,
-        maxS = Rt.S[i0] + LA;
-      let nq = 0;
-      for (let i = i0; i < n - 1 && Rt.S[i] < maxS && nq < 220; i++, nq++) {
+        g = r.ev.cps && r.ev.cps[r.cp],
+        back = !!(r.miss && g && g.S != null),
+        LA = Math.min(1100, Math.max(450, C.speed * 9)) /* (batch 116) how far ahead it is shown: 9 seconds at your speed (it popped up late at 200 mph) */;
+      let ia = i0,
+        ib = i0;
+      if (back) {
+        while (ia > 0 && Rt.S[ia] > g.S - 6) ia--;
+        ib = Math.min(n - 1, (r.fi | 0) + 2);
+      } else {
+        const maxS = Rt.S[i0] + LA;
+        while (ib < n - 1 && Rt.S[ib] < maxS && ib - i0 < 220) ib++;
+      }
+      const sA = Rt.S[ia],
+        sB = Rt.S[ib],
+        cr = back ? 1 : 0.2,
+        cg = back ? 0.5 : 1,
+        cb = back ? 0.12 : 0.4;
+      for (let i = ia; i < ib && i < n - 1; i++) {
         const x0 = p[i * 3],
           y0 = p[i * 3 + 1] + 0.12,
           z0 = p[i * 3 + 2],
@@ -433,15 +449,17 @@ function navFx(quad, sprite, time) {
           l = Math.hypot(dx, dz) || 1,
           nx = (-dz / l) * 2.2,
           nz = (dx / l) * 2.2,
-          fd = Math.min(1, (maxS - Rt.S[i]) / 150);
-        quad(x0 - nx, y0, z0 - nz, x0 + nx, y0, z0 + nz, x1 + nx, y1, z1 + nz, x1 - nx, y1, z1 - nz, 0.2, 1, 0.4, 0.62 * fd);
+          fd = back ? 1 : Math.min(1, (sB - Rt.S[i]) / 150);
+        quad(x0 - nx, y0, z0 - nz, x0 + nx, y0, z0 + nz, x1 + nx, y1, z1 + nz, x1 - nx, y1, z1 - nz, cr, cg, cb, (back ? 0.75 : 0.62) * fd);
       }
-      /* chevrons: one every 14 m, sliding forwards */
-      const s0 = Rt.S[i0],
-        ph = (EV.t * 30) % 12,
-        CL = LA * 0.8;
-      let k = i0;
-      for (let sc = s0 + 4 + ph; sc < s0 + CL; sc += 12) {
+      /* arrows inside the band: one every 12 m, sliding the way to go */
+      const ph = (EV.t * 30) % 12,
+        s0 = Rt.S[i0],
+        CL = back ? s0 - sA : (sB - s0) * 0.85;
+      for (let o = 10 + ph; o < CL; o += 12) {
+        const sc = back ? s0 - o : s0 + o;
+        if (sc < sA || sc > sB) continue;
+        let k = ia;
         while (k < n - 2 && Rt.S[k + 1] < sc) k++;
         if (k >= n - 2) break;
         const t = (sc - Rt.S[k]) / Math.max(0.01, Rt.S[k + 1] - Rt.S[k]),
@@ -450,30 +468,30 @@ function navFx(quad, sprite, time) {
           z = lerp(p[k * 3 + 2], p[k * 3 + 5], t),
           dx = p[k * 3 + 3] - p[k * 3],
           dz = p[k * 3 + 5] - p[k * 3 + 2],
-          l = Math.hypot(dx, dz) || 1,
+          l = (Math.hypot(dx, dz) || 1) * (back ? -1 : 1),
           ux = dx / l,
           uz = dz / l,
           rx = -uz,
           rz = ux,
-          w = 3.6,
-          al = 1 * Math.min(1, (s0 + CL - sc) / 100);
+          w = 1.6,
+          al = 0.9 * Math.min(1, (back ? sc - sA : sB - sc) / 80, (o - 6) / 10);
         for (const sd of [-1, 1])
           quad(
-            x + ux * 3.2,
+            x + ux * 2.4,
             y,
-            z + uz * 3.2,
-            x + ux * 1.2,
+            z + uz * 2.4,
+            x + ux * 1.0,
             y,
-            z + uz * 1.2,
-            x - ux * 2.4 + rx * w * sd,
+            z + uz * 1.0,
+            x - ux * 1.6 + rx * w * sd,
             y,
-            z - uz * 2.4 + rz * w * sd,
-            x - ux * 0.4 + rx * w * sd,
+            z - uz * 1.6 + rz * w * sd,
+            x - ux * 0.2 + rx * w * sd,
             y,
-            z - uz * 0.4 + rz * w * sd,
+            z - uz * 0.2 + rz * w * sd,
             1,
-            0.95,
-            0.35,
+            1,
+            1,
             al
           );
       }
@@ -481,7 +499,7 @@ function navFx(quad, sprite, time) {
     /* TURN BOARDS: before every bend of the route, a row of big glowing chevron signs stands on the outside of the turn, pointing the way, like a race track */
     {
       const r = EV.run;
-      if (r && r.t >= 0 && r.ev.R && r.ev.type != 'escape') {
+      if (r && r.t >= 0 && r.ev.R && r.ev.type != 'escape' && !r.miss) {
         const Rt = r.ev.R,
           p = Rt.pts,
           n = Rt.n,
@@ -822,8 +840,9 @@ function navHud(c, W_, H_, u) {
       }
     }
   }
-  /* an arrow along the top edge when it is not in front of you */
-  if (Math.abs(rel) > 0.55) {
+  /* an arrow along the top edge when it is not in front of you. (batch 118) Not in a race or a trial: it pointed at the next gate in a straight line, not along the
+     road, so on a winding road it said 'left' while the road went straight on (the race HUD says where to go: the gate, a missed gate, the wrong way) */
+  if (Math.abs(rel) > 0.55 && !(EV.run && EV.run.ev.R && EV.run.ev.type != 'escape')) {
     const ax = W_ * 0.5 + Math.max(-1, Math.min(1, rel / 1.5)) * W_ * 0.34,
       ay = u * 1.7;
     c.translate(ax, ay);

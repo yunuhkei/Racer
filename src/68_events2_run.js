@@ -658,6 +658,7 @@ function evTick(dt) {
     r.ps = R.S[bi];
     r.rd = Math.sqrt(bd);
   }
+  if (ev.R && (ev.type == 'race' || ev.type == 'death' || ev.type == 'trial')) evWrongWay(r, dt);
   if (ev.type == 'race' || ev.type == 'death') {
     const p = ev.cps[r.cp];
     /* (batch 116) THROUGH the gate: the owner could skip a whole race by cutting across to the end. Now the car has to pass within the road's width plus 2 m of the
@@ -671,6 +672,7 @@ function evTick(dt) {
       evBeep(660, 0.08);
       navSetPt(ev.cps[r.cp]);
     }
+    evMissCheck(r, ev.cps[r.cp]);
     if (r.t > Math.max(ev.bronze * 2.4, ev.bronze + 150)) evFinishFail('TOO SLOW');
   } else if (ev.type == 'trial') {
     r.gt += dt;
@@ -690,6 +692,7 @@ function evTick(dt) {
       evBeep(660, 0.08);
       navSetPt(ev.cps[r.cp]);
     }
+    evMissCheck(r, ev.cps[r.cp]);
     if (r.t > Math.max(ev.bronze * 2.2, ev.bronze + 120)) evFinishFail('TOO SLOW');
   } else if (ev.type == 'rage') {
     /* waves of three: over when the clock runs out, you reach the end of the route, or you have the gold number of takedowns; when none of the wave is left ahead of you (wrecked or passed) the next three appear 190 m further on */
@@ -778,6 +781,29 @@ function evGateIdx(R, S, j) {
   return j;
 }
 /* (batch 116) has the car passed through checkpoint p since the last frame: the checkpoint is within the road's half width + 3.5 m of the line from where the car was to where it is */
+/* (batch 118) A MISSED CHECKPOINT IS SAID: the gates are strict, and a car that went past one (round it, or cutting across) raced on with nothing counting and no word of
+   why. Now, once you are 35 m along the route past the gate you need, the race says so (MISSED CHECKPOINT, TURN BACK, how far), the guide on the road turns round and
+   leads you back to it, and the gate is lit; driving through it clears it */
+function evMissCheck(r, p) {
+  const was = !!r.miss;
+  r.miss = !!(p && p.S != null && r.ps > p.S + 35);
+  if (r.miss && !was) evBeep(330, 0.25);
+}
+/* (batch 118) WRONG WAY: driving against the route (your motion more than ~120 degrees from the route's direction where you are) for over a second */
+function evWrongWay(r, dt) {
+  const R = r.ev.R;
+  if (!R || r.miss || C.speed < 4) {
+    r.wwT = 0;
+    return;
+  }
+  const i = Math.min(R.n - 2, r.fi | 0),
+    p = R.pts,
+    dx = p[i * 3 + 3] - p[i * 3],
+    dz = p[i * 3 + 5] - p[i * 3 + 2],
+    l = Math.hypot(dx, dz) || 1,
+    d = (C.vx * dx + C.vz * dz) / (l * (C.speed || 1));
+  r.wwT = d < -0.5 && r.rd < 30 ? (r.wwT || 0) + dt : 0;
+}
 function evThroughGate(r, p) {
   if (p.R == null) p.R = Math.max(9, (ROADS[navSnap(p.x, p.z, 40)?.ri] || {hw: 7}).hw + 3.5);
   const x0 = r.gx == null ? C.x : r.gx,
