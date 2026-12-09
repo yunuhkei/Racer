@@ -21,19 +21,20 @@ const RACER_RISK = 1.35; /* (batch 124: 1.2 in 123) */
 /* per race, measured (a steady bot at 75 % of its car's cornering, with nitro, on Normal): stock you lose, fully upgraded you win; these races were out of line */
 const STORY_SKK = {
   fennec: 0.75,
+  deacon: 0.93 /* (batch 124: the boss of chapter 1 got 23 s ahead of a fully upgraded good driver on the longer, windier route; it was level in batch 123) */,
   ray: 0.95,
   saint: 0.91,
   dunes: 0.96,
-  road: 0.94,
-  house: 0.86,
-  house2: 0.86,
+  road: 0.9 /* (batch 124: was 0.94) */,
+  house: 0.81 /* (batch 124: was 0.86) */,
+  house2: 0.81,
   crane: 1.04
 }; /* fennec, the first race: a photo finish with the engine and tyre upgrades your starting money buys */
 function racerStorySk(s) {
   const ch = typeof STORY != 'undefined' && STORY.ch ? STORY.ch : 1,
     id = ((typeof EV != 'undefined' && EV._starting && EV._starting.id) || '').replace(/^story_c\d+_/, '');
   return (
-    1.0 /* (batch 124) owner: story racers really try (their corner speed, top speed and pull went up in racerSkillFor) */ *
+    0.985 /* (batch 124) owner: story racers really try (their corner speed, top speed and pull went up in racerSkillFor); 1.5 % back so a fully upgraded good driver still wins */ *
     (0.77 + (Math.max(0.5, Math.min(0.8, s || 0.7)) - 0.55) * 0.5 + 0.03 * (ch - 1)) *
     (STORY_SKK[id] || 1) *
     ((typeof window != 'undefined' && window.__storySkTest) || 1)

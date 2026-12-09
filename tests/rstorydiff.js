@@ -12,6 +12,6 @@ await T.ev(k=>{window.__kk=k},JSON.parse(process.env.KK||'{}'));for(const [ch,id
         if(kc>1e-3){const a0=HND.aBase*SK,a1=HND.aAero*SK,vc=kc>a1?Math.sqrt(a0/(kc-a1)):99;vt=Math.min(vt,Math.sqrt(vc*vc+2*HND.brake*.8*d))}}
       IN.thr=C.speed<vt?1:0;IN.brk=C.speed>vt+2?1:0;C.shield=.3;if(C.nos>.35&&!IN.nitro&&vt>C.speed+8)nitroTap();
       if(fi>f0+2){f0=fi;stk=0}else if(++stk>480){stk=0;const q=Math.min(Rt.n-2,fi+3),a=Math.atan2(p[q*3+3]-p[q*3],-(p[q*3+5]-p[q*3+2]));carPlace(p[q*3],p[q*3+2],a,p[q*3+1]+.5);C.vx=Math.sin(a)*10;C.vz=-Math.cos(a)*10}}else IN.thr=0;
-    if(EV.run&&EV.run.t>0)window.__snap=EV.run.racers.map(c=>c.race?c.race.name+':'+(c.race.done>=0?'done':Math.round(EV.run.ps-c.race.s)+'m'):'x').join(' ');RACER.worldStep(1/120);if(STORY.dlg)storySceneEnd()}
+    if(EV.run&&EV.run.t>0)window.__snap=EV.run.racers.map(c=>c.race?c.race.name+':'+(c.race.done>=0?(c.race.done-(EV.t-EV.run.t)).toFixed(1)+'s':Math.round(EV.run.ps-c.race.s)+'m'):'x').join(' ');RACER.worldStep(1/120);if(STORY.dlg)storySceneEnd()}
   const card=EV.card||EV.pending;const r={ch,id,car,up,res:card&&card.lines&&card.lines[0]&&card.lines[0][0],snap:window.__snap,lines:card&&card.lines&&card.lines.map(l=>l[0]).join(' / ')};if(EV.run)evQuit();EV.card=null;EV.pending=null;STORY.curEv=null;return r},[ch,id,car,up,SK,DL]);console.log(JSON.stringify(o))}
 await T.close()})();
