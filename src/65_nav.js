@@ -121,8 +121,79 @@ function navTurnA(l) {
   l.ta = fu > i0 && i1 > tu ? Math.abs(angd(h2, h1)) : 0;
   return l.ta;
 }
-function navAStar(e0, u0, goal, maxIt, tp) {
+/* (batch 120) the turns of a race route, for its turn boards: each bend (the heading turning one way, over 30 m windows) that turns over ~30 degrees in all,
+   bends the same way within 50 m joined into one, and never two rows of boards within 90 m (an S-bend shows its first turn only, the guide arrows show the rest).
+   Each: where it starts (s), the side it turns to, the way you face coming up to it (fx,fz), the chevron's pointing direction (ux,uz) and the boards (x,y,z each) */
+function navTurnSets(R) {
+  const p = R.pts,
+    n = R.n,
+    S = R.S,
+    len = R.len;
+  const at = q => {
+    let a = 0,
+      b = n - 1;
+    while (a < b) {
+      const m = (a + b) >> 1;
+      if (S[m] < q) a = m + 1;
+      else b = m;
+    }
+    return a;
+  };
+  const hd = (q0, q1) => {
+    const a = at(q0),
+      b = at(q1);
+    return a == b ? null : Math.atan2(p[b * 3] - p[a * 3], -(p[b * 3 + 2] - p[a * 3 + 2]));
+  };
+  const bends = [];
+  let cur = null;
+  for (let q = 20; q < len - 20; q += 6) {
+    const h1 = hd(q - 15, q),
+      h2 = hd(q, q + 15);
+    const th = h1 == null || h2 == null ? 0 : angd(h2, h1),
+      sg = Math.abs(th) > 0.12 ? Math.sign(th) : 0;
+    if (sg && cur && cur.sg == sg && q - cur.b <= 12) cur.b = q;
+    else if (sg) bends.push((cur = {a: q, b: q, sg}));
+  }
+  /* join bends the same way within 50 m (one turn drawn as two before) */
+  const J = [];
+  for (const B of bends) {
+    const L = J[J.length - 1];
+    if (L && L.sg == B.sg && B.a - L.b < 50) L.b = B.b;
+    else J.push(Object.assign({}, B));
+  }
+  const out = [];
+  let last = -1e9;
+  for (const B of J) {
+    const h1 = hd(B.a - 35, B.a - 5),
+      h2 = hd(B.b + 5, B.b + 35);
+    if (h1 == null || h2 == null) continue;
+    const H = angd(h2, h1);
+    if (Math.abs(H) < 0.5 || Math.sign(H) != B.sg || B.a - last < 90) continue;
+    last = B.a;
+    const fx = Math.sin(h1),
+      fz = -Math.cos(h1),
+      rx = -fz,
+      rz = fx,
+      b = [];
+    const e = Math.min(B.b, B.a + 40);
+    for (let q = B.a - 10, k = 0; q <= e + 0.1 && k < 6; q += Math.max(7, (e - B.a + 10) / 5), k++) {
+      const i = Math.min(n - 2, at(q)),
+        hx = p[i * 3 + 3] - p[i * 3],
+        hz = p[i * 3 + 5] - p[i * 3 + 2],
+        hl = Math.hypot(hx, hz) || 1,
+        /* outside of the bend: to the left of a right turn and the other way round */ ox = (hz / hl) * B.sg,
+        oz = (-hx / hl) * B.sg;
+      b.push(p[i * 3] + ox * 9, p[i * 3 + 1], p[i * 3 + 2] + oz * 9);
+    }
+    out.push({s: B.a, H, sg: B.sg, fx, fz, ux: rx * B.sg, uz: rz * B.sg, b});
+  }
+  return out;
+}
+/* (batch 120) cm: an optional cost per metre for each road (by road index), so event routes keep to the highways and out of town streets (default 1 everywhere);
+   tj: an optional flat cost for every junction turn of over ~25 degrees (fewer turns, not only gentler ones) */
+function navAStar(e0, u0, goal, maxIt, tp, cm, tj) {
   tp = tp || 0;
+  tj = tj || 0;
   const open = new NavHeap(),
     st = [],
     best = new Map();
@@ -154,8 +225,9 @@ function navAStar(e0, u0, goal, maxIt, tp) {
       if (ug >= u) d = e.S[ug] - e.S[u];
       else if (e.closed) d = e.len - e.S[u] + e.S[ug];
       if (d >= 0) {
-        st.push({e, u: ug, g: s.g + d, prev: k, link: null, goal: 1});
-        open.push(st.length - 1, s.g + d);
+        const dg = d * (cm ? cm[e.ri] : 1);
+        st.push({e, u: ug, g: s.g + dg, prev: k, link: null, goal: 1});
+        open.push(st.length - 1, s.g + dg);
       }
     }
     /* a car may change lane (the traffic does), so every lane of this road direction offers its turns from the same sample onwards */
@@ -166,7 +238,10 @@ function navAStar(e0, u0, goal, maxIt, tp) {
         if (l.fu >= u) d = e2.S[l.fu] - e2.S[u];
         else if (e2.closed) d = e2.len - e2.S[u] + e2.S[l.fu];
         else continue;
-        push(l.to, l.tu, s.g + d + l.len + (e2 === e ? 0 : 2.5) + (tp ? tp * Math.max(0, navTurnA(l) - 0.45) ** 2 : 0), k, l);
+        const ta = tp || tj ? navTurnA(l) : 0,
+          k1 = cm ? cm[e2.ri] : 1,
+          k2 = cm ? cm[l.to.ri] : 1;
+        push(l.to, l.tu, s.g + d * k1 + l.len * k2 + (e2 === e ? 0 : 2.5) + (tp ? tp * Math.max(0, ta - 0.45) ** 2 : 0) + (ta > 0.45 ? tj : 0), k, l);
       }
   }
   if (gn < 0) return null;
@@ -496,87 +571,37 @@ function navFx(quad, sprite, time) {
           );
       }
     }
-    /* TURN BOARDS: before every bend of the route, a row of big glowing chevron signs stands on the outside of the turn, pointing the way, like a race track */
+    /* TURN BOARDS: (batch 120) at every real turn of the route (over ~30 degrees in all) a row of up to six black boards with a yellow chevron stands on the outside
+       of the bend, every board facing you as you come up to it and pointing the way. The turns are worked out once per route (they used to be searched for every
+       frame from wherever you were, so the rows jumped about and bunched up, and the boards stood edge-on to you) */
     {
       const r = EV.run;
       if (r && r.t >= 0 && r.ev.R && r.ev.type != 'escape' && !r.miss) {
         const Rt = r.ev.R,
-          p = Rt.pts,
-          n = Rt.n,
-          i0 = Math.max(0, (r.fi | 0) - 1),
-          s0 = Rt.S[i0],
+          TS = Rt.tb || (Rt.tb = navTurnSets(Rt)),
+          s0 = Rt.S[Math.max(0, (r.fi | 0) - 1)],
           LB = Math.min(1100, Math.max(500, C.speed * 9)); /* (batch 116) 9 seconds ahead at your speed */
-        let k2 = i0;
-        const hdA = q => {
-          let a = k2;
-          while (a < n - 2 && Rt.S[a] < q) a++;
-          return a;
-        };
-        let lastB = -99;
-        for (let sc = s0 + 20; sc < s0 + LB; sc += 8) {
-          const a = hdA(sc - 12),
-            b = hdA(sc),
-            c2 = hdA(sc + 12);
-          if (a == b || b == c2) continue;
-          const h1 = Math.atan2(p[b * 3] - p[a * 3], -(p[b * 3 + 2] - p[a * 3 + 2])),
-            h2 = Math.atan2(p[c2 * 3] - p[b * 3], -(p[c2 * 3 + 2] - p[b * 3 + 2])),
-            th = angd(h2, h1);
-          if (Math.abs(th) < 0.28 || sc - lastB < 60) continue;
-          lastB = sc;
-          const sg = Math.sign(th),
-            fx = Math.sin(h1),
-            fz = -Math.cos(h1),
-            rx = -fz,
-            rz = fx,
-            gx = p[b * 3] - rx * sg * 9,
-            gz = p[b * 3 + 2] - rz * sg * 9,
-            gy = p[b * 3 + 1];
-          for (let m = -3; m <= 3; m++) {
-            /* (batch 116) bigger and taller (seen from far off), seven of them */
-            const bx = gx + fx * m * 4,
-              bz = gz + fz * m * 4,
+        for (const T of TS) {
+          if (T.s < s0 - 40) continue;
+          if (T.s > s0 + LB) break;
+          const ux = T.ux,
+            uz = T.uz,
+            w = 1.3,
+            t = 0.75;
+          for (let m = 0; m < T.b.length; m += 3) {
+            const bx = T.b[m],
+              gy = T.b[m + 1],
+              bz = T.b[m + 2],
               yb = gy + 1.2,
               yt = gy + 6,
-              hw = 1.4,
-              pk = sg * 1.4,
-              al = 1;
-            /* two slanted bars: < or > seen from the road */
-            quad(
-              bx - fx * hw,
-              yt,
-              bz - fz * hw,
-              bx + fx * hw,
-              yt,
-              bz + fz * hw,
-              bx + fx * hw + rx * pk,
-              (yt + yb) / 2,
-              bz + fz * hw + rz * pk,
-              bx - fx * hw + rx * pk,
-              (yt + yb) / 2,
-              bz - fz * hw + rz * pk,
-              1,
-              0.85,
-              0.15,
-              al
-            );
-            quad(
-              bx - fx * hw + rx * pk,
-              (yt + yb) / 2,
-              bz - fz * hw + rz * pk,
-              bx + fx * hw + rx * pk,
-              (yt + yb) / 2,
-              bz + fz * hw + rz * pk,
-              bx + fx * hw,
-              yb,
-              bz + fz * hw,
-              bx - fx * hw,
-              yb,
-              bz - fz * hw,
-              1,
-              0.85,
-              0.15,
-              al
-            );
+              ym = (yb + yt) / 2,
+              P = (a, y) => [bx + ux * a, y, bz + uz * a],
+              q4 = (A, B, D, E, cr, cg, cb) => quad(A[0], A[1], A[2], B[0], B[1], B[2], D[0], D[1], D[2], E[0], E[1], E[2], cr, cg, cb, 1);
+            /* the black board behind (a hair further away), then the chevron: two bars meeting in a point on the side the road turns to */
+            const bk = (a, y) => [bx + ux * a + T.fx * 0.06, y, bz + uz * a + T.fz * 0.06];
+            q4(bk(-w - 0.35, yt + 0.35), bk(w + 0.35, yt + 0.35), bk(w + 0.35, yb - 0.35), bk(-w - 0.35, yb - 0.35), 0.06, 0.06, 0.07);
+            q4(P(-w, yt), P(-w + t, yt), P(w, ym), P(w - t, ym), 1, 0.85, 0.15);
+            q4(P(w - t, ym), P(w, ym), P(-w + t, yb), P(-w, yb), 1, 0.85, 0.15);
           }
         }
       }

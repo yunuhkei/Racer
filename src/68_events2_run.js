@@ -38,8 +38,44 @@ function evRoute(s, gx, gz) {
   if (!g) return null;
   const e = la.e,
     u0 = e.closed ? (la.u + 2) % e.n : Math.min(e.n - 1, la.u + 2),
-    ch = navAStar(e, u0, {ri: g.ri, i: g.i, x: g.x, z: g.z}, 60000, 260);
-  /* event routes avoid sharp junction turns: a 90-degree turn costs as much as ~290 m more road */ return ch ? navPolyline(ch) : null;
+    ch = navAStar(e, u0, {ri: g.ri, i: g.i, x: g.x, z: g.z}, 60000, 500, evCostMap(), 90);
+  /* (batch 120) event routes keep to the big roads and take few turns: a town street costs double, a boulevard or a plain road 15% more than the highway,
+     every junction turn costs 90 m more and a 90-degree one ~430 m on top (before, the routes wound through town streets and zigzagged) */ return ch ? navPolyline(ch) : null;
+}
+let EV_CM = null;
+function evCostMap() {
+  if (EV_CM && EV_CM.length == ROADS.length) return EV_CM;
+  EV_CM = new Float32Array(ROADS.length);
+  ROADS.forEach((r, i) => (EV_CM[i] = r.city || r.cityField ? 2 : r.style == 1 ? 1 : 1.15));
+  return EV_CM;
+}
+/* (batch 120) how much sense a route makes: its turns (heading change over 30 degrees within 60 m), a sharp one counting double, per km, plus turns too close together */
+function evSense(R) {
+  const p = R.pts,
+    n = R.n,
+    S = R.S;
+  let j = 0;
+  const at = q => {
+    while (j < n - 1 && S[j] < q) j++;
+    while (j > 0 && S[j - 1] >= q) j--;
+    return j;
+  };
+  const hd = (a, b) => Math.atan2(p[b * 3] - p[a * 3], -(p[b * 3 + 2] - p[a * 3 + 2]));
+  let sc = 0,
+    last = -999,
+    lastS = 0;
+  for (let q = 30; q < R.len - 30; q += 10) {
+    const a = at(q - 30),
+      b = at(q),
+      c = at(q + 30);
+    if (a == b || b == c) continue;
+    const th = Math.abs(angd(hd(b, c), hd(a, b)));
+    if (th < 0.5 || q - last < 60) continue;
+    sc += th > 1.2 ? 2 : 1;
+    if (q - lastS < 150) sc += 1.5;
+    last = lastS = q;
+  }
+  return (sc * 1000) / Math.max(500, R.len);
 }
 /* the medal times come from the route itself: the time of a good driver who takes every bend at 9.5 m/s2 of grip, never goes over 72 m/s, pulls away at 6 m/s2 and brakes at 11 */
 function evRefTime(R, cap) {
@@ -178,10 +214,12 @@ function evJoin(A, B) {
   for (let i = 1; i < B.n; i++) S[A.n - 1 + i] = A.len + B.S[i];
   return {pts, n, S, len: S[n - 1]};
 }
-function evExtend(d, s, R) {
+/* (batch 120) a longer race: up to two more legs, each to the edge of a town further on (the nearest point of its boulevard, never into its streets),
+   the candidate legs tried and the one that makes most sense kept: few turns, no going back the way you came */
+function evExtend(d, s, R, maxLegs) {
   let legs = 0;
   const used = new Set([d.from && d.from[0], d.to && d.to[0]]);
-  while (R && R.len < 5500 && legs < 2) {
+  while (R && R.len < 5500 && legs < (maxLegs || 2)) {
     const p = R.pts,
       n = R.n,
       ex = p[n * 3 - 3],
@@ -190,33 +228,80 @@ function evExtend(d, s, R) {
       hx = ex - p[k * 3],
       hz = ez - p[k * 3 + 2],
       hl = Math.hypot(hx, hz) || 1;
-    let best = null,
-      bs = -1e9;
+    const cands = [];
     for (const pl of PLACES) {
       const rd = ROADS.find(q => q.id == pl.road);
       if (!rd || used.has(rd.id)) continue;
-      const m = roadPt(rd, 0.5),
-        dx = m[0] - ex,
-        dz = m[1] - ez,
+      let bi = 0,
+        bd = 1e18;
+      for (let i = 0; i < rd.n; i += 2) {
+        const q = (rd.X[i] - ex) ** 2 + (rd.Z[i] - ez) ** 2;
+        if (q < bd) {
+          bd = q;
+          bi = i;
+        }
+      }
+      const mx = rd.X[bi],
+        mz = rd.Z[bi],
+        dx = mx - ex,
+        dz = mz - ez,
         dl = Math.hypot(dx, dz);
       if (dl < 1200 || dl > 4500 || R.len + dl * 1.25 > 9000) continue;
       /* never past about 9 km (5.6 mi) in all */ const dot = (dx * hx + dz * hz) / (dl * hl);
       if (dot < 0.1) continue;
-      const sc = dot * 2000 - Math.abs(dl - 2600);
-      if (sc > bs) {
+      cands.push({rd, x: mx, z: mz, dl, sc: dot * 2000 - Math.abs(dl - 2600)});
+    }
+    cands.sort((a, b) => b.sc - a.sc);
+    let best = null,
+      bs = 1e9;
+    const s2 = {x: ex, z: ez, yaw: Math.atan2(hx, -hz)};
+    for (const c of cands.slice(0, 3)) {
+      const R2 = evRoute(s2, c.x, c.z);
+      if (!R2 || R2.len < 500 || R2.len > c.dl * 1.7) continue;
+      /* winding the long way round: no */ const sc = evSense(R2) - c.sc / 1500;
+      if (sc < bs) {
         bs = sc;
-        best = {rd, x: m[0], z: m[1]};
+        best = {c, R2};
       }
     }
-    if (!best) break;
-    const s2 = {x: ex, z: ez, yaw: Math.atan2(hx, -hz)},
-      R2 = evRoute(s2, best.x, best.z);
-    used.add(best.rd.id);
     legs++;
-    if (!R2 || R2.len < 500) continue;
-    R = evJoin(R, R2);
+    if (!best) break;
+    used.add(best.c.rd.id);
+    R = evJoin(R, best.R2);
   }
   return R;
+}
+/* (batch 120) the route from a start to a destination, setting off whichever way along the road is shorter; when the destination is on a town's boulevard
+   (a ring) the race ends where the route first reaches that ring, not after driving half way round it */
+function evRouteBoth(s, t, d) {
+  let R = evRoute(s, t.x, t.z),
+    S0 = s;
+  const s2 = Object.assign({}, s, {yaw: s.yaw + Math.PI}),
+    R2 = evRoute(s2, t.x, t.z);
+  /* one event set off the wrong way and made a U-turn after 280 m */ if (R2 && (!R || R2.len < R.len - 30)) {
+    R = R2;
+    S0 = s2;
+  }
+  const to = d.to && ROADS.find(q => q.id == d.to[0]);
+  if (R && to && to.closed && !d.laps && !(d.from && d.from[0] == to.id)) {
+    const p = R.pts,
+      w2 = (to.hw + 1.5) ** 2;
+    let cut = -1;
+    for (let i = 0; i < R.n && cut < 0; i += 2) {
+      if (R.S[i] < 400) continue;
+      for (let k = 0; k < to.n; k++)
+        if ((to.X[k] - p[i * 3]) ** 2 + (to.Z[k] - p[i * 3 + 2]) ** 2 < w2) {
+          cut = i;
+          break;
+        }
+    }
+    if (cut > 0) {
+      let e = cut;
+      while (e < R.n - 1 && R.S[e] < R.S[cut] + 40) e++;
+      if (R.len - R.S[e] > 60) R = {pts: R.pts.slice(0, (e + 1) * 3), n: e + 1, S: R.S.slice(0, e + 1), len: R.S[e]};
+    }
+  }
+  return {R, s: S0};
 }
 /* one event built from its definition (the map events, and the story's own events) */
 function evBuild(d) {
@@ -250,18 +335,39 @@ function evBuild(d) {
     } else {
       const t = evAt(d.to[0], d.to[1]);
       if (!t) return null;
-      R = evRoute(s, t.x, t.z);
-      {
-        /* start facing whichever way along the road gives the shorter route: one event set off the wrong way and made a U-turn after 280 m */ const s2 =
-            Object.assign({}, s, {yaw: s.yaw + Math.PI}),
-          R2 = evRoute(s2, t.x, t.z);
-        if (R2 && (!R || R2.len < R.len - 30)) {
-          R = R2;
-          s.yaw = s2.yaw;
-          ev.s = s;
+      const B = evRouteBoth(s, t, d);
+      R = B.R;
+      if (B.R) Object.assign(s, B.s);
+      ev.s = s;
+      if (R && d.story && R.len < 2500 && (d.type == 'race' || d.type == 'death') && !d.short) {
+        /* (batch 120) a short story race starts further back along its road, or finishes further along the road it ends on, instead of a detour
+           (it still runs between the places the story says) */ const fr = ROADS.find(q => q.id == d.from[0]),
+          tr = ROADS.find(q => q.id == d.to[0]),
+          D = [0.15, -0.15, 0.3, -0.3, 0.45, -0.45, 0.6, -0.6, 0.75, -0.75],
+          tries = [];
+        if (fr && !fr.closed) for (const df of D) tries.push([d.from[1] + df, d.to[1]]);
+        if (tr && !tr.closed) for (const df of D) tries.push([d.from[1], d.to[1] + df]);
+        let bs = 1e9,
+          bb = null;
+        for (const [f, g] of tries) {
+          if (f < 0.04 || f > 0.96 || g < 0.04 || g > 0.96) continue;
+          const s2 = evAt(d.from[0], f),
+            t2 = evAt(d.to[0], g),
+            B2 = s2 && t2 && evRouteBoth(s2, t2, d);
+          if (!B2 || !B2.R || B2.R.len < Math.max(2000, R.len + 300) || B2.R.len > 6500) continue;
+          const sc = evSense(B2.R) + Math.abs(B2.R.len - 4000) / 2000;
+          if (sc < bs) {
+            bs = sc;
+            bb = B2;
+          }
+        }
+        if (bb) {
+          R = bb.R;
+          Object.assign(s, bb.s);
         }
       }
-      if (R && (d.type == 'race' || d.type == 'death') && !d.short) R = evExtend(d, s, R);
+      if (R && (d.type == 'race' || d.type == 'death') && !d.short && (!d.story || R.len < 1600)) R = evExtend(d, s, R, d.story ? 1 : 2);
+      /* (batch 120) a story race ends where the story says it does (Road to Vegas went on past Vegas, into another town and back) */
       if (R && R.len < 4000 && (d.type == 'race' || d.type == 'death') && !d.story && !d.at) {
         /* nowhere further to go: laps of its own town instead */ const rd = ROADS.find(q => q.id == d.from[0]);
         if (rd && rd.closed) {

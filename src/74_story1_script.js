@@ -517,7 +517,7 @@ const STORY_CH = {
           name: 'Dune Line',
           diff: 1,
           from: ['psp', 0.2],
-          to: ['el', 0.8],
+          to: ['sh', 0.08], /* (batch 120) out along the desert highway (it was 'el' 0.8: 0.7 mi from the start) */
           prize: 7000,
           lineup: [
             {car: 'j1', name: 'ABEL', who: 'DISCIPLES', sk: 0.68, aggr: 1},
