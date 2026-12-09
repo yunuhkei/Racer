@@ -193,7 +193,7 @@ function evLoopRoute(d, s, L) {
   const len = Lp.len;
   const laps =
     d.type == 'rage'
-      ? Math.ceil((((d.secs || 150) + 150) * 95) / len) + 1
+      ? Math.max(Math.ceil((((d.secs || 150) + 150) * 95) / len) + 1, Math.ceil(((EV_LEN0[d.id] || 0) * 1609.34) / len)) /* (batch 124: never fewer miles of circuit than in batch 123) */
       : d.type == 'trial'
         ? Math.max(2, Math.min(3, Math.round(5000 / len)))
         : Math.max(2, Math.min(5, Math.max(Math.round(7500 / len), Math.ceil(9000 / len)))); /* (batch 121) never under ~9 km (5.6 mi) in all */
@@ -422,8 +422,16 @@ function evRouteBoth(s, t, d) {
 /* one event built from its definition (the map events, and the story's own events) */
 /* (batch 124) owner: races never get shorter. The windier roads of batch 124 moved some routes, so each race keeps at least the length it had in
    batch 123 (miles, as tests/rroutes.js prints them): circuits get more laps, the others another lead-in or leg */
-const EV_LEN0 = {t_ring: 9.2, t_desert: 7.7, t_canyon: 5.5, t_north: 6.4, t_coast: 1.9, t_pass: 6.4, t_vegas: 7, t_south: 7, x_coast: 6.1, x_desert: 7.4, x_north: 7, d_ring: 7.2, d_south: 8.3, x_vegas: 4.3, x_mojave: 7, x_hesp: 8.3, x_bishop: 5.9, x_down: 5.9, x_harbor: 3.9, x_fresno: 4.4, x_pacif: 6.5, x_sacra: 5.9, x_palm: 4, d_vegas: 8, d_barst: 6.4, d_down: 7.2, d_indio: 7.6, d_sanj: 4.7, t_strip: 5.5, t_valley: 4.5, t_scruz: 0.8, t_bishop: 3.5, t_indio: 10.6, t_hesp: 5.7, t_harbor: 9.2, story_c1_fennec: 5.3, story_c1_test: 1.7, story_c1_deacon: 6.4, story_c2_kings: 8.2, story_c2_mulholland: 0.6, story_c2_jules: 4.7, story_c2_ray: 6.6, story_c3_pass: 1.2, story_c3_ridge: 5.5, story_c3_jules: 5.9, story_c3_crane: 6.6, story_c4_dunes: 5.3, story_c4_canyon: 1.2, story_c4_ambush: 6.4, story_c4_saint: 5.1, story_c5_road: 6.5, story_c5_strip: 0.8, story_c5_house: 5.4, story_c5_house2: 5.4};
+const EV_LEN0 = {t_ring: 9.2, t_desert: 7.7, t_canyon: 5.5, t_north: 6.4, t_coast: 1.9, t_pass: 6.4, t_vegas: 7, t_south: 7, x_coast: 6.1, x_desert: 7.4, x_north: 7, d_ring: 7.2, d_south: 8.3, x_vegas: 4.3, x_mojave: 7, x_hesp: 8.3, x_bishop: 5.9, x_down: 5.9, x_harbor: 3.9, x_fresno: 4.4, x_pacif: 6.5, x_sacra: 5.9, x_palm: 4, d_vegas: 8, d_barst: 6.4, d_down: 7.2, d_indio: 7.6, d_sanj: 4.7, t_strip: 5.5, t_valley: 4.5, t_scruz: 0.8, t_bishop: 3.5, t_indio: 10.6, t_hesp: 5.7, t_harbor: 9.2, story_c1_fennec: 5.3, story_c1_test: 1.7, story_c1_deacon: 6.4, story_c2_kings: 8.2, story_c2_mulholland: 0.6, story_c2_jules: 4.7, story_c2_ray: 6.6, story_c3_pass: 1.2, story_c3_ridge: 5.5, story_c3_jules: 5.9, story_c3_crane: 6.6, story_c4_dunes: 5.3, story_c4_canyon: 1.2, story_c4_ambush: 6.4, story_c4_saint: 5.1, story_c5_road: 6.5, story_c5_strip: 0.8, story_c5_house: 5.4, story_c5_house2: 5.4, k_coast: 21.2, k_sanj: 24.9};
 const evLen0 = d => (EV_LEN0[d.id] || 0) * 1609.34 * 0.985;
+function evRunOut(R, extra) {
+  const P = Array.from(R.pts);
+  for (let i = 1; i < R.n && R.S[i] <= extra + 4; i++) P.push(R.pts[i * 3], R.pts[i * 3 + 1], R.pts[i * 3 + 2]);
+  const n = P.length / 3,
+    S = new Float32Array(n);
+  for (let i = 1; i < n; i++) S[i] = S[i - 1] + Math.hypot(P[i * 3] - P[i * 3 - 3], P[i * 3 + 2] - P[i * 3 - 1]);
+  return Object.assign({}, R, {pts: new Float32Array(P), n, S, len: S[n - 1], lapLen: R.lapLen, runOut: S[n - 1] - R.len});
+}
 function evMoreLaps(R, laps) {
   let i1 = 1;
   while (i1 < R.n - 1 && R.S[i1] < R.lapLen - 0.5) i1++;
@@ -566,6 +574,9 @@ function evBuild(d) {
       }
     }
     if (R && R.laps && d.type != 'rage' && R.len < evLen0(d) * 0.96) R = evMoreLaps(R, Math.min(9, Math.ceil((evLen0(d) * 0.96) / R.lapLen)));
+    /* (batch 124) a circuit whose lap came out a little shorter on the windier roads: the finish line moves on round the circuit past the last lap's line, so the
+       race is never shorter than in batch 123 (one more whole lap would make it half as long again) */
+    if (R && R.laps && d.type != 'rage' && EV_LEN0[d.id] && R.len < EV_LEN0[d.id] * 1609.34 + 10) R = evRunOut(R, EV_LEN0[d.id] * 1609.34 + 10 - R.len);
     if (!R || R.len < (d.minLen || 500)) return null;
     if (R.laps) {
       ev.laps = R.laps;
