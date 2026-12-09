@@ -23,7 +23,7 @@ const L=require('./rlib.js');const name=process.argv[2]||'dentkeep';
     return {inCC,after,later,more,parts:PP.map(p=>p&&p.d?{off:p.off,a:+p.a.toFixed(2)}:null)}});
   console.log(JSON.stringify(D));
   await place();const p1=await shot('after');
-  ok(D.after.mx>=D.inCC.mx*0.6&&D.after.mx>0.12,'the crash shape stays after the crash cam (deepest dent '+D.inCC.mx+' m in the crash, '+D.after.mx+' m back on the road)');
+  ok(D.after.mx>=D.inCC.mx*0.6&&D.after.mx>0.12,'(batch 122) back on the road the car shows its damage model, not a clean car (deepest dent '+D.inCC.mx+' m in the crash, '+D.after.mx+' m back on the road)');
   ok(Math.abs(D.later.mean-D.after.mean)<0.05&&D.later.mx==D.after.mx,'driving on without a hit changes nothing (mean '+D.after.mean+' -> '+D.later.mean+' mm)');
   ok(D.more.mean>=D.later.mean,'a later hit adds to it ('+D.later.mean+' -> '+D.more.mean+' mm)');
   ok(T.errs.length==0,'no console errors '+T.errs.slice(0,3).join(' | '));

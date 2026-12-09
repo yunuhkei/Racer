@@ -159,6 +159,7 @@ function dmgBeep() {
 }
 function dmgReset() {
   DMG.z.fill(0);
+  DMG.mW = DMG.mW2 = null; /* (batch 122) a repaired car picks its damage side afresh */
   DMG.pend.length = 0;
   DMG.cur = IMP.n;
   DMG.total = 0;
@@ -216,7 +217,12 @@ function dmgApply(r) {
   for (let i = 0; i < 5; i++) if (z[i] > 1) z[i] = 1;
   /* one crash (every hit within 2 s of the last, or the whole crash movie) takes at most DMG_CRASH of the health bar: you live through four bad crashes, the fifth wrecks you */
   if (!(typeof CC != 'undefined' && CC.on) && Math.abs(C.t - DMG.lastHit) > 2) DMG.crashE = 0;
-  const lim = (typeof CC != 'undefined' && CC.on ? 0.5 : DMG_CRASH) * DMG_POOL * (typeof UPG != 'undefined' ? UPG.arm : 1),
+  /* (batch 122) each crash-cam crash is a crash of its own (its 30 % starts fresh, even if you hit something just before) */
+  if (typeof CC != 'undefined' && CC.on && DMG.ccT !== CC.crashT) {
+    DMG.ccT = CC.crashT;
+    DMG.crashE = 0;
+  }
+  const lim = (typeof CC != 'undefined' && CC.on ? 0.3 : DMG_CRASH) * DMG_POOL /* (batch 122) a crash-cam crash takes 30 % (was 50 %): first crash light, second medium, third heavy, fourth wrecks */ * (typeof UPG != 'undefined' ? UPG.arm : 1),
     add = Math.max(0, Math.min(E, lim - (DMG.crashE || 0)));
   DMG.crashE = (DMG.crashE || 0) + E;
   DMG.total += add;
@@ -300,7 +306,7 @@ function dentApply(cx, cy, cz, dx, dy, dz, E) {
     s2 = 2 * sig * sig,
     R2 = 2.4 * sig * (2.4 * sig),
     ccD = typeof CC != 'undefined' && CC.on,
-    depth = Math.min(ccD ? 0.45 : 0.36, (0.015 + 0.33 * Math.sqrt(E / 260e3)) * (ccD ? 1.6 : 1)),
+    depth = Math.min(ccD ? 0.7 : 0.36, (0.015 + 0.33 * Math.sqrt(E / 260e3)) * (ccD ? 1.9 : 1)),
     hit = ++DMG.dentN; /* (deeper in the crash cam) */
   for (let v = 0; v < nv; v++) {
     const o = v * 8,
@@ -365,15 +371,81 @@ function dentApply(cx, cy, cz, dx, dy, dz, E) {
    (the crash cam only hits harder), the front (the model's -z end, its crumple zone) folds furthest, the sides and the roof less, so the car still looks like a car */
 const DENT_CAP_F = 0.42,
   DENT_CAP = 0.26;
+/* (batch 122) on the road (no crash cam) dents still add up within these caps; the crash cam goes 1.65x deeper and the car then takes its stage model (dmgStageModel) */
 function dmgCap(pz) {
-  return pz < -(CARM.hl || 2.2) * 0.35 ? DENT_CAP_F : DENT_CAP;
+  /* (batch 122) in the crash itself the car may crush much further (owner: more damage during the crash); back on the road it takes its stage model */
+  const k = typeof CC != 'undefined' && CC.on ? 1.65 : 1;
+  return (pz < -(CARM.hl || 2.2) * 0.35 ? DENT_CAP_F : DENT_CAP) * k;
+}
+/* (batch 122) THREE DAMAGE MODELS. Owner: the car gets wrecked as much as the crash makes it, but when it comes back on the road it shows one of three set looks,
+   by the health bar: LIGHT (first crash: a couple of dents on the side that took most), MEDIUM (second: that side properly caved in, a dent on the next side),
+   HEAVY (third: that side smashed, the next one bent, the roof pushed in). The same stage and side always give the same shape (fixed seeds), the body is
+   rebuilt from the clean mesh, so whatever the crash cam did is replaced by the model. Above 97 % health the car comes back clean. */
+function dmgStageModel() {
+  if (!DMG.ready) return;
+  const B = CARM.body,
+    st = dmgStage(),
+    z = DMG.z;
+  new Uint8Array(B.ab).set(DMG.pris);
+  DMG.lampD.fill(0);
+  if (st > 0) {
+    /* the side: the one hurt most at the first model, kept from then on (until a repair), so each model builds on the last and nothing heals */
+    if (DMG.mW == null) {
+      let w = 0;
+      for (let i = 0; i < 4; i++) if (z[i] > z[w]) w = i;
+      DMG.mW = w;
+      DMG.mW2 = w < 2 ? (z[2] >= z[3] ? 2 : 3) : z[0] >= z[1] ? 0 : 1;
+    }
+    const w = DMG.mW,
+      w2 = DMG.mW2,
+      hl = CARM.hl || 2.2,
+      hw = CARM.hw || 0.95;
+    /* a dent on face f (0 front, 1 rear, 2 left, 3 right, 4 roof) at u (across the face, -1..1) and height y, energy E */
+    const face = (f, u, y, E) => {
+      if (f == 0) dentApply(u * hw * 0.7, y, -hl, 0, 0, 1, E);
+      else if (f == 1) dentApply(u * hw * 0.7, y, hl, 0, 0, -1, E);
+      else if (f == 2) dentApply(-hw, y, u * hl * 0.6, 1, 0, 0, E);
+      else if (f == 3) dentApply(hw, y, u * hl * 0.6, -1, 0, 0, E);
+      else dentApply(u * hw * 0.4, 1.25, u * hl * 0.2, 0, -1, 0, E);
+    };
+    /* [stage, face, u, y, energy]: a model is every dent of its stage and the stages below */
+    const DL = [
+      [1, w, -0.35, 0.6, 70e3],
+      [1, w, 0.45, 0.5, 50e3],
+      [2, w, -0.4, 0.6, 150e3],
+      [2, w, 0.35, 0.55, 130e3],
+      [2, w, 0, 0.75, 90e3],
+      [2, w2, 0.2, 0.55, 70e3],
+      [3, w, -0.45, 0.6, 250e3],
+      [3, w, 0.4, 0.55, 220e3],
+      [3, w2, -0.3, 0.55, 160e3],
+      [3, w2, 0.4, 0.6, 120e3],
+      [3, 4, 0, 1.25, 45e3]
+    ];
+    const d0 = DMG.dentN;
+    DL.forEach((q, k) => {
+      if (q[0] > st) return;
+      DMG.dentN = 5000 + k * 7 + w * 3;
+      face(q[1], q[2], q[3], q[4]);
+    });
+    DMG.dentN = d0 + 50;
+  }
+  DMG.dirty = 1;
+  DMG.pend.length = 0;
+  dmgLamps();
+  dentUpload();
+  /* the parts: a light model has everything on and shut; medium and heavy keep what the crash left (hanging, cracked, lights out), torn-off panels hung back on */
+  if (typeof partsKeep === 'function' && CARM.parts) {
+    if (st <= 1) partsInit();
+    else partsKeep();
+  }
 }
 /* after the crash cam (batch 117): THE CAR KEEPS THE SHAPE THE CRASH GAVE IT. The dents, creases and scuffed paint stay exactly as they are (only a repair takes
    them out); the bonnet, boot lid and doors that tore off in the crash are hung back on (latched ajar, so no hole shows), bumpers and mirrors that came off stay
    off, cracked windows stay cracked and dead lights stay dark; the health stays as it was */
 function dmgSoften() {
+  dmgStageModel();
   if (typeof partsKeep === 'function' && CARM.parts) {
-    partsKeep();
     const big = DMG.total > 250e3;
     if (PP[3] && PP[3].d) PP[3].min = big ? 0.2 : 0.12;
     if (PP[4] && PP[4].d) PP[4].min = big ? -0.2 : -0.12;

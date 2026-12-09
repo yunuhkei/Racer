@@ -413,6 +413,8 @@ function respawn() {
   C.tapN = 0;
   C.tapT = 0;
   C.dbK = 0;
+  /* (batch 122) back on the road the car shows its damage model (light / medium / heavy by the health bar) */
+  if (typeof dmgStageModel == 'function') dmgStageModel();
 }
 const gw = (x, z, y) => {
   RQS.soft = 1;
