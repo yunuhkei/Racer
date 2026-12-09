@@ -17,6 +17,7 @@ function racerCarNear(want, used) {
 }
 /* a racer's nitro shows as a flame from its exhausts; +26 % top speed, as yours, from a tank it has to earn (see racerStep) */
 const RACER_NZ = 1.26; /* exactly yours */
+const RACER_RISK = 1.2;
 /* per race, measured (a steady bot at 75 % of its car's cornering, with nitro, on Normal): stock you lose, fully upgraded you win; these races were out of line */
 const STORY_SKK = {
   fennec: 0.75,
@@ -47,13 +48,14 @@ function racerSkillFor(pc, sk, nitro) {
     gk =
       [0.7, 0.97, 1.04][typeof DIFF != 'undefined' ? DIFF.lv : 1] ||
       0.97; /* Easy racers take a bend ~16 % slower than you can, Normal ~1.5 %, Hard 2 % past your limit */
+  /* (batch 123) owner: racers drive like you, flat out into the bends: RACER_RISK more grip than a careful driver uses (~10 % more corner speed), 5 % more top speed, 12 % more pull */
   return {
     grip: 15 * gr * sk,
-    a0: 22 * gr * sk * gk,
-    a1: 0.0042 * ak * sk * gk,
-    vmax: (r.top / 3.6) * sk,
+    a0: 22 * gr * sk * gk * RACER_RISK,
+    a1: 0.0042 * ak * sk * gk * RACER_RISK,
+    vmax: (r.top / 3.6) * sk * 1.05,
     vtop: r.top / 3.6,
-    acc: 12 * ac * sk,
+    acc: 12 * ac * sk * 1.12,
     brk: 21 * br,
     type: pc.type,
     col: pc.col,

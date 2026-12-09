@@ -111,7 +111,15 @@ function aiDrive(c, dt) {
     A = c.kind == 2 && c.race && c.race.skill ? racerA(c.race.skill, v) : copA(v),
     r = (v * Math.abs(c.om || 0)) / Math.max(1, A),
     sty = c.kind == 2 ? 0.75 + 0.55 * (((c.seed | 0) % 5) / 4) : 0.85;
-  const tA = v > 15 && r > 0.55 ? Math.sign(c.om) * Math.min(0.26, (r - 0.55) * 0.9 * sty) : 0; /* up to ~15 degrees */
+  /* (batch 123) racers slide like you do: from 40 % of the grip, up to ~30 degrees (cops as before, up to ~15) */
+  const tA =
+    c.kind == 2
+      ? v > 12 && r > 0.4
+        ? Math.sign(c.om) * Math.min(0.52, (r - 0.4) * 1.6 * sty)
+        : 0
+      : v > 15 && r > 0.55
+        ? Math.sign(c.om) * Math.min(0.26, (r - 0.55) * 0.9 * sty)
+        : 0;
   let d = d0 + (tA - d0) * (1 - Math.exp(-dt * (Math.abs(tA) > Math.abs(d0) ? 2.2 : 1.8)));
   if (Math.abs(d) < 0.003) d = 0;
   c.dA = d;
@@ -233,7 +241,7 @@ function racerStep(c, dt) {
     let cornerV = 1e9;
     /* corners: the speed the tightest bend in the next ~3 s allows, looked at every 9 m (the two coarse samples above smoothed a 90-degree turn away), with the braking it takes to get there */
     {
-      const bk = (sk.brk || 9) * 0.9,
+      const bk = (sk.brk || 9) * 1.0,
         maxD = Math.max(90, v * 3.2),
         hd = q => {
           const a = _ra(Rt, bi, q),
@@ -256,7 +264,7 @@ function racerStep(c, dt) {
     }
     /* CRESTS: over a crest the car leaves the road (it cannot steer in the air); where a bend follows the crest it eases off to the speed that keeps it on the ground there */
     {
-      const bk = (sk.brk || 9) * 0.9,
+      const bk = (sk.brk || 9) * 1.0,
         yA = q => p[_ra(Rt, bi, q) * 3 + 1],
         hd = q => {
           const a = _ra(Rt, bi, q),
@@ -475,7 +483,7 @@ function racerStep(c, dt) {
       if (kc > 1e-4) {
         const vb = racerVc(sk, racerKc(Rt, B, kc)),
           dist = Math.max(0, Rt.S[A] - R.s);
-        vt = Math.min(vt, Math.sqrt(vb * vb + 2 * (sk.brk || 9) * 0.9 * dist));
+        vt = Math.min(vt, Math.sqrt(vb * vb + 2 * (sk.brk || 9) * 1.0 * dist));
       }
     }
     /* catch-up: a little faster when far behind you, a little slower when far ahead */
