@@ -506,11 +506,9 @@ function racerStep(c, dt) {
             ? 1.25
             : gap > 25
               ? 1.15
-              : gap < -320
-                ? (typeof DIFF != 'undefined' ? DIFF.lv : 1) == 2
-                  ? 1
-                  : 0.95
-                : 1;
+              : gap < -320 && EV.run && EV.run.ev && EV.run.ev.type == 'death' && (typeof DIFF != 'undefined' ? DIFF.lv : 1) != 2
+                ? 0.95
+                : 1; /* (batch 124) a racer ahead of you in a race no longer eases off (it was 5 % slower 320 m ahead on Normal); in a death race it still waits for the fight */
     }
     /* Normal and Hard come back at you harder when you are ahead; Easy as before */ if (R.catchT > 0) {
       R.catchT -= dt;

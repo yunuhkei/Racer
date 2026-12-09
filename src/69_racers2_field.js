@@ -17,7 +17,7 @@ function racerCarNear(want, used) {
 }
 /* a racer's nitro shows as a flame from its exhausts; +26 % top speed, as yours, from a tank it has to earn (see racerStep) */
 const RACER_NZ = 1.26; /* exactly yours */
-const RACER_RISK = 1.2;
+const RACER_RISK = 1.35; /* (batch 124: 1.2 in 123) */
 /* per race, measured (a steady bot at 75 % of its car's cornering, with nitro, on Normal): stock you lose, fully upgraded you win; these races were out of line */
 const STORY_SKK = {
   fennec: 0.75,
@@ -33,6 +33,7 @@ function racerStorySk(s) {
   const ch = typeof STORY != 'undefined' && STORY.ch ? STORY.ch : 1,
     id = ((typeof EV != 'undefined' && EV._starting && EV._starting.id) || '').replace(/^story_c\d+_/, '');
   return (
+    1.0 /* (batch 124) owner: story racers really try (their corner speed, top speed and pull went up in racerSkillFor) */ *
     (0.77 + (Math.max(0.5, Math.min(0.8, s || 0.7)) - 0.55) * 0.5 + 0.03 * (ch - 1)) *
     (STORY_SKK[id] || 1) *
     ((typeof window != 'undefined' && window.__storySkTest) || 1)
@@ -46,16 +47,16 @@ function racerSkillFor(pc, sk, nitro) {
     br = Math.pow(34 / r.brk, 0.9);
   const ak = Math.max(0.7, Math.min(2, 1 + (r.lat - 1.05) * 2.2)),
     gk =
-      [0.7, 0.97, 1.04][typeof DIFF != 'undefined' ? DIFF.lv : 1] ||
-      0.97; /* Easy racers take a bend ~16 % slower than you can, Normal ~1.5 %, Hard 2 % past your limit */
+      [0.8, 1.05, 1.12][typeof DIFF != 'undefined' ? DIFF.lv : 1] ||
+      1.05; /* (batch 124: was 0.7 / 0.97 / 1.04) */ /* Easy racers take a bend ~16 % slower than you can, Normal ~1.5 %, Hard 2 % past your limit */
   /* (batch 123) owner: racers drive like you, flat out into the bends: RACER_RISK more grip than a careful driver uses (~10 % more corner speed), 5 % more top speed, 12 % more pull */
   return {
     grip: 15 * gr * sk,
     a0: 22 * gr * sk * gk * RACER_RISK,
     a1: 0.0042 * ak * sk * gk * RACER_RISK,
-    vmax: (r.top / 3.6) * sk * 1.05,
+    vmax: (r.top / 3.6) * sk * 1.08,
     vtop: r.top / 3.6,
-    acc: 12 * ac * sk * 1.12,
+    acc: 12 * ac * sk * 1.2,
     brk: 21 * br,
     type: pc.type,
     col: pc.col,

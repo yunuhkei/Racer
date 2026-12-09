@@ -371,6 +371,8 @@ function wiggle(P, closed, o) {
     pts = [];
   const P1 = closed ? Math.max(2, Math.round(len / o.l1)) : 0,
     P2 = closed ? Math.max(2, Math.round(len / o.l2)) : 0,
+    l3 = o.l3 || 300,
+    P3 = closed ? Math.max(2, Math.round(len / l3)) : 0,
     fade = o.fade || 240;
   for (let i = 0; i < n; i++) {
     const s = i * step,
@@ -392,7 +394,11 @@ function wiggle(P, closed, o) {
           fd = 0.05;
         amp *= 1 - sstep(f0 - fd, f0, q) * (1 - sstep(f1, f1 + fd, q));
       }
-    const d = amp * (o.a1 * vn1(s / (closed ? len / P1 : o.l1), o.seed, P1) + o.a2 * vn1(s / (closed ? len / P2 : o.l2), o.seed + 11, P2));
+    const d =
+      amp *
+      (o.a1 * vn1(s / (closed ? len / P1 : o.l1), o.seed, P1) +
+        o.a2 * vn1(s / (closed ? len / P2 : o.l2), o.seed + 11, P2) +
+        (o.a3 || 0) * vn1(s / (closed ? len / P3 : l3), o.seed + 23, P3));
     pts.push([X[i] - tz * d, Z[i] + tx * d]);
   }
   if (!closed) {
@@ -502,7 +508,10 @@ function buildCurvy(def) {
   let scale = 1,
     r = null;
   for (let t = 0; t < 9; t++) {
-    const o = Object.assign({}, w, {a1: w.a1 * Math.pow(0.9, t), a2: w.a2 * Math.pow(0.62, t)});
+    /* (batch 124) owner: windier roads to drift on: a third set of bends, ~260 m apart, up to 64 m to either side (0.9 of the road's big sweep),
+       made smaller with the others until the road is clear of everything and no bend is tighter than the road allows (20 % tighter than before) */
+    const a3 = w.a3 != null ? w.a3 : Math.max(10, Math.min(64, w.a1 * 0.9));
+    const o = Object.assign({}, w, {a1: w.a1 * Math.pow(0.9, t), a2: w.a2 * Math.pow(0.62, t), a3: a3 * Math.pow(0.8, t), l3: 260});
     scale = Math.pow(0.9, t);
     let pts = wiggle(def.pts, !!def.closed, o);
     if (def.trimTo) {
@@ -510,7 +519,7 @@ function buildCurvy(def) {
       if (par) pts = trimTo(pts, par);
     }
     r = buildRoad(Object.assign({}, def, {pts}), true);
-    if ((minRadius(r, 5) >= (def.minR || 60) && landOK(r) && clearOf(r)) || t == 8) break;
+    if ((minRadius(r, 5) >= Math.max(40, (def.minR || 60) * 0.8) && landOK(r) && clearOf(r)) || t == 8) break; /* (batch 124) bends may be 20 % tighter: corners to drift */
   }
   r.wigScale = scale;
   ROADS.push(r);

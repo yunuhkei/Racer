@@ -253,7 +253,7 @@ function evExtend(d, s, R, maxLegs, cap, lim) {
         dl = Math.hypot(dx, dz);
       if (dl < 1200 || dl > 4500 || R.len + dl * 1.25 > cap) continue;
       /* never past about 9 km (5.6 mi) in all */ const dot = (dx * hx + dz * hz) / (dl * hl);
-      if (dot < 0.1) continue;
+      if (dot < (lim >= 7 ? -0.25 : 0.1)) continue; /* (batch 124) the last tries also take a road off to the side */
       cands.push({rd, x: mx, z: mz, dl, sc: dot * 2000 - Math.abs(dl - 2600)});
     }
     /* (batch 121) or out along a highway (when no town lies ahead the right distance away: the races to Palm Springs were cut to 1.5 mi) */
@@ -265,7 +265,7 @@ function evExtend(d, s, R, maxLegs, cap, lim) {
           dl = Math.hypot(dx, dz);
         if (dl < 1500 || dl > 3500 || R.len + dl * 1.25 > cap) continue;
         const dot = (dx * hx + dz * hz) / (dl * hl);
-        if (dot < 0.3) continue;
+        if (dot < (lim >= 7 ? -0.1 : 0.3)) continue;
         cands.push({rd, x: rd.X[i], z: rd.Z[i], dl, sc: dot * 2000 - Math.abs(dl - 2600) - 900});
       }
     });
@@ -323,7 +323,7 @@ function evLegOK(L, seen, lim) {
     while (j < i && L.S[j] < L.S[i] - 150) own.add(evCk(q[j * 3], q[j * 3 + 2])), j++;
     if (own.has(evCk(a, b))) self++;
   }
-  return ov / m <= 0.08 && self <= (lim > 3 ? 10 : 3) && evSense(L) <= lim;
+  return ov / m <= (lim >= 7 ? 0.13 : 0.08) && self <= (lim > 3 ? 10 : 3) && evSense(L) <= lim; /* (batch 124) lim 7: the last tries for a race still short of its old length */
 }
 /* (batch 121) a race still short after its extra legs (it ends somewhere boxed in, like Palm Springs, where every road on goes back over the race) starts further
    out instead: a lead-in leg from a town edge or a highway 1.5-3.5 km behind the start, joining the race the way it sets off (no U-turn at the join),
@@ -420,6 +420,21 @@ function evRouteBoth(s, t, d) {
   return {R, s: S0};
 }
 /* one event built from its definition (the map events, and the story's own events) */
+/* (batch 124) owner: races never get shorter. The windier roads of batch 124 moved some routes, so each race keeps at least the length it had in
+   batch 123 (miles, as tests/rroutes.js prints them): circuits get more laps, the others another lead-in or leg */
+const EV_LEN0 = {t_ring: 9.2, t_desert: 7.7, t_canyon: 5.5, t_north: 6.4, t_coast: 1.9, t_pass: 6.4, t_vegas: 7, t_south: 7, x_coast: 6.1, x_desert: 7.4, x_north: 7, d_ring: 7.2, d_south: 8.3, x_vegas: 4.3, x_mojave: 7, x_hesp: 8.3, x_bishop: 5.9, x_down: 5.9, x_harbor: 3.9, x_fresno: 4.4, x_pacif: 6.5, x_sacra: 5.9, x_palm: 4, d_vegas: 8, d_barst: 6.4, d_down: 7.2, d_indio: 7.6, d_sanj: 4.7, t_strip: 5.5, t_valley: 4.5, t_scruz: 0.8, t_bishop: 3.5, t_indio: 10.6, t_hesp: 5.7, t_harbor: 9.2, story_c1_fennec: 5.3, story_c1_test: 1.7, story_c1_deacon: 6.4, story_c2_kings: 8.2, story_c2_mulholland: 0.6, story_c2_jules: 4.7, story_c2_ray: 6.6, story_c3_pass: 1.2, story_c3_ridge: 5.5, story_c3_jules: 5.9, story_c3_crane: 6.6, story_c4_dunes: 5.3, story_c4_canyon: 1.2, story_c4_ambush: 6.4, story_c4_saint: 5.1, story_c5_road: 6.5, story_c5_strip: 0.8, story_c5_house: 5.4, story_c5_house2: 5.4};
+const evLen0 = d => (EV_LEN0[d.id] || 0) * 1609.34 * 0.985;
+function evMoreLaps(R, laps) {
+  let i1 = 1;
+  while (i1 < R.n - 1 && R.S[i1] < R.lapLen - 0.5) i1++;
+  const P = [];
+  for (let l = 0; l < laps; l++) for (let i = l ? 1 : 0; i <= i1; i++) P.push(R.pts[i * 3], R.pts[i * 3 + 1], R.pts[i * 3 + 2]);
+  const n = P.length / 3,
+    pts = new Float32Array(P),
+    S = new Float32Array(n);
+  for (let i = 1; i < n; i++) S[i] = S[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 2] - pts[i * 3 - 1]);
+  return Object.assign({}, R, {pts, n, S, len: S[n - 1], laps, lapLen: S[n - 1] / laps});
+}
 function evBuild(d) {
   let s = d.at ? Object.assign({}, d.at) : evAt(d.from[0], d.from[1]);
   if (!d.at) {
@@ -484,14 +499,56 @@ function evBuild(d) {
       }
       if (R && (d.type == 'race' || d.type == 'death') && !d.short) R = evExtend(d, s, R);
       /* (batch 121) owner: races must not get shorter. Under 8.5 km (story) / 9 km: a lead-in before the start, then one more clean leg at the end, twice at most */
-      for (let k = 0, TG = d.story ? 8500 : 9000; R && k < 2 && R.len < TG && (d.type == 'race' || d.type == 'death') && !d.short; k++) {
-        /* the first try takes only clean legs; the second, if the race is still short, takes legs with a few more turns */ const LI = evLeadIn(R, s, k ? 5 : 3);
-        if (LI && LI.R.len < 12500) {
+      const TG = Math.max(d.story ? 8500 : 9000, evLen0(d)),
+        CAP = Math.max(12500, TG + 2000);
+      for (let k = 0; R && k < 4 && R.len < TG && (d.type == 'race' || d.type == 'death') && !d.short; k++) {
+        /* the first try takes only clean legs; the next, if the race is still short, takes legs with a few more turns */ const LI = evLeadIn(R, s, [3, 5, 7, 7][k]);
+        if (LI && LI.R.len < CAP) {
           R = LI.R;
           Object.assign(s, LI.s);
           ev.s = s;
         }
-        if (R.len < TG) R = evExtend(d, s, R, 1, 12500, k ? 5 : 3);
+        if (R.len < TG) {
+          const R2 = evExtend(d, s, R, 1, CAP, [3, 5, 7, 7][k]);
+          if (R2 && R2.len <= TG * 1.3) R = R2; /* (batch 124) not twice as long either */
+        }
+      }
+      if (R && evLen0(d) && R.len < evLen0(d) * 0.97 && (d.type == 'race' || d.type == 'death') && !d.short && !d.at) {
+        /* (batch 124) still shorter than it was (boxed in, every way on runs back over the race): start further back along the road it starts on, or end further on */
+        const F = evLen0(d),
+          fr = ROADS.find(q => q.id == d.from[0]),
+          tr = ROADS.find(q => q.id == d.to[0]),
+          tries = [];
+        for (const df of [0.2, -0.2, 0.4, -0.4, 0.6, -0.6]) {
+          if (fr) tries.push([fr.closed ? (d.from[1] + df + 1) % 1 : d.from[1] + df, d.to[1]]); /* round a town's loop, or along a road */
+          if (tr) tries.push([d.from[1], tr.closed ? (d.to[1] + df + 1) % 1 : d.to[1] + df]);
+        }
+        let bb = null,
+          bs = 1e9;
+        for (const [f, g] of tries) {
+          if (f < 0.04 || f > 0.96 || g < 0.04 || g > 0.96) continue;
+          const s2 = evAt(d.from[0], f),
+            t2 = evAt(d.to[0], g),
+            B2 = s2 && t2 && evRouteBoth(s2, t2, d);
+          if (!B2 || !B2.R) continue;
+          Object.assign(s2, B2.s);
+          let R2 = evExtend(d, s2, B2.R);
+          for (let k = 0; R2 && R2.len < F && k < 2; k++) {
+            const R3 = evExtend(d, s2, R2, 1, Math.max(12500, F + 2000), 7);
+            if (R3 && R3.len <= F * 1.3) R2 = R3;
+          }
+          if (!R2 || R2.len < R.len + 200 || R2.len > F * 1.3) continue;
+          const sc = evSense(R2) / 3 + Math.max(0, F - R2.len) / 400 + Math.max(0, R2.len - F) / 1200;
+          if (sc < bs) {
+            bs = sc;
+            bb = {R: R2, s: s2};
+          }
+        }
+        if (bb) {
+          R = bb.R;
+          Object.assign(s, bb.s);
+          ev.s = s;
+        }
       }
       /* (batch 121) story races get their full length back too (batch 120 cut them to ~1.7 mi): the extra legs are clean now, to the edge of the next town on the big roads */
       /* (batch 120) a story race ends where the story says it does (Road to Vegas went on past Vegas, into another town and back) */
@@ -508,6 +565,7 @@ function evBuild(d) {
         }
       }
     }
+    if (R && R.laps && d.type != 'rage' && R.len < evLen0(d) * 0.96) R = evMoreLaps(R, Math.min(9, Math.ceil((evLen0(d) * 0.96) / R.lapLen)));
     if (!R || R.len < (d.minLen || 500)) return null;
     if (R.laps) {
       ev.laps = R.laps;
@@ -1038,7 +1096,12 @@ function evWrongWay(r, dt) {
   r.wwT = d < -0.5 && r.rd < 30 ? (r.wwT || 0) + dt : 0;
 }
 function evThroughGate(r, p) {
-  if (p.R == null) p.R = Math.max(9, (ROADS[navSnap(p.x, p.z, 40)?.ri] || {hw: 7}).hw + 3.5);
+  if (p.R == null) {
+    /* (batch 124) the gate covers the whole road: a gate off the road's centre line (the route keeps to its lane) reaches that much further, so the far side counts too */
+    const sn = navSnap(p.x, p.z, 40),
+      hw = (ROADS[sn?.ri] || {hw: 7}).hw;
+    p.R = Math.max(9, hw + 3.5 + (sn ? Math.min(sn.d, hw) : 0));
+  }
   const x0 = r.gx == null ? C.x : r.gx,
     z0 = r.gz == null ? C.z : r.gz,
     ex = C.x - x0,
@@ -1048,7 +1111,9 @@ function evThroughGate(r, p) {
   r.gz = C.z;
   let t = l2 > 1e-6 && l2 < 3600 ? ((p.x - x0) * ex + (p.z - z0) * ez) / l2 : 1; /* (a respawn jumps: only where it lands counts) */
   t = t < 0 ? 0 : t > 1 ? 1 : t;
-  return Math.hypot(x0 + ex * t - p.x, z0 + ez * t - p.z) < p.R && Math.abs(C.y - p.y) < 6;
+  /* (batch 124) flying over the gate off a jump counts too (a car on a bridge above it is on the ground, so it still does not) */
+  const dy = C.y - p.y;
+  return Math.hypot(x0 + ex * t - p.x, z0 + ez * t - p.z) < p.R && (Math.abs(dy) < 6 || (!C.grounded && dy > 0 && dy < 60));
 }
 function evFinish(ok) {
   const r = EV.run,
