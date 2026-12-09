@@ -239,10 +239,18 @@ function evHud(c, W_, H_, u) {
     } else if (r.t < 0.8) {
       fxText(c, 'GO!', W_ / 2, H_ * 0.42, u * 1.4, '#7dffb0', 'center', 'rgba(80,255,160,.6)');
     }
+    /* (batch 119) the timer, the position, the lap and the checkpoint sit small in the top right corner, just left of the pause button (owner: they were big in the
+       middle of the screen); the countdown and the MISSED / WRONG WAY warnings stay in the middle */
+    const pb = UI.btn.find(b => b.id == 'pause'),
+      hk = 0.6;
+    c.save();
+    c.translate(pb ? pb.x - u * 0.22 : W_ - u * 1.4, (pb ? pb.y : u * 0.3) + u * 0.42 - hk * u * 1.35);
+    c.scale(hk, hk);
+    c.textAlign = 'right';
     c.font = fs(0.55, 800);
     c.fillStyle = '#fff';
     if (ev.type == 'race' || ev.type == 'death') {
-      c.fillText(evFmt(Math.max(0, r.t)), W_ / 2, u * 1.35);
+      c.fillText(evFmt(Math.max(0, r.t)), 0, u * 1.35);
       const pos = 1 + r.racers.filter(q => q.race && (q.race.done >= 0 || q.race.s > r.ps)).length,
         n = r.racers.filter(q => q.race).length + 1;
       c.font = fs(0.42, 900);
@@ -253,50 +261,50 @@ function evHud(c, W_, H_, u) {
           ' / ' +
           n +
           (ev.laps ? '   LAP ' + Math.min(ev.laps, 1 + Math.floor(Math.max(0, r.ps || 0) / ev.lapLen)) + ' / ' + ev.laps : ''),
-        W_ / 2,
+        0,
         u * 1.82
       );
-      evGateHud(c, r, ev, W_, H_, u, u * 2.22);
-      c.font = fs(0.2, 700);
-      c.fillStyle = 'rgba(255,255,255,.7)';
-      c.fillText(EV_DIFF[evDiff(ev)] + '  ·  ' + ev.name + (ev.type == 'death' ? '  ·  wrecked ' + r.wrecks : ''), W_ / 2, u * 2.52);
+      evGateHud(c, r, ev, 0, u * 2.22, u);
+      c.font = fs(0.27, 700);
+      c.fillStyle = 'rgba(255,255,255,.8)';
+      c.fillText(EV_DIFF[evDiff(ev)] + '  ·  ' + ev.name + (ev.type == 'death' ? '  ·  wrecked ' + r.wrecks : ''), 0, u * 2.52);
     } else if (ev.type == 'trial') {
-      c.fillText(evFmt(Math.max(0, r.t)), W_ / 2, u * 1.35);
-      evGateHud(c, r, ev, W_, H_, u, u * 1.75);
-      c.font = fs(0.2, 700);
-      c.fillStyle = 'rgba(255,255,255,.7)';
+      c.fillText(evFmt(Math.max(0, r.t)), 0, u * 1.35);
+      evGateHud(c, r, ev, 0, u * 1.75, u);
+      c.font = fs(0.27, 700);
+      c.fillStyle = 'rgba(255,255,255,.8)';
       c.fillText(
         EV_DIFF[evDiff(ev)] +
           '  ·  ' +
           ev.name +
           (ev.laps ? '  ·  LAP ' + Math.min(ev.laps, 1 + Math.floor(Math.max(0, r.ps || 0) / ev.lapLen)) + ' / ' + ev.laps : '') +
           (r.best ? '  ·  best ' + evFmt(r.best) : ''),
-        W_ / 2,
+        0,
         u * 2.05
       );
       const m = evMedal(ev, Math.max(0, r.t));
       c.font = fs(0.24, 800);
       c.fillStyle = EV_MCOL[m];
-      c.fillText(m ? EV_MEDAL[m] + ' PACE' : 'NO MEDAL PACE', W_ / 2, u * 2.36);
+      c.fillText(m ? EV_MEDAL[m] + ' PACE' : 'NO MEDAL PACE', 0, u * 2.36);
     } else if (ev.type == 'rage') {
       const left = ev.secs + r.bonus - Math.max(0, r.t);
       c.fillStyle = left < 10 ? '#ff6a4a' : '#fff';
-      c.fillText(evFmt(left), W_ / 2, u * 1.35);
+      c.fillText(evFmt(left), 0, u * 1.35);
       c.font = fs(0.36, 900);
       c.fillStyle = '#ffb04a';
-      c.fillText('TAKEDOWNS ' + r.wrecks + ' / ' + ev.n, W_ / 2, u * 1.8);
+      c.fillText('TAKEDOWNS ' + r.wrecks + ' / ' + ev.n, 0, u * 1.8);
       if (ev.laps) {
         /* endless laps: only the lap you are on */
         c.font = fs(0.24, 800);
         c.fillStyle = 'rgba(255,255,255,.9)';
-        c.fillText('LAP ' + (1 + Math.floor(Math.max(0, r.ps || 0) / ev.lapLen)), W_ / 2, u * 2.4);
+        c.fillText('LAP ' + (1 + Math.floor(Math.max(0, r.ps || 0) / ev.lapLen)), 0, u * 2.4);
       }
       {
         const away = r.racers.filter(q => q.race && q.race.done >= 0).length;
         if (away) {
           c.font = fs(0.22, 700);
           c.fillStyle = 'rgba(255,255,255,.75)';
-          c.fillText(away + ' GOT AWAY', W_ / 2, u * 2.12);
+          c.fillText(away + ' GOT AWAY', 0, u * 2.12);
         }
       }
       if (r.pop > 0) {
@@ -304,17 +312,19 @@ function evHud(c, W_, H_, u) {
         c.font = fs(0.45, 900);
         c.fillStyle = '#7dffb0';
         c.globalAlpha = Math.min(1, r.pop);
-        c.fillText('+5 s', W_ / 2 + u * 2.4, u * 1.35);
+        c.fillText('+5 s', 0, u * 0.7);
         c.globalAlpha = 1;
       }
     } else {
       const left = ev.secs - Math.max(0, r.t);
       c.fillStyle = left < 20 ? '#ff6a4a' : '#fff';
-      c.fillText(evFmt(left), W_ / 2, u * 1.35);
+      c.fillText(evFmt(left), 0, u * 1.35);
       c.font = fs(0.24, 700);
       c.fillStyle = 'rgba(255,255,255,.85)';
-      c.fillText(EV_DIFF[evDiff(ev)] + '  ·  ' + ev.name + '  ·  lose the police before the clock runs out', W_ / 2, u * 1.7);
+      c.fillText(EV_DIFF[evDiff(ev)] + '  ·  ' + ev.name + '  ·  lose the police before the clock runs out', 0, u * 1.7);
     }
+    c.restore();
+    evWarnHud(c, r, ev, W_, u);
     c.shadowBlur = 0;
   } /* QUIT EVENT lives in the pause console now */
   const k = EV.card;
@@ -392,7 +402,7 @@ function evTap(x, y) {
 /* (batch 118) THE RACE SAYS WHERE TO GO, in words: the checkpoint you need and how far along the road it is (FINISH for the last); a big orange MISSED CHECKPOINT /
    TURN BACK with the distance back when you went past it; a red WRONG WAY when you drive against the route. (It was 'checkpoint 2 / 33' in small type and a little
    blue arrow pointing at the gate as the crow flies.) */
-function evGateHud(c, r, ev, W_, H_, u, y) {
+function evGateHud(c, r, ev, x, y, u) {
   const g = ev.cps && ev.cps[r.cp];
   if (!g) return;
   const fs = (k, w) => (w || 700) + ' ' + Math.round(u * k) + 'px ' + UIF,
@@ -400,18 +410,24 @@ function evGateHud(c, r, ev, W_, H_, u, y) {
     dS = g.S != null ? g.S - (r.ps || 0) : Math.hypot(g.x - C.x, g.z - C.z);
   c.font = fs(0.32, 900);
   c.fillStyle = r.miss ? '#ffa040' : last ? '#ffd23a' : '#7dffb0';
-  c.fillText((last ? 'FINISH' : 'CHECKPOINT ' + (r.cp + 1) + ' / ' + ev.cps.length) + '  ·  ' + fmtLen(Math.max(0, Math.abs(dS))) + (r.miss ? ' BACK' : ''), W_ / 2, y);
+  c.fillText((last ? 'FINISH' : 'CHECKPOINT ' + (r.cp + 1) + ' / ' + ev.cps.length) + '  ·  ' + fmtLen(Math.max(0, Math.abs(dS))) + (r.miss ? ' BACK' : ''), x, y);
+}
+/* the warnings in the middle of the screen: MISSED CHECKPOINT (how far back) and WRONG WAY */
+function evWarnHud(c, r, ev, W_, u) {
+  const g = ev.cps && ev.cps[r.cp];
+  if (!g || !ev.R || !(ev.type == 'race' || ev.type == 'death' || ev.type == 'trial')) return;
+  const dS = g.S != null ? g.S - (r.ps || 0) : Math.hypot(g.x - C.x, g.z - C.z);
   const fl = 0.6 + 0.4 * Math.abs(Math.sin(EV.t * 5));
   if (r.miss) {
     c.globalAlpha = fl;
-    fxText(c, 'MISSED CHECKPOINT', W_ / 2, u * 3.3, u * 0.75, '#ffa040', 'center', 'rgba(255,140,40,.6)');
+    fxText(c, 'MISSED CHECKPOINT', W_ / 2, u * 2.1, u * 0.75, '#ffa040', 'center', 'rgba(255,140,40,.6)');
     c.globalAlpha = 1;
-    fxText(c, 'TURN BACK  ·  follow the orange road  ·  ' + fmtLen(Math.abs(dS)), W_ / 2, u * 3.85, u * 0.3, '#ffffff', 'center', 'rgba(0,0,0,.6)');
+    fxText(c, 'TURN BACK  ·  follow the orange road  ·  ' + fmtLen(Math.abs(dS)), W_ / 2, u * 2.65, u * 0.3, '#ffffff', 'center', 'rgba(0,0,0,.6)');
   } else if (r.wwT > 1) {
     c.globalAlpha = fl;
-    fxText(c, 'WRONG WAY', W_ / 2, u * 3.3, u * 0.8, '#ff4a3a', 'center', 'rgba(255,60,40,.6)');
+    fxText(c, 'WRONG WAY', W_ / 2, u * 2.1, u * 0.8, '#ff4a3a', 'center', 'rgba(255,60,40,.6)');
     c.globalAlpha = 1;
-    fxText(c, 'turn around  ·  follow the green road', W_ / 2, u * 3.85, u * 0.3, '#ffffff', 'center', 'rgba(0,0,0,.6)');
+    fxText(c, 'turn around  ·  follow the green road', W_ / 2, u * 2.65, u * 0.3, '#ffffff', 'center', 'rgba(0,0,0,.6)');
   }
 }
 /* ---- in the world: the start markers (a glowing ring and a tall beam), the checkpoint gates ---- */
