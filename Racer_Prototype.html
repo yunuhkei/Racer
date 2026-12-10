@@ -30436,6 +30436,17 @@ function mapOpenNow() {
   MAPV.k = Math.max(MAPV.k0, Math.min(MAPV.kMax, MAPV.k0 * 2.4));
   MAPV.x = C.x;
   MAPV.z = C.z;
+  /* (batch 127) in a race the map opens on the whole route */
+  const r = EV.run;
+  if (r && r.ev && r.ev.R && r.ev.type != 'escape') {
+    const b = evRouteBox(r.ev.R),
+      pxm = UI.mapCv.width / W.size,
+      bw = Math.max(200, b[1] - b[0]) * pxm * 1.18,
+      bh = Math.max(200, b[3] - b[2]) * pxm * 1.18;
+    MAPV.x = (b[0] + b[1]) / 2;
+    MAPV.z = (b[2] + b[3]) / 2;
+    MAPV.k = Math.max(MAPV.k0, Math.min(MAPV.kMax, Math.min(W_ / bw, H_ / bh)));
+  }
   MAPV.g.clear();
   NAV.pend = null;
   NAV.pendMsg = '';
@@ -30584,6 +30595,7 @@ function drawWorldMap(c, W_, H_, u) {
     c.stroke();
   }
   copZoneDraw(c, wpx, wpz, sc);
+  evMapRoute(c, wpx, wpz, sc);
   racerMapIcons(c, wpx, wpz, Math.max(3, u * 0.12) * sc);
   copMapDots(c, wpx, wpz, Math.max(3, u * 0.13) * sc);
   navMapOverlay(c, pxm, k);
@@ -33666,6 +33678,111 @@ function evBeep(f, d) {
   o.stop(t + d + 0.02);
 }
 /* the map: a chequered flag (trials) or a siren (escapes) at each start */
+/* (batch 127) THE WHOLE ROUTE ON THE MAP during a race (or a trial, a takedown): the part still to drive bright in the event's colour, the part behind you dim,
+   the checkpoints numbered (the next one pulsing), a green start and a chequered finish; a lap race shows one lap. Line widths stay the same on screen at every zoom (sc). */
+function evMapRoute(c, wpx, wpz, sc) {
+  const r = EV.run;
+  if (!r || !r.ev || !r.ev.R || r.ev.type == 'escape') return;
+  const ev = r.ev,
+    R = ev.R,
+    p = R.pts,
+    lapEnd = R.laps && R.lapLen ? R.lapLen : R.len,
+    col = {trial: '#ffb000', rage: '#b070ff', race: '#3fb0ff', death: '#ff5a3a'}[ev.type] || '#ffb000',
+    ps = R.laps && R.lapLen ? (r.ps || 0) % R.lapLen : r.ps || 0;
+  const path = (s0, s1) => {
+    c.beginPath();
+    let on = false;
+    for (let i = 0; i < R.n; i++) {
+      const s = R.S[i];
+      if (s > lapEnd + 1) break;
+      if (s < s0 - 4 || s > s1 + 4) continue;
+      const x = wpx(p[i * 3]),
+        z = wpz(p[i * 3 + 2]);
+      if (!on) {
+        c.moveTo(x, z);
+        on = true;
+      } else c.lineTo(x, z);
+    }
+  };
+  c.save();
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  path(0, lapEnd);
+  c.strokeStyle = 'rgba(0,0,0,.75)';
+  c.lineWidth = 7 * sc;
+  c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,.35)';
+  c.lineWidth = 3.4 * sc;
+  c.stroke();
+  path(R.laps ? 0 : ps, lapEnd);
+  c.strokeStyle = col;
+  c.lineWidth = 3.4 * sc;
+  c.stroke();
+  /* checkpoints (of the first lap) */
+  c.textAlign = 'center';
+  c.font = '800 ' + Math.round(9 * sc) + 'px ' + UIF;
+  for (let k = 0; k < ev.cps.length; k++) {
+    const q = ev.cps[k];
+    if (R.laps && q.S > lapEnd + 1) break;
+    const done = !R.laps && k < r.cp,
+      next = R.laps ? q.S >= ps && (k == 0 || ev.cps[k - 1].S < ps) : k == r.cp,
+      x = wpx(q.x),
+      z = wpz(q.z),
+      rr = (next ? 7 + 1.5 * Math.sin(C.t * 6) : 5.5) * sc;
+    c.beginPath();
+    c.arc(x, z, rr, 0, TAU);
+    c.fillStyle = done ? 'rgba(120,130,140,.85)' : next ? '#ffffff' : col;
+    c.fill();
+    c.lineWidth = 1.5 * sc;
+    c.strokeStyle = '#071018';
+    c.stroke();
+    if (!done) {
+      c.fillStyle = next ? '#071018' : '#ffffff';
+      c.fillText(String(k + 1), x, z + 3.2 * sc);
+    }
+  }
+  /* start and finish */
+  const flag = (x, z, fin) => {
+    const s = 6 * sc;
+    c.save();
+    c.translate(x, z);
+    c.strokeStyle = '#071018';
+    c.lineWidth = 1.5 * sc;
+    if (fin) {
+      for (let a = 0; a < 3; a++)
+        for (let b = 0; b < 3; b++) {
+          c.fillStyle = (a + b) & 1 ? '#111' : '#fff';
+          c.fillRect(-s + (a * 2 * s) / 3, -s + (b * 2 * s) / 3, (2 * s) / 3, (2 * s) / 3);
+        }
+      c.strokeRect(-s, -s, 2 * s, 2 * s);
+    } else {
+      c.beginPath();
+      c.arc(0, 0, s * 0.9, 0, TAU);
+      c.fillStyle = '#3cf08c';
+      c.fill();
+      c.stroke();
+    }
+    c.restore();
+  };
+  flag(wpx(p[0]), wpz(p[2]), false);
+  if (!R.laps) flag(wpx(p[R.n * 3 - 3]), wpz(p[R.n * 3 - 1]), true);
+  c.restore();
+}
+/* the box round a route, for fitting the map to it */
+function evRouteBox(R) {
+  let x0 = 1e9,
+    x1 = -1e9,
+    z0 = 1e9,
+    z1 = -1e9;
+  const lapEnd = R.laps && R.lapLen ? R.lapLen : R.len;
+  for (let i = 0; i < R.n && R.S[i] <= lapEnd + 1; i++) {
+    x0 = Math.min(x0, R.pts[i * 3]);
+    x1 = Math.max(x1, R.pts[i * 3]);
+    z0 = Math.min(z0, R.pts[i * 3 + 2]);
+    z1 = Math.max(z1, R.pts[i * 3 + 2]);
+  }
+  return [x0, x1, z0, z1];
+}
 function evMapIcons(ctx, px, pz, r) {
   if (typeof storyMapIcons == 'function') storyMapIcons(ctx, px, pz, r);
   if (typeof storyGuided == 'function' && storyGuided()) return;

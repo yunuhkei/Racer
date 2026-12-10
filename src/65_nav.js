@@ -983,6 +983,17 @@ function mapOpenNow() {
   MAPV.k = Math.max(MAPV.k0, Math.min(MAPV.kMax, MAPV.k0 * 2.4));
   MAPV.x = C.x;
   MAPV.z = C.z;
+  /* (batch 127) in a race the map opens on the whole route */
+  const r = EV.run;
+  if (r && r.ev && r.ev.R && r.ev.type != 'escape') {
+    const b = evRouteBox(r.ev.R),
+      pxm = UI.mapCv.width / W.size,
+      bw = Math.max(200, b[1] - b[0]) * pxm * 1.18,
+      bh = Math.max(200, b[3] - b[2]) * pxm * 1.18;
+    MAPV.x = (b[0] + b[1]) / 2;
+    MAPV.z = (b[2] + b[3]) / 2;
+    MAPV.k = Math.max(MAPV.k0, Math.min(MAPV.kMax, Math.min(W_ / bw, H_ / bh)));
+  }
   MAPV.g.clear();
   NAV.pend = null;
   NAV.pendMsg = '';
@@ -1131,6 +1142,7 @@ function drawWorldMap(c, W_, H_, u) {
     c.stroke();
   }
   copZoneDraw(c, wpx, wpz, sc);
+  evMapRoute(c, wpx, wpz, sc);
   racerMapIcons(c, wpx, wpz, Math.max(3, u * 0.12) * sc);
   copMapDots(c, wpx, wpz, Math.max(3, u * 0.13) * sc);
   navMapOverlay(c, pxm, k);
