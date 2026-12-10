@@ -219,6 +219,14 @@ function showErr(m) {
 window.addEventListener('error', ev => showErr('JS error: ' + ev.message + (ev.lineno ? ' (line ' + ev.lineno + ')' : '')));
 window.addEventListener('unhandledrejection', ev => showErr('Promise error: ' + ((ev.reason && ev.reason.message) || ev.reason)));
 const nextTick = () => new Promise(r => setTimeout(r, 0));
+/* (batch 125, speed) a yield to the loading screen at most every 50 ms: a timer after every one of the 414 roads cost a 4 ms minimum each in the browser (about 1.7 s of waiting) */
+let _yT = 0;
+const yieldSoon = () => {
+  const t = performance.now();
+  if (t - _yT < 50) return null;
+  _yT = t;
+  return nextTick();
+};
 
 /* lane geometry shared by the road shader (painted lines) and the traffic lane graph: from the road's half width and style.
    x0 = where the lanes start (half the centre line gap, or the median edge on a divided road), the edge line sits EDGE_IN m inside the half width */

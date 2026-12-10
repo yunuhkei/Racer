@@ -36,7 +36,10 @@ async function genHeight(prog) {
     for (let i = 0; i < NC; i++) C[j * NC + i] = baseH(-half + i * T * 2, z);
     if ((j & 31) == 31) {
       prog && prog(j / NC);
-      await nextTick();
+      {
+        const y = yieldSoon();
+        if (y) await y;
+      }
     }
   }
   const hm = (W.hm = new Float32Array(N * N));
@@ -94,7 +97,15 @@ async function carveRoads(prog) {
           t = t < 0 ? 0 : t > 1 ? 1 : t;
           const px = ax + dx * t - wx,
             pz = az + dz * t - wz,
-            dist = Math.sqrt(px * px + pz * pz),
+            q2 = px * px + pz * pz;
+          /* (batch 125, speed) a cell that this piece of road cannot change (further than the nearest road already found, and off this road's asphalt) is skipped
+             before the square root and the height; the margin keeps every result exactly as before */
+          {
+            const lim = D[row + ii] + flat,
+              pav = r.hw * wk + (r.sw ? 0.9 : RSH + 1.4);
+            if (!(lim > 0 && q2 < lim * lim * 1.000001 + 1e-6) && !(q2 < pav * pav * 1.000001 + 1e-6)) continue;
+          }
+          const dist = Math.sqrt(q2),
             d = dist - flat,
             cfq = r.cf[i] + (r.cf[b] - r.cf[i]) * t,
             yh = ay + (by - ay) * t + (cfq ? clamp(((wx - ax) * -dz + (wz - az) * dx) / Math.sqrt(l2), -flat, flat) * cfq : 0);
@@ -111,7 +122,10 @@ async function carveRoads(prog) {
       }
     }
     prog && prog(ri / ROADS.length);
-    await nextTick();
+    {
+      const y = yieldSoon();
+      if (y) await y;
+    }
   }
   /* the squares at town crossings (20_map3_plazas.js): carved like a road, the ground at sidewalk level round them and below their asphalt inside */
   for (const P of PLAZAS) {
