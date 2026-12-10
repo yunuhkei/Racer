@@ -32833,8 +32833,21 @@ function evThroughGate(r, p) {
   let t = l2 > 1e-6 && l2 < 3600 ? ((p.x - x0) * ex + (p.z - z0) * ez) / l2 : 1; /* (a respawn jumps: only where it lands counts) */
   t = t < 0 ? 0 : t > 1 ? 1 : t;
   /* (batch 124) flying over the gate off a jump counts too (a car on a bridge above it is on the ground, so it still does not) */
-  const dy = C.y - p.y;
-  return Math.hypot(x0 + ex * t - p.x, z0 + ez * t - p.z) < p.R && (Math.abs(dy) < 6 || (!C.grounded && dy > 0 && dy < 60));
+  const dy = C.y - p.y,
+    yOK = Math.abs(dy) < 6 || (!C.grounded && dy > 0 && dy < 60);
+  if (Math.hypot(x0 + ex * t - p.x, z0 + ez * t - p.z) < p.R && yOK) return true;
+  /* (batch 124) round it off the road (through a gas station, a lot, the verge): crossing the gate's line within 45 m of it, going the race's way, counts too
+     (the way back of a route that doubles back runs the other way, so it never counts) */
+  const ux = p.nz,
+    uz = -p.nx,
+    a0 = (x0 - p.x) * ux + (z0 - p.z) * uz,
+    a1 = (C.x - p.x) * ux + (C.z - p.z) * uz;
+  if (a0 < 0 && a1 >= 0 && l2 < 3600 && yOK) {
+    const k = a0 / (a0 - a1),
+      lat = (x0 + ex * k - p.x) * p.nx + (z0 + ez * k - p.z) * p.nz;
+    if (Math.abs(lat) < 45) return true;
+  }
+  return false;
 }
 function evFinish(ok) {
   const r = EV.run,
