@@ -153,7 +153,22 @@ function buildRoadMeshes() {
       med = r.style == 1 || r.style == 4,
       NR = (sw ? 8 : 6) + (med ? 4 : 0);
     if (r.city) {
-      const ix = cityJunctions();
+      const ix0 = cityJunctions();
+      /* (batch 125, speed) only the crossings near this street (inside its box grown by its width + 10 m); every one further off leaves the mark at 1 */
+      let x0 = 1e9,
+        x1 = -1e9,
+        z0 = 1e9,
+        z1 = -1e9;
+      for (let i = 0; i < n; i++) {
+        x0 = Math.min(x0, r.X[i]);
+        x1 = Math.max(x1, r.X[i]);
+        z0 = Math.min(z0, r.Z[i]);
+        z1 = Math.max(z1, r.Z[i]);
+      }
+      const gm = r.hw + 11,
+        ix = [];
+      for (let q = 0; q < ix0.length; q += 2)
+        if (ix0[q] > x0 - gm && ix0[q] < x1 + gm && ix0[q + 1] > z0 - gm && ix0[q + 1] < z1 + gm) ix.push(ix0[q], ix0[q + 1]);
       for (let i = 0; i < n; i++) {
         let m = 1;
         for (let q = 0; q < ix.length; q += 2) {
