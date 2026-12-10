@@ -734,7 +734,8 @@ function trRoofRide(top, under, dt) {
 /* the two are stacked: one rides the other, or did less than half a second ago and may still hang over it (the tail of a car that just drove off a roof) */
 const trStacked = (a, b) => a.rf === b || b.rf === a || (a.rfL === b && C.t - a.rfLt < 0.5) || (b.rfL === a && C.t - b.rfLt < 0.5);
 /* the player against every car near it (called from the fixed-step loop, 120 Hz) */
-function trPlayerCollide() {
+/* shielded: just respawned (the 2.5-3 s shield): you still pass through traffic and cops, but a racer is solid, so you and a racer never drive through each other (no damage to you, the shield sees to that) */
+function trPlayerCollide(shielded) {
   if (!TR.on || !TR.nAlive) return;
   const P = TR.P;
   trPlayerSync();
@@ -749,6 +750,7 @@ function trPlayerCollide() {
         const c = cars[q];
         if (c.stamp === st || !c.alive) continue;
         c.stamp = st;
+        if (shielded && (!(c.kind == 2 && c.race) || (typeof window != 'undefined' && window.__botGhost))) continue; /* (__botGhost: the story test bots keep a shield on to ride through racers) */
         const dx = c.x - C.x,
           dz = c.z - C.z;
         if (dx * dx + dz * dz > 36) continue;

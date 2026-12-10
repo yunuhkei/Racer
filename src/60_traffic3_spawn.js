@@ -404,7 +404,7 @@ function worldStep(dt) {
   crashTick(dt);
   boostTick(dt);
   slipTick(dt);
-  if (TR.on && TR.nAlive && !(C.shield > 0)) trPlayerCollide();
+  if (TR.on && TR.nAlive) trPlayerCollide(C.shield > 0); /* (batch 124) during the respawn shield only the racers stay solid */
   dmgConsume();
   dmgDents(dt);
   partsStep(dt);
