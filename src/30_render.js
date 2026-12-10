@@ -800,10 +800,11 @@ function renderFrame(w, h, sky) {
       dz = p.cz - cz,
       d = Math.hypot(dx, dz);
     if (d > R.drawRoad + p.rad || !M4.sphereIn(R.PL, p.cx, p.cy, p.cz, p.rad)) continue;
-    gl.bindBuffer(gl.ARRAY_BUFFER, p.vb);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.ib);
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
-    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
+    if (!vaoBind(p, 2, _layRoad)) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, p.vb);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.ib);
+      _layRoad(gl);
+    }
     /* a piece that is wholly further than R.roadLod is drawn from its lighter index list (stored after the full one) */
     const far = d - p.rad > R.roadLod,
       nn = far ? p.n2 : p.n;
@@ -811,6 +812,7 @@ function renderFrame(w, h, sky) {
     R.draws++;
     R.tris += nn / 3;
   }
+  vaoOff();
   /* props */
   P = G.P.pr;
   gl.useProgram(P.p);
@@ -829,6 +831,7 @@ function renderFrame(w, h, sky) {
   gl.uniform1f(P.u.uNight, GFX.night);
   attrs(4);
   gl.enable(gl.CULL_FACE);
+  let lastFd = -1;
   for (let i = 0; i < R.props.length; i++) {
     const p = R.props[i],
       dist = R.drawProp[p.cat];
@@ -836,17 +839,20 @@ function renderFrame(w, h, sky) {
     const dx = p.cx - cx,
       dz = p.cz - cz;
     if (dx * dx + dz * dz > (dist + p.rad) * (dist + p.rad) || !M4.sphereIn(R.PL, p.cx, p.cy, p.cz, p.rad)) continue;
-    gl.bindBuffer(gl.ARRAY_BUFFER, p.vb);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.ib);
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
-    gl.vertexAttribPointer(1, 4, gl.BYTE, true, 28, 12);
-    gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 28, 16);
-    gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 28, 20);
-    if (P.u.uFd) gl.uniform2f(P.u.uFd, dist * 0.72, dist);
+    if (!vaoBind(p, 4, _layProp)) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, p.vb);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.ib);
+      _layProp(gl);
+    }
+    if (P.u.uFd && dist !== lastFd) {
+      gl.uniform2f(P.u.uFd, dist * 0.72, dist);
+      lastFd = dist;
+    } /* (batch 125, speed: only when it changes, it is the same for a whole kind of prop) */
     gl.drawElements(gl.TRIANGLES, p.n, gl.UNSIGNED_SHORT, 0);
     R.draws++;
     R.tris += p.n / 3;
   }
+  vaoOff();
   /* the pieces of broken buildings (44_wreck.js) */
   wreckDraw(P, false);
   /* the player's car (+ rivals later) */

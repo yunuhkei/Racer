@@ -204,15 +204,16 @@ function shdPass() {
     for (let i = 0; i < R.props.length; i++) {
       const p = R.props[i];
       if (p.cat == 4 || Math.abs(p.cx - x) > r0 + p.rad || Math.abs(p.cz - z) > r0 + p.rad) continue; /* (fine detail casts no shadow) */
-      gl.bindBuffer(gl.ARRAY_BUFFER, p.vb);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.ib);
-      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
-      gl.vertexAttribPointer(1, 4, gl.BYTE, true, 28, 12);
-      gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 28, 20);
+      if (!vaoBind(p, 3, _layShd, 'vaoS')) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, p.vb);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.ib);
+        _layShd(gl);
+      }
       gl.drawElements(gl.TRIANGLES, p.n, gl.UNSIGNED_SHORT, 0);
       R.draws++;
       R.tris += p.n / 3;
     }
+    vaoOff();
     wreckDraw(P, true);
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);

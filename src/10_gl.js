@@ -439,6 +439,48 @@ function bindTex(unit, t) {
 }
 /* enable exactly the first n vertex attributes */
 let _attrOn = 0;
+/* (batch 125, speed) a vertex array object per mesh piece: its two buffers and attribute layout are set once, so a draw is one bind instead of two buffer binds and
+   two to four pointer calls (about 700 fewer WebGL calls a frame). lay(gl) sets the pointers; n attributes are enabled. Made again if the piece's buffers change. */
+function vaoBind(p, n, lay, key) {
+  const X = G.ext.vao;
+  if (!X) return false;
+  key = key || 'vao';
+  const kv = key + 'Vb',
+    ki = key + 'Ib';
+  if (!p[key] || p[kv] !== p.vb || p[ki] !== p.ib) {
+    const gl = G.gl;
+    if (p[key]) X.deleteVertexArrayOES(p[key]);
+    p[key] = X.createVertexArrayOES();
+    X.bindVertexArrayOES(p[key]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, p.vb);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.ib);
+    for (let i = 0; i < n; i++) gl.enableVertexAttribArray(i);
+    lay(gl);
+    p[kv] = p.vb;
+    p[ki] = p.ib;
+    return true;
+  }
+  X.bindVertexArrayOES(p[key]);
+  return true;
+}
+function vaoOff() {
+  if (G.ext.vao) G.ext.vao.bindVertexArrayOES(null);
+}
+const _layRoad = gl => {
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
+  },
+  _layShd = gl => {
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+    gl.vertexAttribPointer(1, 4, gl.BYTE, true, 28, 12);
+    gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 28, 20);
+  },
+  _layProp = gl => {
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+    gl.vertexAttribPointer(1, 4, gl.BYTE, true, 28, 12);
+    gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 28, 16);
+    gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 28, 20);
+  };
 function attrs(n) {
   const gl = G.gl;
   for (let i = 0; i < Math.max(n, _attrOn); i++) {

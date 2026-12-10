@@ -810,6 +810,48 @@ function bindTex(unit, t) {
 }
 /* enable exactly the first n vertex attributes */
 let _attrOn = 0;
+/* (batch 125, speed) a vertex array object per mesh piece: its two buffers and attribute layout are set once, so a draw is one bind instead of two buffer binds and
+   two to four pointer calls (about 700 fewer WebGL calls a frame). lay(gl) sets the pointers; n attributes are enabled. Made again if the piece's buffers change. */
+function vaoBind(p, n, lay, key) {
+  const X = G.ext.vao;
+  if (!X) return false;
+  key = key || 'vao';
+  const kv = key + 'Vb',
+    ki = key + 'Ib';
+  if (!p[key] || p[kv] !== p.vb || p[ki] !== p.ib) {
+    const gl = G.gl;
+    if (p[key]) X.deleteVertexArrayOES(p[key]);
+    p[key] = X.createVertexArrayOES();
+    X.bindVertexArrayOES(p[key]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, p.vb);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.ib);
+    for (let i = 0; i < n; i++) gl.enableVertexAttribArray(i);
+    lay(gl);
+    p[kv] = p.vb;
+    p[ki] = p.ib;
+    return true;
+  }
+  X.bindVertexArrayOES(p[key]);
+  return true;
+}
+function vaoOff() {
+  if (G.ext.vao) G.ext.vao.bindVertexArrayOES(null);
+}
+const _layRoad = gl => {
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
+  },
+  _layShd = gl => {
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+    gl.vertexAttribPointer(1, 4, gl.BYTE, true, 28, 12);
+    gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 28, 20);
+  },
+  _layProp = gl => {
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+    gl.vertexAttribPointer(1, 4, gl.BYTE, true, 28, 12);
+    gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 28, 16);
+    gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 28, 20);
+  };
 function attrs(n) {
   const gl = G.gl;
   for (let i = 0; i < Math.max(n, _attrOn); i++) {
@@ -12855,10 +12897,11 @@ function renderFrame(w, h, sky) {
       dz = p.cz - cz,
       d = Math.hypot(dx, dz);
     if (d > R.drawRoad + p.rad || !M4.sphereIn(R.PL, p.cx, p.cy, p.cz, p.rad)) continue;
-    gl.bindBuffer(gl.ARRAY_BUFFER, p.vb);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.ib);
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
-    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
+    if (!vaoBind(p, 2, _layRoad)) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, p.vb);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.ib);
+      _layRoad(gl);
+    }
     /* a piece that is wholly further than R.roadLod is drawn from its lighter index list (stored after the full one) */
     const far = d - p.rad > R.roadLod,
       nn = far ? p.n2 : p.n;
@@ -12866,6 +12909,7 @@ function renderFrame(w, h, sky) {
     R.draws++;
     R.tris += nn / 3;
   }
+  vaoOff();
   /* props */
   P = G.P.pr;
   gl.useProgram(P.p);
@@ -12884,6 +12928,7 @@ function renderFrame(w, h, sky) {
   gl.uniform1f(P.u.uNight, GFX.night);
   attrs(4);
   gl.enable(gl.CULL_FACE);
+  let lastFd = -1;
   for (let i = 0; i < R.props.length; i++) {
     const p = R.props[i],
       dist = R.drawProp[p.cat];
@@ -12891,17 +12936,20 @@ function renderFrame(w, h, sky) {
     const dx = p.cx - cx,
       dz = p.cz - cz;
     if (dx * dx + dz * dz > (dist + p.rad) * (dist + p.rad) || !M4.sphereIn(R.PL, p.cx, p.cy, p.cz, p.rad)) continue;
-    gl.bindBuffer(gl.ARRAY_BUFFER, p.vb);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.ib);
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
-    gl.vertexAttribPointer(1, 4, gl.BYTE, true, 28, 12);
-    gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 28, 16);
-    gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 28, 20);
-    if (P.u.uFd) gl.uniform2f(P.u.uFd, dist * 0.72, dist);
+    if (!vaoBind(p, 4, _layProp)) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, p.vb);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.ib);
+      _layProp(gl);
+    }
+    if (P.u.uFd && dist !== lastFd) {
+      gl.uniform2f(P.u.uFd, dist * 0.72, dist);
+      lastFd = dist;
+    } /* (batch 125, speed: only when it changes, it is the same for a whole kind of prop) */
     gl.drawElements(gl.TRIANGLES, p.n, gl.UNSIGNED_SHORT, 0);
     R.draws++;
     R.tris += p.n / 3;
   }
+  vaoOff();
   /* the pieces of broken buildings (44_wreck.js) */
   wreckDraw(P, false);
   /* the player's car (+ rivals later) */
@@ -13747,15 +13795,16 @@ function shdPass() {
     for (let i = 0; i < R.props.length; i++) {
       const p = R.props[i];
       if (p.cat == 4 || Math.abs(p.cx - x) > r0 + p.rad || Math.abs(p.cz - z) > r0 + p.rad) continue; /* (fine detail casts no shadow) */
-      gl.bindBuffer(gl.ARRAY_BUFFER, p.vb);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.ib);
-      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
-      gl.vertexAttribPointer(1, 4, gl.BYTE, true, 28, 12);
-      gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 28, 20);
+      if (!vaoBind(p, 3, _layShd, 'vaoS')) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, p.vb);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.ib);
+        _layShd(gl);
+      }
       gl.drawElements(gl.TRIANGLES, p.n, gl.UNSIGNED_SHORT, 0);
       R.draws++;
       R.tris += p.n / 3;
     }
+    vaoOff();
     wreckDraw(P, true);
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
