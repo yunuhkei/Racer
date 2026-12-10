@@ -29590,6 +29590,15 @@ function navAStar(e0, u0, goal, maxIt, tp, cm, tj) {
   chain.reverse();
   return chain;
 }
+let NAV_NOY = 0;
+/* the guide-line heights of a route: the road surface where it bulges over the straight line between two route points */
+function navFixY(pts, n) {
+  for (let i = 0; i < n; i++) {
+    const y = pts[i * 3 + 1],
+      g = groundAt(pts[i * 3], pts[i * 3 + 2], y + 1.2);
+    if (g > y && g < y + 1.2) pts[i * 3 + 1] = g;
+  }
+}
 /* the chain as a polyline (x,y,z per point, about 4 m apart) with the distance along it */
 function navPolyline(chain) {
   const P = [];
@@ -29614,14 +29623,9 @@ function navPolyline(chain) {
     pts = new Float32Array(P),
     S = new Float32Array(n);
   for (let i = 1; i < n; i++) S[i] = S[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 2] - pts[i * 3 - 1]);
-  /* the guide lines are painted at the real road height (the road between two route points bulges over a straight line on crests, which hid patches of the guide) */ if (
-    typeof groundAt == 'function'
-  )
-    for (let i = 0; i < n; i++) {
-      const y = pts[i * 3 + 1],
-        g = groundAt(pts[i * 3], pts[i * 3 + 2], y + 1.2);
-      if (g > y && g < y + 1.2) pts[i * 3 + 1] = g;
-    }
+  /* the guide lines are painted at the real road height (the road between two route points bulges over a straight line on crests, which hid patches of the guide);
+     (batch 125, speed) while an event's route is being chosen the heights wait: only the final route needs them (evFixY), not every candidate leg */
+  if (typeof groundAt == 'function' && !NAV_NOY) navFixY(pts, n);
   return {pts, n, S, len: S[n - 1] || 0};
 }
 /* the turn links of a chain, in order */
@@ -31853,12 +31857,7 @@ function evLapRoute(d, s) {
     pts = new Float32Array(P),
     S = new Float32Array(n);
   for (let i = 1; i < n; i++) S[i] = S[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 2] - pts[i * 3 - 1]);
-  if (typeof groundAt == 'function')
-    for (let i = 0; i < n; i++) {
-      const y = pts[i * 3 + 1],
-        g = groundAt(pts[i * 3], pts[i * 3 + 2], y + 1.2);
-      if (g > y && g < y + 1.2) pts[i * 3 + 1] = g;
-    }
+  if (typeof groundAt == 'function' && !NAV_NOY) navFixY(pts, n); /* (batch 125: inside evBuild, once on the final route) */
   s.x = pts[0];
   s.z = pts[2];
   s.yaw = Math.atan2(pts[3] - pts[0], -(pts[5] - pts[2]));
@@ -32091,7 +32090,7 @@ function evLeadIn(R, s, lim) {
         bs = sc;
         const j2 = Math.min(m - 1, 3);
         const sn = navSnap(q[0], q[2], 40);
-        best = {R: evJoin(L, R), s: {x: q[0], z: q[2], y: q[1], yaw: Math.atan2(q[j2 * 3] - q[0], -(q[j2 * 3 + 2] - q[2])), ri: sn ? sn.ri : c.rd && ROADS.indexOf(c.rd), i: sn ? sn.i : c.i}};
+        best = {R: evJoin(L, R), s: {x: q[0], z: q[2], y: q[1], yRt: 1, yaw: Math.atan2(q[j2 * 3] - q[0], -(q[j2 * 3 + 2] - q[2])), ri: sn ? sn.ri : c.rd && ROADS.indexOf(c.rd), i: sn ? sn.i : c.i}};
       }
     }
   }
@@ -32153,7 +32152,16 @@ function evMoreLaps(R, laps) {
   for (let i = 1; i < n; i++) S[i] = S[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 2] - pts[i * 3 - 1]);
   return Object.assign({}, R, {pts, n, S, len: S[n - 1], laps, lapLen: S[n - 1] / laps});
 }
+/* (batch 125, speed) building the events at start-up took 3 s, 1.9 s of it finding the road height under every point of every candidate leg: the heights are now found once, on the final route */
 function evBuild(d) {
+  NAV_NOY = 1;
+  try {
+    return evBuild0(d);
+  } finally {
+    NAV_NOY = 0;
+  }
+}
+function evBuild0(d) {
   let s = d.at ? Object.assign({}, d.at) : evAt(d.from[0], d.from[1]);
   if (!d.at) {
     /* never on top of a garage pad or a repair shop: slide along the street */ const busy = q =>
@@ -32186,7 +32194,7 @@ function evBuild(d) {
       if (!t) return null;
       const B = evRouteBoth(s, t, d);
       R = B.R;
-      if (B.R) Object.assign(s, B.s);
+      if (B.R) Object.assign(s, B.s, {yRt: ((B.s).yRt) || 0});
       ev.s = s;
       if (R && d.story && R.len < 2500 && (d.type == 'race' || d.type == 'death') && !d.short) {
         /* (batch 120) a short story race starts further back along its road, or finishes further along the road it ends on, instead of a detour
@@ -32212,7 +32220,7 @@ function evBuild(d) {
         }
         if (bb) {
           R = bb.R;
-          Object.assign(s, bb.s);
+          Object.assign(s, bb.s, {yRt: ((bb.s).yRt) || 0});
         }
       }
       if (R && (d.type == 'race' || d.type == 'death') && !d.short) R = evExtend(d, s, R);
@@ -32264,7 +32272,7 @@ function evBuild(d) {
         }
         if (bb) {
           R = bb.R;
-          Object.assign(s, bb.s);
+          Object.assign(s, bb.s, {yRt: ((bb.s).yRt) || 0});
           ev.s = s;
         }
       }
@@ -32277,7 +32285,7 @@ function evBuild(d) {
             R3 = evLapRoute(Object.assign({}, d, {laps: Math.min(5, Math.max(3, Math.ceil(5500 / rd.len)))}), s3);
           if (R3) {
             R = R3;
-            Object.assign(s, s3);
+            Object.assign(s, s3, {yRt: ((s3).yRt) || 0});
             ev.s = s;
           }
         }
@@ -32291,6 +32299,10 @@ function evBuild(d) {
     if (R.laps) {
       ev.laps = R.laps;
       ev.lapLen = R.lapLen;
+    }
+    if (R.pts) {
+      navFixY(R.pts, R.n);
+      if (s.yRt) s.y = R.pts[1]; /* (a start at the head of a lead-in stands at that point's height) */
     }
     ev.len = R.len;
     ev.cps = [];
