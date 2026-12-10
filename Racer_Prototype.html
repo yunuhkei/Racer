@@ -22592,6 +22592,8 @@ function boostHud(c, W_, H_, u) {
   c.save();
   c.textAlign = 'center';
   let k = 0;
+  /* (batch 126) above the LANE box when lane assist is on (the pop-ups used to sit on top of it) */
+  const y0 = G.y1 - u * (IN.lane ? 0.56 : 0.25);
   for (let i = BOOST.pops.length - 1; i >= 0; i--) {
     const p = BOOST.pops[i],
       a = C.t - p.t;
@@ -22599,14 +22601,14 @@ function boostHud(c, W_, H_, u) {
     const al = Math.min(1, a * 6) * (1 - sstep(1, 1.4, a));
     c.globalAlpha = al;
     c.font = 'italic 800 ' + Math.round(u * 0.24) + 'px ' + UIF;
-    fxText(c, '+ ' + p.l, G.x + G.w / 2, G.y1 - u * 0.25 - k * u * 0.3 - a * u * 0.2, u * 0.26, '#ffc23a', 'center');
+    fxText(c, '+ ' + p.l, G.x + G.w / 2, y0 - k * u * 0.3 - a * u * 0.2, u * 0.26, '#ffc23a', 'center');
     k++;
   }
   /* THE SIDE FEED (batch 100): the jump, drift and air counts, place names, records, warnings and the trip-computer lines used to come up in the middle of the
      screen, over the road ahead; they now stack up on the left above the nitro pop-ups, left-aligned with the map, the first one lowest */
   {
     const x = UI.mm ? Math.max(u * 0.2, UI.mm.cx - UI.mm.r) : u * 0.3;
-    let y = G.y1 - u * 0.25 - k * u * 0.3 - u * 0.12;
+    let y = y0 - k * u * 0.3 - u * 0.12;
     for (const m of SIDE.q) {
       const px = u * 0.28 * m.k;
       c.globalAlpha = m.al;
