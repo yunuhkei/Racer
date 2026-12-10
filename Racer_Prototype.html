@@ -6146,6 +6146,9 @@ function genColors() {
   for (let j = 0; j < CN; j++) {
     const z = -half + (j + 0.5) * cs,
       gj = Math.min(N - 2, Math.max(1, Math.round((z + half) / W.T)));
+    /* (batch 125, speed) only the zones and fields this row of the map can touch (the tests below all need z inside the box plus at most 70 m) */
+    const zr = ZONES.filter(zn => z > zn.b.z0 - 71 && z < zn.b.z1 + 71),
+      fr = FIELDS.filter(fl => z > fl.b.z0 - 13 && z < fl.b.z1 + 13);
     for (let i = 0; i < CN; i++) {
       const x = -half + (i + 0.5) * cs,
         gi = Math.min(N - 2, Math.max(1, Math.round((x + half) / W.T)));
@@ -6166,7 +6169,7 @@ function genColors() {
         lerp(gr[1], dg[1], dry * (0.5 + nz2 * 0.6)),
         lerp(gr[2], dg[2], dry * (0.5 + nz2 * 0.6))
       ];
-      const forest = forestAt(x, z, h, sl, dr);
+      const forest = forestAt(x, z, h, sl, dr, zr, fr);
       if (forest) c = [0.04 + 0.02 * nz1, 0.09 + 0.03 * nz1, 0.02];
       const inCity = inBox(x, z, CITY, 10) || inBox(x, z, VALLEY, 10) || inBox(x, z, BEACH, 10) || inBox(x, z, RESORT, 10);
       if (inCity)
@@ -6178,7 +6181,7 @@ function genColors() {
               ? [0.33 + 0.03 * nz1, 0.27 + 0.03 * nz1, 0.18]
               : [0.17, 0.165, 0.155];
       if (inBox(x, z, PARK, 0)) c = [0.07 + 0.03 * nz1, 0.2 + 0.05 * nz1, 0.05];
-      for (const zn of ZONES) {
+      for (const zn of zr) {
         if (zn.shape) {
           /* a natural town: its ground fades into the land round it */ if (!inBox(x, z, zn.b, 60)) continue;
           const w = sstep(-45, 25, zn.shape.sd(x, z)) * (0.3 + 0.25 * nz2);
@@ -6187,7 +6190,7 @@ function genColors() {
           c = [zn.c[0] + 0.03 * nz1, zn.c[1] + 0.03 * nz1, zn.c[2]];
         }
       }
-      for (const fl of FIELDS)
+      for (const fl of fr)
         if (inBox(x, z, fl.b, 0)) {
           const sp = ((x * 0.06 + z * 0.025) | 0) & 1 ? fl.c[0] : fl.c[1];
           c = [sp[0] * (0.9 + 0.2 * nz1), sp[1] * (0.9 + 0.2 * nz1), sp[2]];
@@ -6217,12 +6220,12 @@ function genColors() {
     }
   }
 }
-function forestAt(x, z, h, sl, dr) {
+function forestAt(x, z, h, sl, dr, zl, fl0) {
   if (h < 7 || h > 300 || sl > 0.5 || dr < 26) return false;
   if (inBox(x, z, CITY, 80) || inBox(x, z, VALLEY, 80) || inBox(x, z, PARK, 40) || inBox(x, z, BEACH, 60) || inBox(x, z, RESORT, 60))
     return false;
-  for (const zn of ZONES) if (inZone(x, z, zn, 70)) return false;
-  for (const fl of FIELDS) if (inBox(x, z, fl.b, 12)) return false;
+  for (const zn of zl || ZONES) if (inZone(x, z, zn, 70)) return false;
+  for (const fl of fl0 || FIELDS) if (inBox(x, z, fl.b, 12)) return false;
   const f =
     fbm(x * 0.0042, z * 0.0042, 21, 3) * 1.0 +
     0.12 * sstep(-200, 900, x) * sstep(100, -900, z) +
