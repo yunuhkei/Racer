@@ -2068,6 +2068,24 @@ function tJoin(par, ix, fx, fz) {
 const JUNC = [];
 function findJunctions() {
   JUNC.length = 0;
+  /* (batch 125, speed) each road's box, grown by the widest it can be plus the shoulder: a road end outside it cannot sit on that road */
+  const BX = new Map();
+  for (const o of ROADS) {
+    let x0 = 1e9,
+      x1 = -1e9,
+      z0 = 1e9,
+      z1 = -1e9,
+      mw = 0;
+    for (let k = 0; k < o.n; k++) {
+      x0 = Math.min(x0, o.X[k]);
+      x1 = Math.max(x1, o.X[k]);
+      z0 = Math.min(z0, o.Z[k]);
+      z1 = Math.max(z1, o.Z[k]);
+      mw = Math.max(mw, o.hw * o.wk[k]);
+    }
+    const m = mw + RSH + 3;
+    BX.set(o, [x0 - m, x1 + m, z0 - m, z1 + m]);
+  }
   for (const r of ROADS) {
     if (r.closed) continue;
     for (const e of [0, 1]) {
@@ -2077,6 +2095,10 @@ function findJunctions() {
       let best = null;
       for (const o of ROADS) {
         if (o === r || (o.style == 2 && r.style != 2)) continue;
+        {
+          const b = BX.get(o);
+          if (x < b[0] || x > b[1] || z < b[2] || z > b[3]) continue;
+        }
         const c = o.closed ? o.n : o.n - 1;
         for (let k = 0; k < c; k++) {
           const j = (k + 1) % o.n,
