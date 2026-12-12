@@ -70,5 +70,11 @@ for k in range(1,41):
   if os.path.exists(f):tpl=tpl.replace('url(LS%d)'%k,"url('data:image/jpeg;base64,%s')"%base64.b64encode(open(f,'rb').read()).decode())
 assert '/*FONTS*/' in tpl
 html=tpl.replace('/*FONTS*/','\n'.join(faces)).replace('/*SRC*/',js)
+# (batch 130) the build's version (00_ver.js): a hash of the page, and version.txt beside it, so the GitHub Pages copy can tell a phone that a newer build is out
+import hashlib
+_ver=hashlib.sha1(html.encode('utf-8')).hexdigest()[:12]
+assert '__RACER_VER__' in html
+html=html.replace('__RACER_VER__',_ver)
+open(os.path.join(os.path.dirname(os.path.abspath(out)),'version.txt'),'w').write(_ver+'\n')
 open(out,'w',encoding='utf-8').write(html)
 print('wrote',os.path.normpath(out),len(html),'bytes from',len(files),'modules')
