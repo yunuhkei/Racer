@@ -2,7 +2,7 @@
 /* ===== KILL CAM: when you wreck a racer the game drops into slow motion for a moment and the camera cuts to the wreck; the takedown fills a third of the nitro tank at once ===== */
 const KC = {t: 0, c: null, cam: [0, 0, 0]};
 function killCamStart(c) {
-  if (CC.on || KC.t > 0 || TUM.on) return;
+  if (CC.on || KC.t > 0 || TUM.on || (typeof NET != 'undefined' && NET.on)) return; /* (batch 132) no kill cam online: the world must not slow down while your friend's runs on */
   const sp = Math.hypot(C.vx, C.vz) || 1,
     dx = C.vx / sp,
     dz = C.vz / sp,

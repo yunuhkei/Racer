@@ -405,6 +405,7 @@ function worldStep(dt) {
   boostTick(dt);
   slipTick(dt);
   if (TR.on && TR.nAlive) trPlayerCollide(C.shield > 0); /* (batch 124) during the respawn shield only the racers stay solid */
+  if (typeof netCollide == 'function') netCollide(C.shield > 0); /* (batch 132) your friend's car online */
   dmgConsume();
   dmgDents(dt);
   partsStep(dt);

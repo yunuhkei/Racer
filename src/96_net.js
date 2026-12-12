@@ -178,10 +178,20 @@ function netHi() {
   netTx({t: 'hi', name: netMyName(), car: d ? d.id : '', paint: p, v: typeof RACER_VER != 'undefined' ? RACER_VER : ''});
 }
 const netR2 = v => Math.round(v * 100) / 100;
+/* my car's pose in the traffic renderer's angles (61_trafficgl.js: roll, then pitch, then yaw), taken from the matrix the game draws my car with, so a tumble
+   (TUM: a free rigid body, 42_tumble.js) goes over as it is: a roll onto the roof, a flip, a spin (batch 132) */
+const _netM = new Float32Array(16);
+function netMyPose() {
+  const o = carPose(_netM, 1, 1, 0, 1);
+  return {x: o[12], y: o[13], z: o[14], a: Math.atan2(-o[8], o[10]), p: Math.asin(clamp(-o[9], -1, 1)), r: Math.atan2(o[1], o[5])}; /* (the traffic body's z axis is mine reversed: its rotation (61_trafficgl rt) mirrors z) */
+}
 function netSend() {
   if (!NET.on) return;
   if (((NET.k = (NET.k | 0) + 1) & 15) == 0) netHi();
-  netTx({t: 's', ts: Math.round(performance.now()), x: netR2(C.x), y: netR2(C.y), z: netR2(C.z), a: Math.round(C.yaw * 1000) / 1000, p: netR2(C.pitch || 0), r: netR2(C.roll || 0), v: netR2(C.speed || 0), b: C.braking ? 1 : 0});
+  const q = netMyPose(),
+    d = typeof CAR_ROSTER != 'undefined' && CAR_ROSTER[CARSEL.cur];
+  netTx({t: 's', ts: Math.round(performance.now()), x: netR2(q.x), y: netR2(q.y), z: netR2(q.z), a: Math.round(q.a * 1000) / 1000, p: Math.round(q.p * 1000) / 1000,
+    r: Math.round(q.r * 1000) / 1000, v: netR2(C.speed || 0), b: C.braking ? 1 : 0, tm: TUM.on ? 1 : 0, sh: C.shield > 0 || CC.on ? 1 : 0, m: d && d.real ? d.real.kg || 1400 : 1400});
   if (performance.now() - NET.lastRx > 12000 && NET.conn) {
     const c = NET.conn;
     netStatus('Lost the connection.');
@@ -262,49 +272,152 @@ function netMakeCar(th) {
   return {alive: true, net: 1, type: netType(th.car), col, x: old ? old.x : 0, y: old ? old.y : -999, z: old ? old.z : 0, px: 0, py: 0, pz: 0, yaw: 0, pyaw: 0,
     pitch: 0, roll: 0, v: 0, brake: 0, dn: null, dmg: 0, pf: 0, seen: 0};
 }
-/* where their car is now: 110 ms in the past on their clock, between the two updates around that moment (a short guess ahead if updates stop) */
+/* where their car is NOW (batch 132; it was drawn 110 ms in the past, which put it metres behind where it really was at speed: no good for bumping into each other).
+   Their newest update is carried forward to their present moment (their clock: now, less the smallest delay seen, plus half the round trip) with the speed and the turn
+   rate of their last two updates; the car on screen follows that target smoothly: it moves on at its own speed every frame and closes 10 % of the gap per 1/100 s, so
+   a late or early update never makes it jump (more than 8 m off, or a reset after a crash, and it is simply put there). */
+function netTarget(c) {
+  const B = NET.buf,
+    L = B[B.length - 1];
+  let P = null;
+  for (let j = B.length - 2; j >= 0; j--)
+    if (L.ts - B[j].ts >= 45) {
+      P = B[j];
+      break;
+    }
+  let vx = 0,
+    vy = 0,
+    vz = 0,
+    w = 0;
+  if (P) {
+    const dt = (L.ts - P.ts) / 1000;
+    if (Math.hypot(L.x - P.x, L.z - P.z) < 30 * Math.max(1, dt * 4)) {
+      vx = (L.x - P.x) / dt;
+      vy = (L.y - P.y) / dt;
+      vz = (L.z - P.z) / dt;
+      w = angd(L.a, P.a) / dt;
+    }
+  }
+  const T = performance.now() - NET.koff + Math.min(250, NET.rtt * 0.5),
+    e = clamp((T - L.ts) / 1000, 0, 0.35);
+  c.vx = vx;
+  c.vz = vz;
+  c.vy = vy;
+  c.om = clamp(w, -8, 8);
+  c.tx = L.x + vx * e;
+  c.ty = L.y + vy * e;
+  c.tz = L.z + vz * e;
+  c.ta = L.a + c.om * e;
+  return L;
+}
 function netPose() {
   const c = NET.car,
     B = NET.buf;
   if (!c || !B.length || NET.koff == null) return null;
-  const T = performance.now() - NET.koff - 110;
-  let i = B.length - 1;
-  while (i > 0 && B[i - 1].ts > T) i--;
-  let a, b, f;
-  if (i == 0 || B[i].ts <= T) {
-    a = B[B.length - 1];
-    b = null;
+  const now = performance.now(),
+    dt = c.lt ? Math.min(0.1, (now - c.lt) / 1000) : 0;
+  if (c.lt && dt < 0.001) return c; /* already placed this frame */
+  c.lt = now;
+  const L = netTarget(c);
+  if (!c.seen || Math.hypot(c.tx - c.x, c.tz - c.z) > 8 || Math.abs(c.ty - c.y) > 6) {
+    c.x = c.tx;
+    c.y = c.ty;
+    c.z = c.tz;
+    c.yaw = c.ta;
+    c.pitch = L.p;
+    c.roll = L.r;
   } else {
-    a = B[i - 1];
-    b = B[i];
+    const k = 1 - Math.exp(-dt * 10.5),
+      kr = 1 - Math.exp(-dt * 16);
+    c.x += c.vx * dt;
+    c.y += c.vy * dt;
+    c.z += c.vz * dt;
+    c.yaw += c.om * dt;
+    c.x += (c.tx - c.x) * k;
+    c.y += (c.ty - c.y) * k;
+    c.z += (c.tz - c.z) * k;
+    c.yaw += angd(c.ta, c.yaw) * k;
+    c.pitch += angd(L.p, c.pitch) * kr;
+    c.roll += angd(L.r, c.roll) * kr;
   }
-  if (b) {
-    f = Math.max(0, Math.min(1, (T - a.ts) / Math.max(1, b.ts - a.ts)));
-    c.x = lerp(a.x, b.x, f);
-    c.y = lerp(a.y, b.y, f);
-    c.z = lerp(a.z, b.z, f);
-    c.yaw = a.a + angd(b.a, a.a) * f;
-    c.pitch = lerp(a.p, b.p, f);
-    c.roll = lerp(a.r, b.r, f);
-    c.v = lerp(a.v, b.v, f);
-    c.brake = b.b;
-  } else {
-    const dt = Math.min(0.3, Math.max(0, (T - a.ts) / 1000));
-    c.x = a.x + Math.sin(a.a) * a.v * dt;
-    c.z = a.z - Math.cos(a.a) * a.v * dt;
-    c.y = a.y;
-    c.yaw = a.a;
-    c.pitch = a.p;
-    c.roll = a.r;
-    c.v = a.v;
-    c.brake = a.b;
-  }
+  c.v = Math.hypot(c.vx, c.vz);
+  c.brake = L.b;
+  c.tum = L.tm;
+  c.sh = L.sh;
+  c.m = L.m || 1400;
   c.px = c.x;
   c.py = c.y;
   c.pz = c.z;
   c.pyaw = c.yaw;
   c.seen = 1;
   return c;
+}
+/* (batch 132) BUMPING INTO EACH OTHER: every physics step (worldStep, 120 Hz) my car against theirs, as the traffic does it (trObb / trResolve, the same
+   crumple and grind), but only MY car is moved: their phone does the same for theirs, so each side sees the hit. Not while either of us is shielded after a reset
+   or in a crash movie. A fresh hit thuds, sparks, rocks the body and dents (impactAdd, source 3: a big one can still roll you). */
+const NBB = {x: 0, z: 0, yaw: 0, vx: 0, vz: 0, om: 0, m: 1, I: 1, hl: 1, hw: 1};
+function netCollide(shielded) {
+  const c = NET.car;
+  if (!NET.on || !c || !c.seen) return;
+  if (c.kx || c.kz) {
+    /* the shove: moves their car on my screen, fading in about half a second (netPose then eases it back to where their phone says it is) */
+    c.x += c.kx / 120;
+    c.z += c.kz / 120;
+    const f = 0.985;
+    c.kx = Math.abs(c.kx * f) < 0.05 ? 0 : c.kx * f;
+    c.kz = Math.abs(c.kz * f) < 0.05 ? 0 : c.kz * f;
+  }
+  if (shielded || c.sh || CC.on || GAME.state) return;
+  const dx = c.x - C.x,
+    dz = c.z - C.z;
+  if (dx * dx + dz * dz > 49 || Math.abs(c.y - C.y) > 2.2) return;
+  const P = TR.P,
+    T = TTYPES[c.type] || TTYPES[0];
+  trPlayerSync();
+  trBody(BA, {x: C.x, z: C.z, yaw: C.yaw, state: 1, vx: C.vx, vz: C.vz, om: C.wyaw, m: P.m, hl: P.hl, hw: P.hw});
+  trBody(NBB, {x: c.x, z: c.z, yaw: c.yaw, state: 1, vx: (c.vx || 0) + (c.kx || 0), vz: (c.vz || 0) + (c.kz || 0), om: c.om || 0, m: c.m || 1400, hl: T.hl, hw: T.hw});
+  if (!trObb(BA, NBB)) return;
+  const pvx = C.vx,
+    pvz = C.vz,
+    e = trResolve(BA, NBB, 0.12, 0.45);
+  if (!(HIT.vn > 0)) return;
+  /* their car is shoved on my screen at once (a push that fades in half a second), so it does not stand there like a wall until their phone's own answer arrives */
+  c.kx = (c.kx || 0) + clamp(NBB.vx - ((c.vx || 0) + (c.kx || 0)), -25, 25);
+  c.kz = (c.kz || 0) + clamp(NBB.vz - ((c.vz || 0) + (c.kz || 0)), -25, 25);
+  c.x = NBB.x;
+  c.z = NBB.z;
+  C.vx = BA.vx;
+  C.vz = BA.vz;
+  C.x = BA.x;
+  C.z = BA.z;
+  C.wyaw += clamp(BA.om - C.wyaw, -1.6, 1.6) * 0.55;
+  const fresh = C.t - (NET.hitT || -9) > 0.4 || NET.hitT > C.t,
+    vn = HIT.vn;
+  if (fresh) {
+    NET.hitT = C.t;
+    const ln = HIT.nx * Math.cos(C.yaw) + HIT.nz * Math.sin(C.yaw),
+      fn = HIT.nx * Math.sin(C.yaw) - HIT.nz * Math.cos(C.yaw),
+      dv = (HIT.jn || 0) / P.m;
+    C.jrv = (C.jrv || 0) + clamp(-ln * (0.45 + dv * 0.9), -4, 4);
+    C.jpv = (C.jpv || 0) + clamp(fn * (0.3 + dv * 0.6), -2.6, 2.6);
+    if (vn > 0.8) {
+      if (typeof audioBang == 'function') audioBang(0.18 + vn / 14);
+      if (typeof sparkAt == 'function' && vn > 1.5) sparkAt(HIT.cx, C.y + 0.45, HIT.cz, HIT.nx, HIT.nz, Math.min(22, 4 + Math.round(vn * 1.2)), Math.min(12, 2 + vn * 0.6));
+      C.bob = -Math.min(0.16, 0.02 + vn * 0.01);
+    }
+    impactAdd(3, vn, e, c.m || 1400, HIT.cx, HIT.cz, HIT.nx, HIT.nz);
+  } else {
+    /* rubbing side by side: sparks and a scrape every 0.1 s */
+    const slide = Math.abs((pvx - (c.vx || 0)) * -HIT.nz + (pvz - (c.vz || 0)) * HIT.nx);
+    NET.grT = (NET.grT || 0) - 1 / 120;
+    if (slide > 1.5 && NET.grT <= 0) {
+      NET.grT = 0.1;
+      if (typeof sparkAt == 'function') sparkAt(HIT.cx, C.y + 0.4, HIT.cz, HIT.nx, HIT.nz, Math.min(10, 2 + Math.round(slide * 0.5)), Math.min(9, 2 + slide * 0.3));
+      if (typeof audioBang == 'function') audioBang(0.12 + Math.min(0.25, slide / 60));
+    }
+  }
+  C.hit = Math.max(C.hit, vn);
+  C.shake = Math.min(1, C.shake + vn * 0.04);
 }
 const _netL = [];
 /* (for trPrep) the cars to draw besides the traffic */

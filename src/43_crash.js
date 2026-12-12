@@ -45,7 +45,7 @@ function crashStart(why) {
   CC.on = 1;
   CC.t = 0;
   CC.fade = 0;
-  CC.scale = 0.3;
+  CC.scale = typeof NET != 'undefined' && NET.on ? 1 : 0.3; /* (batch 132) online: no slow motion */
   CC.still = 0;
   CC.slow = 0;
   CC.endT = null;
@@ -109,7 +109,7 @@ function crashTick(dt) {
     /* it plays until the car has stopped: slow motion for the first moments, then the rest of the tumble at full speed; it ends 0.7 s after the car comes to rest
        (or starts to be righted), 12 s at most, then fades out */
     CC.t += dt / CC.scale;
-    CC.scale = CC.t < 1.4 ? 0.3 : CC.t < 2.4 ? 0.55 : 1;
+    CC.scale = typeof NET != 'undefined' && NET.on ? 1 : CC.t < 1.4 ? 0.3 : CC.t < 2.4 ? 0.55 : 1;
     const sp = Math.hypot(C.vx, C.vy || 0, C.vz),
       still = TUM.on ? TUM.rightT > 0 || (sp < 1.2 && TUM.rest > 0.2) : sp < 1.2;
     CC.still = still ? (CC.still || 0) + dt / CC.scale : 0;
