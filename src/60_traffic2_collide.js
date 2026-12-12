@@ -481,7 +481,7 @@ function trBack(B, c, E) {
       /* (batch 117) the floor is for a racer you hit from behind or the side: one whose nose points INTO you (spun round in front of you) is not driven on into
          your car (it ground against you and stopped dead: "it spins out and gets stuck to me") */
       const into = hx * HIT.nx + hz * HIT.nz > 0.3;
-      c.v = c.kind == 2 && TR.hitP && !(c.spinT > 0) && !into ? Math.max(vn, C.t - (c.hitT || -9) > 0.4 ? v0 * 0.68 : v0 - 0.025) : vn;
+      c.v = c.kind == 2 && TR.hitP && !(c.spinT > 0) && !(c.recT > 0) && !into ? Math.max(vn, C.t - (c.hitT || -9) > 0.4 ? v0 * 0.68 : v0 - 0.025) : vn;
     }
     /* a hit costs a racer 32 % of its speed */ /* the racer too: it loses the speed the hit takes */ /* a racer leaning on you does not grind to a halt either */ c.vx =
       B.vx;
@@ -766,7 +766,10 @@ function trPlayerCollide(shielded) {
         if (c.hitT > C.t) c.hitT = -9; /* (a time from before your clock was reset is no recent touch) */
         trBody(BA, {x: C.x, z: C.z, yaw: C.yaw, state: 1, vx: C.vx, vz: C.vz, om: C.wyaw, m: P.m, hl: P.hl, hw: P.hw});
         trBody(BB, c);
-        if (c.kind == 2 && c.state == 3) {
+        /* (batch 136) a racer spinning out or just getting going again after one is HELPLESS: tyres loose, nobody driving it into you. You shove it out of
+           the way like a car of its own weight (it was 60 % heavier, held its speed into you and pushed you back: "it becomes a wall") */
+        const helpless = c.kind == 2 && c.state == 3 && (c.spinT > 0 || c.recT > 0);
+        if (c.kind == 2 && c.state == 3 && !helpless) {
           BB.m *= 1.6;
           BB.I *= 1.6;
         } /* a racer is HEAVY in a fight with you: it trades blows as a car 60 % heavier */
@@ -800,7 +803,7 @@ function trPlayerCollide(shielded) {
               nose = -(HIT.nx * hf + HIT.nz * hz);
             const fresh = C.t - (c.hitT || -9) > 0.4,
               floor = fresh ? f0 * 0.55 : f0 - 0.025;
-            if (f0 > 5 && nose < 0.7 && f1 < floor) {
+            if (f0 > 5 && (nose < 0.7 || helpless) && f1 < floor) {
               const add = floor - f1;
               C.vx += hf * add;
               C.vz += hz * add;
@@ -875,12 +878,12 @@ function trPlayerCollide(shielded) {
           else if (fault && e > 5000) copTrigger(e > 70000 ? 2 : 1, 'crash'); /* crashing into a car is a crime */
           TR.hitP = 1;
           TR.hitF = fault ? 1 : 0;
-          TR.rRam = c.kind == 2 && cin > pin + 8 && cin > pin * 1.5;
+          TR.rRam = c.kind == 2 && !helpless && cin > pin + 8 && cin > pin * 1.5;
           /* A RACER THAT LEANS OR SWINGS INTO YOU PUSHES YOU: away from it by how hard it came in (a door slam moves you over most of a lane), and a car leaning on you keeps shoving you while it does */
           const nsg = (C.x - c.x) * HIT.nx + (C.z - c.z) * HIT.nz < 0 ? -1 : 1,
             pnx = HIT.nx * nsg,
             pnz = HIT.nz * nsg; /* the contact normal, turned to point from it to you (its sign is not to be trusted here) */
-          if (c.kind == 2 && c.state == 3 && !TR.rRam) {
+          if (c.kind == 2 && c.state == 3 && !TR.rRam && !helpless) {
             const rvn = c.vx * pnx + c.vz * pnz,
               pvn = C.vx * pnx + C.vz * pnz,
               fresh2 = C.t - (c.hitT || -9) > 0.4;
@@ -944,7 +947,7 @@ function trPlayerCollide(shielded) {
           if (c.kind == 2 && c.state == 3) {
             const gap = C.t - (c.hitT ?? -9);
             c.lean = gap >= 0 && gap < 0.05 ? (c.lean || 0) + gap : 0;
-            if (c.lean > 0.35 && (c.spinT > 0 || c.v < 6)) {
+            if (c.lean > (helpless ? 0.12 : 0.35) && (c.spinT > 0 || c.v < 6 || helpless)) {
               const rx = Math.cos(C.yaw),
                 rz = Math.sin(C.yaw),
                 sg = (c.x - C.x) * rx + (c.z - C.z) * rz >= 0 ? 1 : -1,

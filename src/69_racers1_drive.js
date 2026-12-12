@@ -951,6 +951,7 @@ function racerStep(c, dt) {
       c.revS = angd(Math.atan2(tx - c.x, -(tz - c.z)), c.yaw) > 0 ? -1 : 1;
       c.stk = 0.3;
     }
+    let sEnd = 0;
     if (c.spinT > 0) {
       /* (batch 133) spinning out: no steering; it slides on the way it was going while the tyres scrub the speed off (6 to 12 m/s2, more the more it is
          sideways) and it ends nearly at rest: only the part of what speed is left that points along its nose carries on (it used to stop turning half way
@@ -965,6 +966,9 @@ function racerStep(c, dt) {
         c.sdir = null;
         c.ks *= 0.3;
         c.recT = 1.4; /* and it gets going again gently: half its pull for 1.4 s */
+        sEnd = 1; /* (batch 136) and the speed it is left with is kept this step: the drive below worked from the speed before (v), so a spin that ended
+           while it was still sliding fast (a touch from you took the spin out of it) handed it all that speed back along its nose, and a car turned round
+           drove its nose into you at 30 mph and more: "it becomes a wall" */
       }
     }
     if (c.recT > 0) c.recT -= dt;
@@ -987,7 +991,7 @@ function racerStep(c, dt) {
         (c.recT > 0 ? 0.5 : 1) *
         ((EV.run && EV.run.ps != null ? EV.run.ps - R.s : 0) > 25 ? [1, 1.15, 1.3][typeof DIFF != 'undefined' ? DIFF.lv : 1] : 1),
       a = vt < v ? Math.max(-(sk.brk || 11), (vt - v) * 5) : Math.min(accNow, (vt - v) * 1.6);
-    /* it brakes as hard as its plan counts on */ if (!(c.spinT > 0) && !c.air)
+    /* it brakes as hard as its plan counts on */ if (!(c.spinT > 0) && !sEnd && !c.air)
       c.v = Math.max(
         0,
         Math.min(Math.max(vLim * (1 + 0.06 * (c.slip || 0)), R.capV || 0, v - 7 * dt), v + a * dt)

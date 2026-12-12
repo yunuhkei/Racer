@@ -382,7 +382,7 @@ function fxText(c, t, x, y, px, col, al, glow) {
 /* (batch 130) UPDATES ON THE WEB LINK: on GitHub Pages a phone (above all a home-screen app) keeps an old copy of the page. build.py stamps each build with a version
    (RACER_VER) and writes version.txt beside the page; on github.io the page asks for version.txt (never cached) and, if a newer build is out, reloads itself at
    ?v=<version>, a new address the phone has never cached. Only in the first 20 s (never in the middle of a drive), and never twice for the same version. */
-const RACER_VER = 'fde7a9ddb525';
+const RACER_VER = 'b38c970c8823';
 (function () {
   try {
     if (!/github\.io$/.test(location.hostname) || typeof fetch != 'function') return;
@@ -25112,7 +25112,7 @@ function trBack(B, c, E) {
       /* (batch 117) the floor is for a racer you hit from behind or the side: one whose nose points INTO you (spun round in front of you) is not driven on into
          your car (it ground against you and stopped dead: "it spins out and gets stuck to me") */
       const into = hx * HIT.nx + hz * HIT.nz > 0.3;
-      c.v = c.kind == 2 && TR.hitP && !(c.spinT > 0) && !into ? Math.max(vn, C.t - (c.hitT || -9) > 0.4 ? v0 * 0.68 : v0 - 0.025) : vn;
+      c.v = c.kind == 2 && TR.hitP && !(c.spinT > 0) && !(c.recT > 0) && !into ? Math.max(vn, C.t - (c.hitT || -9) > 0.4 ? v0 * 0.68 : v0 - 0.025) : vn;
     }
     /* a hit costs a racer 32 % of its speed */ /* the racer too: it loses the speed the hit takes */ /* a racer leaning on you does not grind to a halt either */ c.vx =
       B.vx;
@@ -25397,7 +25397,10 @@ function trPlayerCollide(shielded) {
         if (c.hitT > C.t) c.hitT = -9; /* (a time from before your clock was reset is no recent touch) */
         trBody(BA, {x: C.x, z: C.z, yaw: C.yaw, state: 1, vx: C.vx, vz: C.vz, om: C.wyaw, m: P.m, hl: P.hl, hw: P.hw});
         trBody(BB, c);
-        if (c.kind == 2 && c.state == 3) {
+        /* (batch 136) a racer spinning out or just getting going again after one is HELPLESS: tyres loose, nobody driving it into you. You shove it out of
+           the way like a car of its own weight (it was 60 % heavier, held its speed into you and pushed you back: "it becomes a wall") */
+        const helpless = c.kind == 2 && c.state == 3 && (c.spinT > 0 || c.recT > 0);
+        if (c.kind == 2 && c.state == 3 && !helpless) {
           BB.m *= 1.6;
           BB.I *= 1.6;
         } /* a racer is HEAVY in a fight with you: it trades blows as a car 60 % heavier */
@@ -25431,7 +25434,7 @@ function trPlayerCollide(shielded) {
               nose = -(HIT.nx * hf + HIT.nz * hz);
             const fresh = C.t - (c.hitT || -9) > 0.4,
               floor = fresh ? f0 * 0.55 : f0 - 0.025;
-            if (f0 > 5 && nose < 0.7 && f1 < floor) {
+            if (f0 > 5 && (nose < 0.7 || helpless) && f1 < floor) {
               const add = floor - f1;
               C.vx += hf * add;
               C.vz += hz * add;
@@ -25506,12 +25509,12 @@ function trPlayerCollide(shielded) {
           else if (fault && e > 5000) copTrigger(e > 70000 ? 2 : 1, 'crash'); /* crashing into a car is a crime */
           TR.hitP = 1;
           TR.hitF = fault ? 1 : 0;
-          TR.rRam = c.kind == 2 && cin > pin + 8 && cin > pin * 1.5;
+          TR.rRam = c.kind == 2 && !helpless && cin > pin + 8 && cin > pin * 1.5;
           /* A RACER THAT LEANS OR SWINGS INTO YOU PUSHES YOU: away from it by how hard it came in (a door slam moves you over most of a lane), and a car leaning on you keeps shoving you while it does */
           const nsg = (C.x - c.x) * HIT.nx + (C.z - c.z) * HIT.nz < 0 ? -1 : 1,
             pnx = HIT.nx * nsg,
             pnz = HIT.nz * nsg; /* the contact normal, turned to point from it to you (its sign is not to be trusted here) */
-          if (c.kind == 2 && c.state == 3 && !TR.rRam) {
+          if (c.kind == 2 && c.state == 3 && !TR.rRam && !helpless) {
             const rvn = c.vx * pnx + c.vz * pnz,
               pvn = C.vx * pnx + C.vz * pnz,
               fresh2 = C.t - (c.hitT || -9) > 0.4;
@@ -25575,7 +25578,7 @@ function trPlayerCollide(shielded) {
           if (c.kind == 2 && c.state == 3) {
             const gap = C.t - (c.hitT ?? -9);
             c.lean = gap >= 0 && gap < 0.05 ? (c.lean || 0) + gap : 0;
-            if (c.lean > 0.35 && (c.spinT > 0 || c.v < 6)) {
+            if (c.lean > (helpless ? 0.12 : 0.35) && (c.spinT > 0 || c.v < 6 || helpless)) {
               const rx = Math.cos(C.yaw),
                 rz = Math.sin(C.yaw),
                 sg = (c.x - C.x) * rx + (c.z - C.z) * rz >= 0 ? 1 : -1,
@@ -34852,6 +34855,7 @@ function racerStep(c, dt) {
       c.revS = angd(Math.atan2(tx - c.x, -(tz - c.z)), c.yaw) > 0 ? -1 : 1;
       c.stk = 0.3;
     }
+    let sEnd = 0;
     if (c.spinT > 0) {
       /* (batch 133) spinning out: no steering; it slides on the way it was going while the tyres scrub the speed off (6 to 12 m/s2, more the more it is
          sideways) and it ends nearly at rest: only the part of what speed is left that points along its nose carries on (it used to stop turning half way
@@ -34866,6 +34870,9 @@ function racerStep(c, dt) {
         c.sdir = null;
         c.ks *= 0.3;
         c.recT = 1.4; /* and it gets going again gently: half its pull for 1.4 s */
+        sEnd = 1; /* (batch 136) and the speed it is left with is kept this step: the drive below worked from the speed before (v), so a spin that ended
+           while it was still sliding fast (a touch from you took the spin out of it) handed it all that speed back along its nose, and a car turned round
+           drove its nose into you at 30 mph and more: "it becomes a wall" */
       }
     }
     if (c.recT > 0) c.recT -= dt;
@@ -34888,7 +34895,7 @@ function racerStep(c, dt) {
         (c.recT > 0 ? 0.5 : 1) *
         ((EV.run && EV.run.ps != null ? EV.run.ps - R.s : 0) > 25 ? [1, 1.15, 1.3][typeof DIFF != 'undefined' ? DIFF.lv : 1] : 1),
       a = vt < v ? Math.max(-(sk.brk || 11), (vt - v) * 5) : Math.min(accNow, (vt - v) * 1.6);
-    /* it brakes as hard as its plan counts on */ if (!(c.spinT > 0) && !c.air)
+    /* it brakes as hard as its plan counts on */ if (!(c.spinT > 0) && !sEnd && !c.air)
       c.v = Math.max(
         0,
         Math.min(Math.max(vLim * (1 + 0.06 * (c.slip || 0)), R.capV || 0, v - 7 * dt), v + a * dt)
