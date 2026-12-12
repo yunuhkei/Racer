@@ -1,7 +1,7 @@
 'use strict';
-/* ===== (batch 109) THE OWNER'S SAVE, carried over to this page =====
+/* ===== (batch 109) THE OWNER'S SAVE, carried over to this page (also the GitHub Pages copy, batch 128) =====
    The owner's progress lived in the cloud save of the old artifact page, which this page cannot read (each page has its own database). Their exported save
-   (assets/save/save0.json: every racer.* key, saved 2026-12-07 19:13 UTC: story chapter 4, four cars, $92,245, garages, upgrades, event records, tokens) is embedded by build.py
+   (assets/save/save0.json: every racer.* key; batch 128 refreshed it from the cloud save of 2026-12-11 20:48 UTC: story chapter 4 step 3, four cars, $36,669, garages, upgrades, event records, tokens) is embedded by build.py
    and written into browser storage ONCE, the first time the game opens in a browser, before anything reads the save. 'racer.save0' marks it done, so later progress is never
    overwritten. The tests (window.__testK1 / __noAudio) and ?nosave0=1 skip it. */
 const SAVE0 = {
