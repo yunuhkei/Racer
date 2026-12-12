@@ -382,7 +382,7 @@ function fxText(c, t, x, y, px, col, al, glow) {
 /* (batch 130) UPDATES ON THE WEB LINK: on GitHub Pages a phone (above all a home-screen app) keeps an old copy of the page. build.py stamps each build with a version
    (RACER_VER) and writes version.txt beside the page; on github.io the page asks for version.txt (never cached) and, if a newer build is out, reloads itself at
    ?v=<version>, a new address the phone has never cached. Only in the first 20 s (never in the middle of a drive), and never twice for the same version. */
-const RACER_VER = '05c513f98886';
+const RACER_VER = '4625262bb69f';
 (function () {
   try {
     if (!/github\.io$/.test(location.hostname) || typeof fetch != 'function') return;
@@ -14473,6 +14473,10 @@ function carStep(dt) {
     IN.nitro = 0;
     IN.hand = 0;
   } /* map open: off the gas, brakes on, never into reverse */
+  if (C.spinM && C.spinT > 0) {
+    thr = 0;
+    IN.nitro = 0;
+  } /* (batch 133) spun out: no drive to the wheels until it has stopped spinning */
   /* nitro is a latch: one tap starts it, it runs until the tank is empty (or you brake / tap again), and it pushes even if you are not on the gas */
   if (IN.nitro && (C.nos <= 0.015 || brk > 0 || (EV.run && EV.run.t < 0))) IN.nitro = 0; /* never during an event countdown */
   const nitroOn = IN.nitro ? 1 : 0;
@@ -14553,6 +14557,7 @@ function carStep(dt) {
       : 0; /* a tap keeps the slide going for a moment after the finger lifts */
   if (Math.abs(steer) > 0.3) C.lastSteer = Math.sign(steer);
   if (C.spinT > 0) C.spinT -= dt; /* spun out by a hit: the tyres let go for a moment */
+  if (!(C.spinT > 0)) C.spinM = 0;
   {
     const dT = hand || C.spinT > 0 ? 1 : 0.75 * sl;
     C.drift += (dT - C.drift) * Math.min(1, dt * (dT > C.drift ? 14 : lerp(9, HND.driftRelease, Math.min(1, C.slip * 4))));
@@ -14560,7 +14565,23 @@ function carStep(dt) {
   const dr = C.drift;
   let beta = 0,
     sK = 0;
-  if (gr) {
+  if (gr && C.spinM && C.spinT > 0) {
+    /* (batch 133) A SPIN-OUT: the car keeps turning (its spin is not pulled back to what the stick asks, as a grip or drift slide is) and keeps sliding the way it
+       was going while the tyres scrub the speed off, harder the more it is sideways (6.5 to 13 m/s2, the brake adds more). The spin fades slowly while it slides
+       and quickly once it is nearly stopped, so a hard hit turns it right round, once or more, and it ends almost at rest wherever it is facing: no stop half way
+       round and no launch off in that direction. It ends below 7 mph, under 30 degrees a second of spin, or after 4 s. */
+    const sp0 = Math.hypot(f, s),
+      sb = sp0 > 0.1 ? Math.abs(s) / sp0 : 0,
+      D = (6.5 + 6.5 * sb + 9 * brk) * (0.75 + 0.25 * surf),
+      kk = sp0 > 0.01 ? Math.max(0, 1 - (D * dt) / sp0) : 0;
+    f *= kk;
+    s *= kk;
+    C.wyaw *= Math.exp(-dt * (0.42 + 2.4 * (1 - Math.min(1, sp0 / 9))));
+    C.laneOn = 0;
+    rpF = 0;
+    if (sp0 < 3 || Math.abs(C.wyaw) < 0.5) C.spinT = 0;
+    if (!(C.spinT > 0)) C.spinM = 0;
+  } else if (gr) {
     /* the most sideways acceleration the tyres give: a little aero grip at speed, much less on grass */
     /* burst tyres (spike strips, batch 3): grip halved for 3 s, back over the next second. The one deliberate case of damage changing how the car drives. */
     const flatK =
@@ -25132,17 +25153,19 @@ function trBack(B, c, E) {
           along = (HIT.cx - c.x) * hf + (HIT.cz - c.z) * hz;
         const latn = Math.abs(HIT.nx * Math.cos(c.yaw) + HIT.nz * Math.sin(c.yaw));
         if (along < -0.15 && latn > 0.4 && ((TR.pin || 0) > 4 || Math.abs(kl) > 5) && !(c.spinT > 0)) {
-          c.spinT = 1 + Math.min(0.8, ((TR.pin || 0) + Math.abs(kl)) * 0.03);
+          c.spinT = 4; /* (batch 133) it now ends when the car has nearly stopped or stopped spinning (69_racers1_drive.js) */
           /* a real PIT: a nudge on its back corner at 9 mph or a push sideways there is enough to spin it */ c.sdir = Math.atan2(
             B.vx,
             -B.vz
           );
-          c.ks = (B.om >= 0 ? 1 : -1) * Math.min(4.5, 2.4 + ((TR.pin || 0) + Math.abs(kl)) * 0.08);
+          c.ks = (B.om >= 0 ? 1 : -1) * Math.min(6, 3.2 + ((TR.pin || 0) + Math.abs(kl)) * 0.1); /* (batch 133) enough to go right round */
         }
       }
       /* (batch 117) A SPINNING RACER SLIDES ON WITH ALL ITS MOMENTUM: its speed is the whole speed after the hit, along the way it is now going (it was cut to the
          part along its nose, near nothing once it had turned sideways, so a car you spun at low speed stopped dead against you and you pushed it along) */
-      if (TR.hitP && c.spinT > 0) {
+      if (c.spinT > 0) {
+        /* (batch 133) whoever bumps it: a spinning car is sliding sideways, so the speed along its nose is near nothing (a touch from a rival or the
+           traffic stopped it dead in the middle of its spin: "it gets stuck") */
         const vv = Math.hypot(B.vx, B.vz);
         if (vv > 0.5) {
           c.sdir = Math.atan2(B.vx, -B.vz);
@@ -25535,7 +25558,7 @@ function trPlayerCollide(shielded) {
               Math.abs(lat2) > 0.6 &&
               cin > 12
             )
-              C.spinT = 0.45 + 0.25 * k;
+              (C.spinT = 4), (C.spinM = 1); /* (batch 133) a real spin-out (40_car.js): it ends when the car has nearly stopped or stopped spinning */
           }
           /* only a real PIT (a side-on hit at your back corner), and only briefly: a straight shove from behind just pushes you on */ trBack(
             BB,
@@ -34827,14 +34850,22 @@ function racerStep(c, dt) {
       c.stk = 0.3;
     }
     if (c.spinT > 0) {
+      /* (batch 133) spinning out: no steering; it slides on the way it was going while the tyres scrub the speed off (6 to 12 m/s2, more the more it is
+         sideways) and it ends nearly at rest: only the part of what speed is left that points along its nose carries on (it used to stop turning half way
+         round and drive off at speed in whatever direction it then faced) */
       c.spinT -= dt;
-      c.v *= Math.exp(-dt * 0.75);
+      const sl = c.sdir != null ? Math.abs(Math.sin(angd(c.yaw, c.sdir))) : 1;
+      c.v = Math.max(0, c.v - dt * (6 + 6 * sl));
       c.ks = c.ks || 0;
+      if (c.v < 2.5 || Math.abs(c.ks) < 0.45) c.spinT = Math.min(c.spinT, 0);
       if (c.spinT <= 0) {
-        c.yaw = c.yaw;
+        c.v = Math.max(0, c.v * (c.sdir != null ? Math.cos(angd(c.yaw, c.sdir)) : 1));
+        c.sdir = null;
         c.ks *= 0.3;
+        c.recT = 1.4; /* and it gets going again gently: half its pull for 1.4 s */
       }
-    } /* spinning out: no steering, it slides on and loses speed */
+    }
+    if (c.recT > 0) c.recT -= dt;
     const err = angd(Math.atan2(tx - c.x, -(tz - c.z)), c.yaw),
       maxYr = Math.min(2.4, (racerA(sk, v) * 1.2) / Math.max(v, 4)),
       yr = c.spinT > 0 || c.air ? 0 : Math.max(-maxYr, Math.min(maxYr, err * 3)) * (c.loose > 0 ? Math.max(0.2, 1 - c.loose * 0.9) : 1);
@@ -34851,6 +34882,7 @@ function racerStep(c, dt) {
         sk.acc *
         (1 - 0.8 * Math.pow(Math.min(1, v / vCapA), 1.6)) *
         (R.nzT > 0 ? 1.9 : 1) *
+        (c.recT > 0 ? 0.5 : 1) *
         ((EV.run && EV.run.ps != null ? EV.run.ps - R.s : 0) > 25 ? [1, 1.15, 1.3][typeof DIFF != 'undefined' ? DIFF.lv : 1] : 1),
       a = vt < v ? Math.max(-(sk.brk || 11), (vt - v) * 5) : Math.min(accNow, (vt - v) * 1.6);
     /* it brakes as hard as its plan counts on */ if (!(c.spinT > 0) && !c.air)
@@ -34862,7 +34894,7 @@ function racerStep(c, dt) {
     if (c.v < 1.5) c.stk += dt;
     else if (c.stk > 0) c.stk = Math.max(0, c.stk - dt * 0.5);
   }
-  const mvy = c.spinT > 0 && c.sdir != null ? c.sdir + angd(c.yaw, c.sdir) * Math.max(0, 1 - c.spinT / 0.45) : c.yaw,
+  const mvy = c.spinT > 0 && c.sdir != null ? c.sdir : c.yaw,
     sy = Math.sin(mvy),
     cy = Math.cos(mvy);
   c.vx = sy * c.v;
@@ -34882,7 +34914,7 @@ function racerStep(c, dt) {
   }
   if (c.ks) {
     c.yaw += c.ks * dt;
-    c.ks *= Math.exp(-dt * (c.spinT > 0 ? 0.8 : c.loose > 0 ? 1.6 : 4));
+    c.ks *= Math.exp(-dt * (c.spinT > 0 ? 0.42 + 2.2 * (1 - Math.min(1, c.v / 8)) : c.loose > 0 ? 1.6 : 4));
     if (Math.abs(c.ks) < 0.02) c.ks = 0;
   }
   /* the sideways slide is scrubbed off by the tyres (a steady ~0.7 g while they are loose), so a shove carries it several metres across: off the road if you push it there */ if (

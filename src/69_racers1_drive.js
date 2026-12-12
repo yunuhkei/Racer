@@ -952,14 +952,22 @@ function racerStep(c, dt) {
       c.stk = 0.3;
     }
     if (c.spinT > 0) {
+      /* (batch 133) spinning out: no steering; it slides on the way it was going while the tyres scrub the speed off (6 to 12 m/s2, more the more it is
+         sideways) and it ends nearly at rest: only the part of what speed is left that points along its nose carries on (it used to stop turning half way
+         round and drive off at speed in whatever direction it then faced) */
       c.spinT -= dt;
-      c.v *= Math.exp(-dt * 0.75);
+      const sl = c.sdir != null ? Math.abs(Math.sin(angd(c.yaw, c.sdir))) : 1;
+      c.v = Math.max(0, c.v - dt * (6 + 6 * sl));
       c.ks = c.ks || 0;
+      if (c.v < 2.5 || Math.abs(c.ks) < 0.45) c.spinT = Math.min(c.spinT, 0);
       if (c.spinT <= 0) {
-        c.yaw = c.yaw;
+        c.v = Math.max(0, c.v * (c.sdir != null ? Math.cos(angd(c.yaw, c.sdir)) : 1));
+        c.sdir = null;
         c.ks *= 0.3;
+        c.recT = 1.4; /* and it gets going again gently: half its pull for 1.4 s */
       }
-    } /* spinning out: no steering, it slides on and loses speed */
+    }
+    if (c.recT > 0) c.recT -= dt;
     const err = angd(Math.atan2(tx - c.x, -(tz - c.z)), c.yaw),
       maxYr = Math.min(2.4, (racerA(sk, v) * 1.2) / Math.max(v, 4)),
       yr = c.spinT > 0 || c.air ? 0 : Math.max(-maxYr, Math.min(maxYr, err * 3)) * (c.loose > 0 ? Math.max(0.2, 1 - c.loose * 0.9) : 1);
@@ -976,6 +984,7 @@ function racerStep(c, dt) {
         sk.acc *
         (1 - 0.8 * Math.pow(Math.min(1, v / vCapA), 1.6)) *
         (R.nzT > 0 ? 1.9 : 1) *
+        (c.recT > 0 ? 0.5 : 1) *
         ((EV.run && EV.run.ps != null ? EV.run.ps - R.s : 0) > 25 ? [1, 1.15, 1.3][typeof DIFF != 'undefined' ? DIFF.lv : 1] : 1),
       a = vt < v ? Math.max(-(sk.brk || 11), (vt - v) * 5) : Math.min(accNow, (vt - v) * 1.6);
     /* it brakes as hard as its plan counts on */ if (!(c.spinT > 0) && !c.air)
@@ -987,7 +996,7 @@ function racerStep(c, dt) {
     if (c.v < 1.5) c.stk += dt;
     else if (c.stk > 0) c.stk = Math.max(0, c.stk - dt * 0.5);
   }
-  const mvy = c.spinT > 0 && c.sdir != null ? c.sdir + angd(c.yaw, c.sdir) * Math.max(0, 1 - c.spinT / 0.45) : c.yaw,
+  const mvy = c.spinT > 0 && c.sdir != null ? c.sdir : c.yaw,
     sy = Math.sin(mvy),
     cy = Math.cos(mvy);
   c.vx = sy * c.v;
@@ -1007,7 +1016,7 @@ function racerStep(c, dt) {
   }
   if (c.ks) {
     c.yaw += c.ks * dt;
-    c.ks *= Math.exp(-dt * (c.spinT > 0 ? 0.8 : c.loose > 0 ? 1.6 : 4));
+    c.ks *= Math.exp(-dt * (c.spinT > 0 ? 0.42 + 2.2 * (1 - Math.min(1, c.v / 8)) : c.loose > 0 ? 1.6 : 4));
     if (Math.abs(c.ks) < 0.02) c.ks = 0;
   }
   /* the sideways slide is scrubbed off by the tyres (a steady ~0.7 g while they are loose), so a shove carries it several metres across: off the road if you push it there */ if (

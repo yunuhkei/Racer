@@ -606,6 +606,10 @@ function carStep(dt) {
     IN.nitro = 0;
     IN.hand = 0;
   } /* map open: off the gas, brakes on, never into reverse */
+  if (C.spinM && C.spinT > 0) {
+    thr = 0;
+    IN.nitro = 0;
+  } /* (batch 133) spun out: no drive to the wheels until it has stopped spinning */
   /* nitro is a latch: one tap starts it, it runs until the tank is empty (or you brake / tap again), and it pushes even if you are not on the gas */
   if (IN.nitro && (C.nos <= 0.015 || brk > 0 || (EV.run && EV.run.t < 0))) IN.nitro = 0; /* never during an event countdown */
   const nitroOn = IN.nitro ? 1 : 0;
@@ -686,6 +690,7 @@ function carStep(dt) {
       : 0; /* a tap keeps the slide going for a moment after the finger lifts */
   if (Math.abs(steer) > 0.3) C.lastSteer = Math.sign(steer);
   if (C.spinT > 0) C.spinT -= dt; /* spun out by a hit: the tyres let go for a moment */
+  if (!(C.spinT > 0)) C.spinM = 0;
   {
     const dT = hand || C.spinT > 0 ? 1 : 0.75 * sl;
     C.drift += (dT - C.drift) * Math.min(1, dt * (dT > C.drift ? 14 : lerp(9, HND.driftRelease, Math.min(1, C.slip * 4))));
@@ -693,7 +698,23 @@ function carStep(dt) {
   const dr = C.drift;
   let beta = 0,
     sK = 0;
-  if (gr) {
+  if (gr && C.spinM && C.spinT > 0) {
+    /* (batch 133) A SPIN-OUT: the car keeps turning (its spin is not pulled back to what the stick asks, as a grip or drift slide is) and keeps sliding the way it
+       was going while the tyres scrub the speed off, harder the more it is sideways (6.5 to 13 m/s2, the brake adds more). The spin fades slowly while it slides
+       and quickly once it is nearly stopped, so a hard hit turns it right round, once or more, and it ends almost at rest wherever it is facing: no stop half way
+       round and no launch off in that direction. It ends below 7 mph, under 30 degrees a second of spin, or after 4 s. */
+    const sp0 = Math.hypot(f, s),
+      sb = sp0 > 0.1 ? Math.abs(s) / sp0 : 0,
+      D = (6.5 + 6.5 * sb + 9 * brk) * (0.75 + 0.25 * surf),
+      kk = sp0 > 0.01 ? Math.max(0, 1 - (D * dt) / sp0) : 0;
+    f *= kk;
+    s *= kk;
+    C.wyaw *= Math.exp(-dt * (0.42 + 2.4 * (1 - Math.min(1, sp0 / 9))));
+    C.laneOn = 0;
+    rpF = 0;
+    if (sp0 < 3 || Math.abs(C.wyaw) < 0.5) C.spinT = 0;
+    if (!(C.spinT > 0)) C.spinM = 0;
+  } else if (gr) {
     /* the most sideways acceleration the tyres give: a little aero grip at speed, much less on grass */
     /* burst tyres (spike strips, batch 3): grip halved for 3 s, back over the next second. The one deliberate case of damage changing how the car drives. */
     const flatK =

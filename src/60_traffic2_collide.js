@@ -525,17 +525,19 @@ function trBack(B, c, E) {
           along = (HIT.cx - c.x) * hf + (HIT.cz - c.z) * hz;
         const latn = Math.abs(HIT.nx * Math.cos(c.yaw) + HIT.nz * Math.sin(c.yaw));
         if (along < -0.15 && latn > 0.4 && ((TR.pin || 0) > 4 || Math.abs(kl) > 5) && !(c.spinT > 0)) {
-          c.spinT = 1 + Math.min(0.8, ((TR.pin || 0) + Math.abs(kl)) * 0.03);
+          c.spinT = 4; /* (batch 133) it now ends when the car has nearly stopped or stopped spinning (69_racers1_drive.js) */
           /* a real PIT: a nudge on its back corner at 9 mph or a push sideways there is enough to spin it */ c.sdir = Math.atan2(
             B.vx,
             -B.vz
           );
-          c.ks = (B.om >= 0 ? 1 : -1) * Math.min(4.5, 2.4 + ((TR.pin || 0) + Math.abs(kl)) * 0.08);
+          c.ks = (B.om >= 0 ? 1 : -1) * Math.min(6, 3.2 + ((TR.pin || 0) + Math.abs(kl)) * 0.1); /* (batch 133) enough to go right round */
         }
       }
       /* (batch 117) A SPINNING RACER SLIDES ON WITH ALL ITS MOMENTUM: its speed is the whole speed after the hit, along the way it is now going (it was cut to the
          part along its nose, near nothing once it had turned sideways, so a car you spun at low speed stopped dead against you and you pushed it along) */
-      if (TR.hitP && c.spinT > 0) {
+      if (c.spinT > 0) {
+        /* (batch 133) whoever bumps it: a spinning car is sliding sideways, so the speed along its nose is near nothing (a touch from a rival or the
+           traffic stopped it dead in the middle of its spin: "it gets stuck") */
         const vv = Math.hypot(B.vx, B.vz);
         if (vv > 0.5) {
           c.sdir = Math.atan2(B.vx, -B.vz);
@@ -928,7 +930,7 @@ function trPlayerCollide(shielded) {
               Math.abs(lat2) > 0.6 &&
               cin > 12
             )
-              C.spinT = 0.45 + 0.25 * k;
+              (C.spinT = 4), (C.spinM = 1); /* (batch 133) a real spin-out (40_car.js): it ends when the car has nearly stopped or stopped spinning */
           }
           /* only a real PIT (a side-on hit at your back corner), and only briefly: a straight shove from behind just pushes you on */ trBack(
             BB,
