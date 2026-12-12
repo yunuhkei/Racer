@@ -888,7 +888,7 @@ function audioStart() {
       return s;
     };
     const master = x.createGain();
-    master.gain.value = 0.5;
+    master.gain.value = typeof SND != 'undefined' && !SND.on ? 0 : 0.5; /* (batch 129) the SOUND switch */
     /* (batch 114) the mix goes through a compressor (loud crashes punch through without clipping, the quiet things stay audible) */
     try {
       const comp = x.createDynamicsCompressor();

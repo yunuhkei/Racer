@@ -749,6 +749,19 @@ function musPlay(mood) {
     if (MUS.on) MUS.el.play().catch(() => {});
   });
 }
+/* (batch 129) SOUND: every sound effect (engine, crashes, sirens, the interface) goes through AU.master, so the SOUND switch turns that to 0; the music has its own
+   gain (MUS.g) and switch. Both switches are in the pause console. Saved ('racer.sound'). */
+const SND = {on: true};
+try {
+  SND.on = localStorage.getItem('racer.sound') != 'off';
+} catch (e) {}
+function sndSet(v) {
+  SND.on = !!v;
+  try {
+    localStorage.setItem('racer.sound', SND.on ? 'on' : 'off');
+  } catch (e) {}
+  if (AU.master && AU.ctx) AU.master.gain.setTargetAtTime(SND.on ? 0.5 : 0, AU.ctx.currentTime, 0.03);
+}
 function musNext() {
   musPlay(MUS.mood || musMood());
 }

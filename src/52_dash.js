@@ -561,19 +561,20 @@ function pauseLayout(W_, H_, u) {
   const dr = Math.min(L.left.h * 0.36, u * 1.05);
   add('drive', L.left.x, L.left.y + u * 0.05, dr * 2, dr * 2, () => pauseClose(), {round: dr});
   const rx0 = L.left.x + dr * 2 + u * 0.2,
-    RK = ['fps', 'assist', 'lane', 'arrows', 'units', 'diff'].concat(['music']),
+    RK = ['fps', 'assist', 'lane', 'arrows', 'units', 'diff'].concat(['sound', 'music']),
     rw = (L.left.x + L.left.w - rx0) / RK.length;
   RK.forEach((id, i) =>
     add(
       id,
-      rx0 + i * rw + rw / 2 - u * 0.27,
+      rx0 + i * rw + rw / 2 - Math.min(u * 0.54, rw * 0.88) / 2,
       L.left.y + u * 0.1,
-      u * 0.54,
+      Math.min(u * 0.54, rw * 0.88) /* (batch 129) eight switches: narrower on small phones so they never overlap */,
       u * 0.86,
       () => {
         if (id == 'fps') UI.showStats = !UI.showStats;
         else if (id == 'diff') diffSet(DIFF.lv + 1);
         else if (id == 'music') musSet(!MUS.on);
+        else if (id == 'sound') sndSet(!SND.on);
         else if (id == 'units') unitsSet(!UNITS.imp);
         else if (id == 'lane') laneSet((IN.laneLv + 1) % 4);
         else if (id == 'arrows') arrowsSet(!IN.arrows);
@@ -731,6 +732,8 @@ function pauseDraw(c, W_, H_, u) {
             ? DIFF.lv > 0
             : b.id == 'music'
               ? MUS.on
+              : b.id == 'sound'
+                ? SND.on
               : b.id == 'units'
                 ? UNITS.imp
                 : b.id == 'lane'
@@ -770,6 +773,8 @@ function pauseDraw(c, W_, H_, u) {
             ? DIFF.N[DIFF.lv]
             : b.id == 'music'
               ? 'MUSIC'
+              : b.id == 'sound'
+                ? 'SOUND'
               : b.id == 'units'
                 ? UNITS.imp
                   ? 'MPH'
