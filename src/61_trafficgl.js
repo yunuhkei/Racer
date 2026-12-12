@@ -1,6 +1,6 @@
 'use strict';
 /* ===== traffic rendering: four low-poly body types built in code (about 200 triangles each), drawn instanced (one draw per type; if the GPU has no instancing, one draw per car) ===== */
-const TRM = {ready: false, types: [], pal: null, mat: null, inst: null, ibuf: null, off: null, cnt: null, vis: new Int16Array(TRN), nv: 0};
+const TRM = {ready: false, types: [], pal: null, mat: null, inst: null, ibuf: null, off: null, cnt: null, vis: new Int16Array(TRN + 4), nv: 0}; /* (+4: friends' cars online, 96_net.js) */
 /* body sections along the car, front to back: [z, bottom y, shoulder y, roof y, half width at the shoulder, half width at the roof]; side glass only where the middle of a pair lies in [gz0,gz1] */
 const TRSHAPE = [
   {
@@ -831,7 +831,7 @@ function trGLInit() {
     TRM.far.push(f == null || f < 0 ? i : f);
     TRM.types.push(f == null || f < 0 ? upload(trFarOf(i)) : {n: 0});
   }
-  TRM.inst = new Float32Array(TRN * 20);
+  TRM.inst = new Float32Array((TRN + 4) * 20);
   TRM.ibuf = mkBuf(gl.ARRAY_BUFFER, TRM.inst.byteLength, gl.DYNAMIC_DRAW);
   TRM.cnt = new Int16Array(NT * 2);
   TRM.off = new Int16Array(NT * 2);
@@ -889,7 +889,9 @@ function trShadows(quad) {
 /* collect the visible cars into the instance buffer (once per frame; the colour pass and the shadow pass both draw from it). 16 floats per car: x y z yaw | pitch roll colour flags | dent 1 | dent 2 */
 function trPrep() {
   TRM.nv = 0;
-  if (!TR.on || !TRM.ready || !TR.nAlive) return 0;
+  const nx = typeof netCars == 'function' ? netCars() : null,
+    nn = nx ? Math.min(4, nx.length) : 0; /* (batch 131) a friend's car online is drawn with the traffic */
+  if (!TRM.ready || ((!TR.on || !TR.nAlive) && !nn)) return 0;
   const gl = G.gl,
     a = R.alpha,
     I = TRM.inst,
@@ -900,8 +902,8 @@ function trPrep() {
     lod2 = Math.pow(GFX.cur.name == 'Low' ? 30 : 46, 2);
   cnt.fill(0);
   let nv = 0;
-  for (let i = 0; i < TRN; i++) {
-    const c = cars[i];
+  for (let i = TR.on ? 0 : TRN; i < TRN + nn; i++) {
+    const c = i < TRN ? cars[i] : nx[i - TRN];
     if (!c.alive) continue;
     const x = lerp(c.px, c.x, a),
       y = lerp(c.py, c.y, a),
@@ -929,7 +931,7 @@ function trPrep() {
     s0 += cnt[g];
   }
   for (let q = 0; q < nv; q++) {
-    const c = cars[vis[q]],
+    const c = vis[q] < TRN ? cars[vis[q]] : nx[vis[q] - TRN],
       o = fill[c.gi]++ * 20;
     I[o] = lerp(c.px, c.x, a);
     I[o + 1] = lerp(c.py, c.y, a);

@@ -533,6 +533,7 @@ function drawMap(ctx, cx, cy, rad, zoomM, rot) {
       ctx.stroke();
     }
   }
+  if (typeof netMapDot == 'function') netMapDot(ctx, x => (x + W.half) * pxm, z => (z + W.half) * pxm, 4.2 / s); /* (batch 131) your friend online */
   ctx.restore();
   ctx.save();
   ctx.translate(cx, cy);
@@ -760,6 +761,7 @@ function hudDraw() {
   safeHud(c, W_, H_, u);
   navHud(c, W_, H_, u);
   evHud(c, W_, H_, u);
+  if (typeof netHud == 'function') netHud(c, W_, H_, u);
   boostHud(c, W_, H_, u);
   slipHud(c, W_, H_, u);
   crashHud(c, W_, H_, u);

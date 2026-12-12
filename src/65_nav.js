@@ -1144,6 +1144,7 @@ function drawWorldMap(c, W_, H_, u) {
   copZoneDraw(c, wpx, wpz, sc);
   evMapRoute(c, wpx, wpz, sc);
   racerMapIcons(c, wpx, wpz, Math.max(3, u * 0.12) * sc);
+  if (typeof netMapDot == 'function') netMapDot(c, wpx, wpz, Math.max(4, u * 0.15) * sc);
   copMapDots(c, wpx, wpz, Math.max(3, u * 0.13) * sc);
   navMapOverlay(c, pxm, k);
   /* you */

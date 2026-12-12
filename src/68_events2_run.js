@@ -855,6 +855,7 @@ function evPullRacers(r) {
 function evQuit() {
   const r = EV.run;
   if (!r) return;
+  if (typeof netEvEnd == 'function') netEvEnd(r.ev, r.t, false);
   COP.on = r.copsWas;
   navClear();
   EV.run = null;
@@ -1060,6 +1061,7 @@ function evTakedown(c) {
 } /* only racers count: a takedown adds 5 s */
 function evFinishFail(why) {
   const r = EV.run;
+  if (typeof netEvEnd == 'function') netEvEnd(r.ev, r.t, false);
   COP.on = r.copsWas;
   navClear();
   EV.run = null;
@@ -1150,6 +1152,7 @@ function evThroughGate(r, p) {
 function evFinish(ok) {
   const r = EV.run,
     ev = r.ev;
+  if (typeof netEvEnd == 'function') netEvEnd(ev, r.t, true);
   COP.on = r.copsWas;
   navClear();
   EV.run = null;

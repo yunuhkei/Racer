@@ -584,7 +584,7 @@ function pauseLayout(W_, H_, u) {
     )
   ); /* ('assist' is the auto gas; LANE is lane assist) */
   const ky = L.left.y + L.left.h - u * 0.62,
-    KK = EV.run ? (EV.run.ev.street ? ['quit', 'map', 'reset'] : ['quit', 'restart', 'map', 'reset']) : ['garage', 'map', 'reset'],
+    KK = EV.run ? (EV.run.ev.street ? ['quit', 'map', 'reset'] : ['quit', 'restart', 'map', 'reset']) : ['garage', 'online', 'map', 'reset'],
     kw = (L.left.w - u * 0.3 * (KK.length - 1)) / KK.length;
   /* RESTART only in an event or a story mission (not a street race: that one starts rolling, next to a racer met on the road) */
   KK.forEach((id, i) =>
@@ -641,7 +641,7 @@ function pauseKey(id) {
   } else if (id == 'garage') {
     pauseClose();
     garageGo();
-  }
+  } else if (id == 'online' && typeof netUiOpen == 'function') netUiOpen(); /* (batch 131) the ONLINE panel, over the paused game */
 }
 function pauseSync() {
   PAUSE.k.gfx = Math.max(0, GFX_OPTS.indexOf(GFX.mode));

@@ -94,7 +94,7 @@ function evOfferCard(ev, fromGarage) {
       [inf[1], '#9cc8ff']
     ],
     btns: [
-      {label: 'START', col: '#ff7a1a', act: () => evStart(ev)},
+      {label: 'START', col: '#ff7a1a', act: () => (typeof netEvStart == 'function' ? netEvStart(ev) : evStart(ev))}, /* online: asks your friend first */
       {
         label: fromGarage ? 'BACK' : 'NOT NOW',
         col: '#8a94a6',

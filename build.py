@@ -69,6 +69,11 @@ for k in range(1,41):
   f=os.path.join(here,'assets','load','ls%d.jpg'%k)
   if os.path.exists(f):tpl=tpl.replace('url(LS%d)'%k,"url('data:image/jpeg;base64,%s')"%base64.b64encode(open(f,'rb').read()).decode())
 assert '/*FONTS*/' in tpl
+# (batch 131) online play: PeerJS (MIT, assets/lib/peerjs.min.js) in its own script before the game
+_pj=os.path.join(here,'assets','lib','peerjs.min.js')
+_pjs=open(_pj,encoding='utf-8').read() if os.path.isfile(_pj) else ''
+assert '</script' not in _pjs
+tpl=tpl.replace('/*PEERJS*/',_pjs)
 html=tpl.replace('/*FONTS*/','\n'.join(faces)).replace('/*SRC*/',js)
 # (batch 130) the build's version (00_ver.js): a hash of the page, and version.txt beside it, so the GitHub Pages copy can tell a phone that a newer build is out
 import hashlib
