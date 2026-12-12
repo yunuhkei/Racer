@@ -23,7 +23,7 @@ function killCamFrame(sec) {
 }
 function killCam() {
   const c = KC.c,
-    a = R.alpha;
+    a = trAlpha();
   CAM.x = KC.cam[0];
   CAM.y = KC.cam[1];
   CAM.z = KC.cam[2];

@@ -852,7 +852,7 @@ function trEnsure(i) {
 /* soft blob shadows under the cars (added to the effects batch by fxDraw) */
 function trShadows(quad) {
   if (!TR.on) return;
-  const a = R.alpha;
+  const a = trAlpha();
   for (const c of TR.cars) {
     if (!c.alive) continue;
     const dx = c.x - C.x,
@@ -893,7 +893,7 @@ function trPrep() {
     nn = nx ? Math.min(4, nx.length) : 0; /* (batch 131) a friend's car online is drawn with the traffic */
   if (!TRM.ready || ((!TR.on || !TR.nAlive) && !nn)) return 0;
   const gl = G.gl,
-    a = R.alpha,
+    a = trAlpha(),
     I = TRM.inst,
     cnt = TRM.cnt,
     off = TRM.off,

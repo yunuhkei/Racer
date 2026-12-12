@@ -382,7 +382,7 @@ function fxText(c, t, x, y, px, col, al, glow) {
 /* (batch 130) UPDATES ON THE WEB LINK: on GitHub Pages a phone (above all a home-screen app) keeps an old copy of the page. build.py stamps each build with a version
    (RACER_VER) and writes version.txt beside the page; on github.io the page asks for version.txt (never cached) and, if a newer build is out, reloads itself at
    ?v=<version>, a new address the phone has never cached. Only in the first 20 s (never in the middle of a drive), and never twice for the same version. */
-const RACER_VER = 'fd57619521dc';
+const RACER_VER = '05c513f98886';
 (function () {
   try {
     if (!/github\.io$/.test(location.hostname) || typeof fetch != 'function') return;
@@ -15436,7 +15436,8 @@ function fxDraw() {
     P = G.P.fx,
     F = R.fxF,
     T = GFX.cur,
-    a = R.alpha;
+    a = R.alpha,
+    ta = trAlpha(); /* (the traffic's own in-between, 60_traffic3_spawn.js) */
   let n = 0;
   const quad = (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, r, g, b, al, uo) => {
     if (n >= R.fxMax) return;
@@ -15673,13 +15674,13 @@ function fxDraw() {
   if (TR.on)
     for (const c of TR.cars) {
       if (!c.alive || !c.siren) continue;
-      const px = lerp(c.px, c.x, a),
-        pz = lerp(c.pz, c.z, a),
+      const px = lerp(c.px, c.x, ta),
+        pz = lerp(c.pz, c.z, ta),
         dx = px - gcx,
         dz = pz - gcz;
       if (dx * dx + dz * dz > 40000) continue;
       const ph = Math.sin(R.time * 12) > 0;
-      flat(px, lerp(c.py, c.y, a) + 0.05, pz, 11, 11, ph ? 1 : 0.12, ph ? 0.1 : 0.32, ph ? 0.08 : 1, 0.42);
+      flat(px, lerp(c.py, c.y, ta) + 0.05, pz, 11, 11, ph ? 1 : 0.12, ph ? 0.1 : 0.32, ph ? 0.08 : 1, 0.42);
     }
   if (C.boostK > 0.04) {
     const hx = sy,
@@ -15742,9 +15743,9 @@ function fxDraw() {
         hz = -Math.cos(c.yaw);
       if ((x - c.x) * hx + (z - c.z) * hz < 0) continue;
       k++;
-      const px = lerp(c.px, c.x, a),
-        pz = lerp(c.pz, c.z, a),
-        py = lerp(c.py, c.y, a) + 0.06,
+      const px = lerp(c.px, c.x, ta),
+        pz = lerp(c.pz, c.z, ta),
+        py = lerp(c.py, c.y, ta) + 0.06,
         x0 = px + hx * (c.hl - 0.1),
         z0 = pz + hz * (c.hl - 0.1),
         rr = -hz,
@@ -15890,16 +15891,16 @@ function fxDraw() {
       /* a car on its side or roof: its lights are not where an upright car's would be (and are mostly smashed) */ const px = lerp(
           c.px,
           c.x,
-          a
+          ta
         ),
-        pz = lerp(c.pz, c.z, a),
+        pz = lerp(c.pz, c.z, ta),
         dx = px - gcx,
         dz = pz - gcz,
         d2 = dx * dx + dz * dz;
       if (d2 > 62500 || dx * fx[0] + dz * fx[2] < -6) continue;
       const d = Math.sqrt(d2),
-        py = lerp(c.py, c.y, a),
-        yaw = c.pyaw + angd(c.yaw, c.pyaw) * a,
+        py = lerp(c.py, c.y, ta),
+        yaw = c.pyaw + angd(c.yaw, c.pyaw) * ta,
         hx = Math.sin(yaw),
         hz = -Math.cos(yaw),
         rr = Math.cos(yaw),
@@ -26045,6 +26046,12 @@ function trTick(dt) {
   }
 }
 /* the fixed-step world: the player at 120 Hz (collisions with traffic included), traffic at 60 Hz */
+/* (batch 132) THE TRAFFIC'S IN-BETWEEN: the traffic, the cops and the racers move at 60 Hz (every other 120 Hz world step), so between their previous and current
+   positions lie TWO world steps. R.alpha is the fraction of one 120 Hz step; used as it was, a car was drawn twice across the same stretch (forward, back,
+   forward again), a judder you could see on any car close to you. Their fraction is half a step for the step already gone since their tick, plus half of R.alpha. */
+function trAlpha() {
+  return R.alpha >= 1 ? 1 : ((TR.sub & 1) + R.alpha) * 0.5;
+}
 function worldStep(dt) {
   SIG.t += dt;
   lampTick(dt);
@@ -26922,7 +26929,7 @@ function trEnsure(i) {
 /* soft blob shadows under the cars (added to the effects batch by fxDraw) */
 function trShadows(quad) {
   if (!TR.on) return;
-  const a = R.alpha;
+  const a = trAlpha();
   for (const c of TR.cars) {
     if (!c.alive) continue;
     const dx = c.x - C.x,
@@ -26963,7 +26970,7 @@ function trPrep() {
     nn = nx ? Math.min(4, nx.length) : 0; /* (batch 131) a friend's car online is drawn with the traffic */
   if (!TRM.ready || ((!TR.on || !TR.nAlive) && !nn)) return 0;
   const gl = G.gl,
-    a = R.alpha,
+    a = trAlpha(),
     I = TRM.inst,
     cnt = TRM.cnt,
     off = TRM.off,
@@ -35492,7 +35499,7 @@ function killCamFrame(sec) {
 }
 function killCam() {
   const c = KC.c,
-    a = R.alpha;
+    a = trAlpha();
   CAM.x = KC.cam[0];
   CAM.y = KC.cam[1];
   CAM.z = KC.cam[2];

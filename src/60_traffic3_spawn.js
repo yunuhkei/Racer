@@ -396,6 +396,12 @@ function trTick(dt) {
   }
 }
 /* the fixed-step world: the player at 120 Hz (collisions with traffic included), traffic at 60 Hz */
+/* (batch 132) THE TRAFFIC'S IN-BETWEEN: the traffic, the cops and the racers move at 60 Hz (every other 120 Hz world step), so between their previous and current
+   positions lie TWO world steps. R.alpha is the fraction of one 120 Hz step; used as it was, a car was drawn twice across the same stretch (forward, back,
+   forward again), a judder you could see on any car close to you. Their fraction is half a step for the step already gone since their tick, plus half of R.alpha. */
+function trAlpha() {
+  return R.alpha >= 1 ? 1 : ((TR.sub & 1) + R.alpha) * 0.5;
+}
 function worldStep(dt) {
   SIG.t += dt;
   lampTick(dt);

@@ -309,7 +309,8 @@ function fxDraw() {
     P = G.P.fx,
     F = R.fxF,
     T = GFX.cur,
-    a = R.alpha;
+    a = R.alpha,
+    ta = trAlpha(); /* (the traffic's own in-between, 60_traffic3_spawn.js) */
   let n = 0;
   const quad = (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, r, g, b, al, uo) => {
     if (n >= R.fxMax) return;
@@ -546,13 +547,13 @@ function fxDraw() {
   if (TR.on)
     for (const c of TR.cars) {
       if (!c.alive || !c.siren) continue;
-      const px = lerp(c.px, c.x, a),
-        pz = lerp(c.pz, c.z, a),
+      const px = lerp(c.px, c.x, ta),
+        pz = lerp(c.pz, c.z, ta),
         dx = px - gcx,
         dz = pz - gcz;
       if (dx * dx + dz * dz > 40000) continue;
       const ph = Math.sin(R.time * 12) > 0;
-      flat(px, lerp(c.py, c.y, a) + 0.05, pz, 11, 11, ph ? 1 : 0.12, ph ? 0.1 : 0.32, ph ? 0.08 : 1, 0.42);
+      flat(px, lerp(c.py, c.y, ta) + 0.05, pz, 11, 11, ph ? 1 : 0.12, ph ? 0.1 : 0.32, ph ? 0.08 : 1, 0.42);
     }
   if (C.boostK > 0.04) {
     const hx = sy,
@@ -615,9 +616,9 @@ function fxDraw() {
         hz = -Math.cos(c.yaw);
       if ((x - c.x) * hx + (z - c.z) * hz < 0) continue;
       k++;
-      const px = lerp(c.px, c.x, a),
-        pz = lerp(c.pz, c.z, a),
-        py = lerp(c.py, c.y, a) + 0.06,
+      const px = lerp(c.px, c.x, ta),
+        pz = lerp(c.pz, c.z, ta),
+        py = lerp(c.py, c.y, ta) + 0.06,
         x0 = px + hx * (c.hl - 0.1),
         z0 = pz + hz * (c.hl - 0.1),
         rr = -hz,
@@ -763,16 +764,16 @@ function fxDraw() {
       /* a car on its side or roof: its lights are not where an upright car's would be (and are mostly smashed) */ const px = lerp(
           c.px,
           c.x,
-          a
+          ta
         ),
-        pz = lerp(c.pz, c.z, a),
+        pz = lerp(c.pz, c.z, ta),
         dx = px - gcx,
         dz = pz - gcz,
         d2 = dx * dx + dz * dz;
       if (d2 > 62500 || dx * fx[0] + dz * fx[2] < -6) continue;
       const d = Math.sqrt(d2),
-        py = lerp(c.py, c.y, a),
-        yaw = c.pyaw + angd(c.yaw, c.pyaw) * a,
+        py = lerp(c.py, c.y, ta),
+        yaw = c.pyaw + angd(c.yaw, c.pyaw) * ta,
         hx = Math.sin(yaw),
         hz = -Math.cos(yaw),
         rr = Math.cos(yaw),
