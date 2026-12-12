@@ -382,7 +382,7 @@ function fxText(c, t, x, y, px, col, al, glow) {
 /* (batch 130) UPDATES ON THE WEB LINK: on GitHub Pages a phone (above all a home-screen app) keeps an old copy of the page. build.py stamps each build with a version
    (RACER_VER) and writes version.txt beside the page; on github.io the page asks for version.txt (never cached) and, if a newer build is out, reloads itself at
    ?v=<version>, a new address the phone has never cached. Only in the first 20 s (never in the middle of a drive), and never twice for the same version. */
-const RACER_VER = '4625262bb69f';
+const RACER_VER = 'fde7a9ddb525';
 (function () {
   try {
     if (!/github\.io$/.test(location.hostname) || typeof fetch != 'function') return;
@@ -19127,8 +19127,11 @@ const Q = {
   apply() {
     const cv = $('gl'),
       dpr = Math.min(window.devicePixelRatio || 1, 2),
-      w = Math.max(2, Math.round(UI.w * dpr * Q.scale)),
-      h = Math.max(2, Math.round(UI.h * dpr * Q.scale));
+      /* (batch 135) COOLER PHONES: on AUTO graphics the 3D picture of a phone screen (2 device pixels per point) is drawn at no more than 1.7 pixels per point
+         (85 %, 28 % fewer pixels to shade: the GPU was kept 60-80 % busy every frame, and phones got hot); the HUD and text stay at full sharpness. HIGH lifts it. */
+      sc = typeof GFX != 'undefined' && GFX.mode == 'auto' && dpr > 1.75 ? Math.min(Q.scale, 1.7 / dpr) : Q.scale,
+      w = Math.max(2, Math.round(UI.w * dpr * sc)),
+      h = Math.max(2, Math.round(UI.h * dpr * sc));
     if (cv.width != w || cv.height != h) {
       cv.width = w;
       cv.height = h;
@@ -42805,10 +42808,35 @@ function frame(ms) {
   if ((UI.hf = (UI.hf | 0) + 1) & 1 || UI.paused || UI.mapOpen || UI.ms > 24) hudDraw();
   audioUpdate();
 }
+/* (batch 135) COOLER PHONES: while nothing needs 60 frames a second the game draws fewer: paused 20 a second, the garage 30, the world map 30 (the
+   world still runs on in real time under the map: the time is saved up and passed on). Those frames are not timed for the automatic graphics, which would
+   take them for a slow phone. */
+let idleAcc = 0;
 function loop(now) {
   if (!running) return;
-  const ms = Math.min(100, now - last);
+  let ms = Math.min(100, now - last);
   last = now;
+  const cap = UI.paused ? 50 : MENU.open || UI.mapOpen ? 33 : 0;
+  if (cap && ms > 0 && !window.__shot) {
+    idleAcc += ms;
+    if (idleAcc < cap - 5) {
+      requestAnimationFrame(loop);
+      return;
+    }
+    ms = Math.min(100, idleAcc);
+    idleAcc = 0;
+    try {
+      frame(ms);
+    } catch (e) {
+      showErr('Frame error: ' + ((e && e.message) || e));
+      running = false;
+      console.error(e);
+      return;
+    }
+    requestAnimationFrame(loop);
+    return;
+  }
+  idleAcc = 0;
   if (ms > 0) {
     Q.frame(ms);
     try {

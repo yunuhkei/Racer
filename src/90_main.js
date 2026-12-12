@@ -284,10 +284,35 @@ function frame(ms) {
   if ((UI.hf = (UI.hf | 0) + 1) & 1 || UI.paused || UI.mapOpen || UI.ms > 24) hudDraw();
   audioUpdate();
 }
+/* (batch 135) COOLER PHONES: while nothing needs 60 frames a second the game draws fewer: paused 20 a second, the garage 30, the world map 30 (the
+   world still runs on in real time under the map: the time is saved up and passed on). Those frames are not timed for the automatic graphics, which would
+   take them for a slow phone. */
+let idleAcc = 0;
 function loop(now) {
   if (!running) return;
-  const ms = Math.min(100, now - last);
+  let ms = Math.min(100, now - last);
   last = now;
+  const cap = UI.paused ? 50 : MENU.open || UI.mapOpen ? 33 : 0;
+  if (cap && ms > 0 && !window.__shot) {
+    idleAcc += ms;
+    if (idleAcc < cap - 5) {
+      requestAnimationFrame(loop);
+      return;
+    }
+    ms = Math.min(100, idleAcc);
+    idleAcc = 0;
+    try {
+      frame(ms);
+    } catch (e) {
+      showErr('Frame error: ' + ((e && e.message) || e));
+      running = false;
+      console.error(e);
+      return;
+    }
+    requestAnimationFrame(loop);
+    return;
+  }
+  idleAcc = 0;
   if (ms > 0) {
     Q.frame(ms);
     try {

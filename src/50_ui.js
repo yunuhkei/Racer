@@ -312,8 +312,11 @@ const Q = {
   apply() {
     const cv = $('gl'),
       dpr = Math.min(window.devicePixelRatio || 1, 2),
-      w = Math.max(2, Math.round(UI.w * dpr * Q.scale)),
-      h = Math.max(2, Math.round(UI.h * dpr * Q.scale));
+      /* (batch 135) COOLER PHONES: on AUTO graphics the 3D picture of a phone screen (2 device pixels per point) is drawn at no more than 1.7 pixels per point
+         (85 %, 28 % fewer pixels to shade: the GPU was kept 60-80 % busy every frame, and phones got hot); the HUD and text stay at full sharpness. HIGH lifts it. */
+      sc = typeof GFX != 'undefined' && GFX.mode == 'auto' && dpr > 1.75 ? Math.min(Q.scale, 1.7 / dpr) : Q.scale,
+      w = Math.max(2, Math.round(UI.w * dpr * sc)),
+      h = Math.max(2, Math.round(UI.h * dpr * sc));
     if (cv.width != w || cv.height != h) {
       cv.width = w;
       cv.height = h;
