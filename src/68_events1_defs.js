@@ -138,6 +138,10 @@ const EV_DEF = [
   E('e_fresno', 'escape', 'Fresno Fugitive', 2, 'Fresno', null, {stars: 3, secs: 210});
   E('e_tahoe', 'escape', 'Tahoe Run', 1, 'Tahoe', null, {stars: 2, secs: 180});
   E('e_mojave', 'escape', 'Mojave Manhunt', 3, 'Mojave Works', null, {stars: 5, secs: 280});
+  /* (batch 150) Point Arena, the new town in the north-east: a race, a time trial and a takedown round its loop (the town, its two roads and the canyon road between them) */
+  E('x_arena', 'race', 'Point Arena Loop', 2, 'Point Arena', 'Hesperia', Object.assign({prize: 9000}, RC));
+  E('t_arena', 'trial', 'Arena Cliffs', 2, 'Point Arena', 'Bishop');
+  E('k_arena', 'rage', 'Takedown: Point Arena', 2, 'Point Arena', 'Hesperia', Object.assign({prize: 8000}, TK(150)));
 }
 const EV_FXC = {trial: [1, 0.75, 0.2], rage: [0.7, 0.3, 1], race: [0.2, 0.6, 1], death: [1, 0.3, 0.15], escape: [1, 0.2, 0.2]},
   EV_ESC_PAY = [0, 0, 4000, 8000, 15000, 25000],
@@ -167,7 +171,8 @@ const EV_LOOPS = {
   t_bishop: [1450, -2610, 1250, -3000, 1, 2821],
   t_canyon: [3281, 2293, 3621, 1306, 1, 4148],
   t_coast: [-688, 1856, -1484, 1541, 1, 5735],
-  t_desert: [3458, -289, 3768, 1364, 1, 13243, 1] /* (batch 148, B was [3046, 625]: up a desert trail; one 13.2 km lap, was two of 6.2) */,
+  t_desert: [3998, -1950, 3768, 1364, 1, 13243, 1] /* (batch 148, B was [3046, 625]: up a desert trail; one 13.2 km lap, was two of 6.2. Batch 150: A was [3458, -289]; moved up the canyon road past
+     Point Arena's turn, or the lap turned round through the new town and came out 1.5 km shorter) */,
   t_harbor: [1398, 743, 412, 2368, 0, 7936],
   t_hesp: [2240, 659, 3112, 766, 0, 3815],
   t_indio: [1646, 748, 3383, 1896, 0, 7891],
@@ -184,5 +189,9 @@ const EV_LOOPS = {
   x_desert: [2875, 1141, 2156, 161, 0, 4848, 3] /* (batch 148, A was [2874, 1084], on a desert trail; 3 laps of 4.85 km, was 3 of 4.57) */,
   x_hesp: [3285, 932, 2383, 160, 1, 4406],
   x_north: [-237, -3081, -180, -2204, 0, 3712],
-  x_sacra: [312, -1685, -169, -3201, 1, 4797]
+  x_sacra: [312, -1685, -169, -3201, 1, 4797],
+  /* (batch 150) Point Arena: north out of town, down the canyon road, back up the south road */
+  x_arena: [4150, -1580, 3790, -1180, 0],
+  t_arena: [4150, -1580, 3790, -1180, 1],
+  k_arena: [4150, -1580, 3790, -1180, 0]
 };

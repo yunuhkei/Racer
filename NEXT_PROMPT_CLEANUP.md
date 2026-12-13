@@ -58,7 +58,7 @@ The site is https://yunuhkei.github.io/Racer/ and redeploys on every push.
   - In the city the owner means, the roads don't sit on the ground. Ask which city if it's unclear.
   - Hills have bumps that can't be used as jumps: smooth them, or shape them into real jumps.
 - [x] **K. Gas stations.** Spread them out and add more. Remove ones right next to each other. Blend the road into each station. (batch 149)
-- [ ] **L. North-east of the map is empty.** Add places, roads and things to do there. Check how this affects frame cost.
+- [x] **L. North-east of the map is empty.** Add places, roads and things to do there. Check how this affects frame cost. (batch 150)
 
 **Rendering**
 - [ ] **M. Pop-in and draw distance** (probably 2 sessions).

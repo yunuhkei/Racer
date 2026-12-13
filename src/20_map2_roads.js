@@ -469,7 +469,8 @@ const DISTRICT_BOXES = [
   TOWN_IND,
   TOWN_HES,
   TOWN_TAH,
-  TOWN_BIS
+  TOWN_BIS,
+  TOWN_PTA
 ];
 /* every city, town and industrial area with the boulevard round it (the network test routes between every pair of them) */
 const PLACES = [
@@ -490,7 +491,8 @@ const PLACES = [
   {name: 'Indio', road: 'indp', box: TOWN_IND},
   {name: 'Hesperia', road: 'hesp', box: TOWN_HES},
   {name: 'Tahoe', road: 'tahp', box: TOWN_TAH},
-  {name: 'Bishop', road: 'bisp', box: TOWN_BIS}
+  {name: 'Bishop', road: 'bisp', box: TOWN_BIS},
+  {name: 'Point Arena', road: 'ptap', box: TOWN_PTA, late: 1} /* (batch 150) late: not a place the older events' lead-ins and extra legs go to (their routes stay as they were) */
 ];
 /* road ends that are meant to lead nowhere */
 const DEAD_OK = ['pierhead'];

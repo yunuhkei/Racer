@@ -790,6 +790,20 @@ function defineWorld(ring, sh, H) {
   tw('hb3', 'harp', 'sh', 307, gate(gHar, -1, 0).concat([[820, 2560]]).concat(into(sh, 786, 2377, 0, 1)), {hw: 8});
   /* Las Vegas south and round to the Mojave works (Las Vegas had two roads, both north and west) */
   tw('vm1', 'vegp', 'mojp', 308, gate(gVeg, 0, 1).concat([[4050, 2540], [3700, 2580]]).concat(gateIn(gMoj, 0, 1)));
+  /* (batch 150) POINT ARENA, the north-east (it was empty: the canyon road ran past nothing): a coast town on the plateau east of the canyon road, its streets built here (after every
+     other road, so nothing built before it moves), joined to the canyon road to the north and down to it in the south, by the two trails' turns */
+  {
+    const gPta = makeOrganic('pta', TOWN_PTA, 'coast', {
+      du: 62,
+      dv: 60,
+      gates: [
+        [0, -1],
+        [0, 1]
+      ]
+    });
+    tw('pa1', 'ptap', 'cyr', 309, gate(gPta, 0, -1).concat([[4150, -1580]]).concat(into(R_('cyr'), 4004, -1780, 1, 0)), {grade: 0.12});
+    tw('pa2', 'ptap', 'cyr', 310, gate(gPta, 0, 1).concat([[4080, -860], [3850, -640]]).concat(into(R_('cyr'), 3529, -600, 1, 0)), {grade: 0.12});
+  }
   /* ---------- farms along the farm roads, each with a yard and a field behind it ---------- */
   {
     const FC = [
@@ -854,6 +868,7 @@ function defineWorld(ring, sh, H) {
   addSafe('vegas', 'Las Vegas Garage', 'vegp', 0.36, -1, 16);
   addSafe('sacramento', 'Sacramento Garage', 'sacp', 0.1, -1, 16);
   addSafe('sanjose', 'San Jose Garage', 'sjp', 0.1, -1, 16);
+  addSafe('arena', 'Point Arena Garage', 'ptap', 0.1, -1, 14); /* (batch 150) */
 }
 /* DIRT TRAILS through the woods: from the country highways longer than 1.5 km, every 1.1-1.6 km, a narrow dirt road (style 5, 3.4 m half width) leaves the highway, winds 150-300 m out into the
    country and comes back to the same highway 0.7-1 km further on. A way off the highway when the police are on you (they can follow: trails are in the lane graph, but carry no traffic).

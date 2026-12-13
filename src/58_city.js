@@ -104,7 +104,8 @@ function cityInit() {
     Tahoe: ['Someone left a snowboard in July', 5000],
     Downtown: ['A cable car ticket from 1962', 5000],
     Bishop: ['The mountain says: brake later', 5000],
-    Barstow: ['A pie from the diner, still on the windowsill', 5000]
+    Barstow: ['A pie from the diner, still on the windowsill', 5000],
+    'Point Arena': ['A lighthouse keeper\'s logbook: "fog again, fast car again"', 5000]
   };
   for (const tk of TOKENS.list) if (EGG[tk.town] && tk.id.endsWith('_0')) tk.egg = EGG[tk.town];
   try {

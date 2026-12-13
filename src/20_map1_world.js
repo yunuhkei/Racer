@@ -119,11 +119,14 @@ const TOWN_BIS = {
   x1: 2150,
   z1: -2800
 }; /* Bishop: a mountain town on the new northern highway from Tahoe to the canyon rim */
+/* (batch 150) Point Arena: a coast town on the plateau east of the canyon road, in the north-east that was empty; joined to the canyon road at both ends */
+const TOWN_PTA = {x0: 3985, z0: -1380, x1: 4255, z1: -1100};
 const TERRACES = [
   [-190, -3125, 380, 85],
   [2550, -130, 380, 18],
   [660, -2860, 360, 70],
-  [2000, -2925, 330, 155]
+  [2000, -2925, 330, 155],
+  [4120, -1240, 300, 24]
 ]; /* flattened sites: x,z,radius,height */
 const ZONES = [
   {b: TOWN_PAC, c: [0.3, 0.27, 0.22]},
@@ -139,7 +142,8 @@ const ZONES = [
   {b: TOWN_IND, c: [0.33, 0.28, 0.2], d: 0.7},
   {b: TOWN_HES, c: [0.29, 0.26, 0.2], d: 0.7},
   {b: TOWN_TAH, c: [0.2, 0.2, 0.19], d: 0.7},
-  {b: TOWN_BIS, c: [0.22, 0.21, 0.19], d: 0.7}
+  {b: TOWN_BIS, c: [0.22, 0.21, 0.19], d: 0.7},
+  {b: TOWN_PTA, c: [0.27, 0.26, 0.21], d: 0.7}
 ]; /* ground colour (linear) inside each */
 const FIELDS = []; /* farm fields: {b,c:[[r,g,b],[r,g,b]]} (filled in with the farm roads) */
 const FARMS = []; /* {x,z,cs,sn}: a barn, silo, house and shed */

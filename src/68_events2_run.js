@@ -241,7 +241,7 @@ function evExtend(d, s, R, maxLegs, cap, lim) {
     const cands = [];
     for (const pl of PLACES) {
       const rd = ROADS.find(q => q.id == pl.road);
-      if (!rd || used.has(rd.id)) continue;
+      if (!rd || used.has(rd.id) || pl.late) continue;
       let bi = 0,
         bd = 1e18;
       for (let i = 0; i < rd.n; i += 2) {
@@ -351,7 +351,7 @@ function evLeadIn(R, s, lim) {
     };
   for (const pl of PLACES) {
     const rd = ROADS.find(q => q.id == pl.road);
-    if (rd) for (let i = 0; i < rd.n; i += 12) add(rd, i, -1500); /* a town's boulevard only when no highway will do (starting on one winds round the town) */
+    if (rd && !pl.late) for (let i = 0; i < rd.n; i += 12) add(rd, i, -1500); /* a town's boulevard only when no highway will do (starting on one winds round the town) */
   }
   ROADS.forEach(rd => {
     if (rd.style == 1 && !rd.city && !rd.closed) for (let i = 4; i < rd.n - 4; i += 25) add(rd, i, 0);
