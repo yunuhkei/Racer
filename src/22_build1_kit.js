@@ -167,7 +167,11 @@ function inDead(x, z) {
   }
   return false;
 }
+/* (batch 156) PM_NEAR: while a San Francisco lot cut from a slanted block is built, its buildings go in with the street furniture (cat 0), which Low and Medium draw
+   only to about 350 / 650 m: the extra buildings stay out of the far view that the downtown frame budget is spent on (High draws furniture out to 950 m) */
+let PM_NEAR = false;
 function pmb(x, z, cat, need) {
+  if (PM_NEAR && cat == 1) cat = 0;
   if (DEADZ.L.length && inDead(x, z)) {
     if (!DEADZ.mb) DEADZ.mb = new MB();
     DEADZ.mb.n = 0;

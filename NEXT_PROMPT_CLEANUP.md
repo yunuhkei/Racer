@@ -54,7 +54,7 @@ The site is https://yunuhkei.github.io/Racer/ and redeploys on every push.
 
 **World**
 - [x] **I. Race routes.** No tight turns up small roads in death races or any race, unless the road is wide and fun. Keep each race's length about the same. (batch 148)
-- [ ] **J. Roads and hills.**
+- [ ] **J. Roads and hills.** (batch 156: the city is San Francisco, downtown and Russian Hill: empty lots filled, ground meets the streets, hillsides planted. Still open: the hill bumps below, waiting on the owner: smooth or jumps?)
   - In the city the owner means, the roads don't sit on the ground. Ask which city if it's unclear.
   - Hills have bumps that can't be used as jumps: smooth them, or shape them into real jumps.
 - [x] **K. Gas stations.** Spread them out and add more. Remove ones right next to each other. Blend the road into each station. (batch 149)

@@ -605,6 +605,15 @@ function renderInit() {
     });
   buildFurniture();
   R.stats = buildCity();
+  if (W.colDirty != null) {
+    /* (batch 156) San Francisco's parks were painted into the ground colours while the city was built: send those rows again */
+    const j0 = W.colDirty,
+      n = W.colDirty1 - j0 + 1;
+    gl.bindTexture(gl.TEXTURE_2D, R.tex.col);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, j0, W.CN, n, gl.RGBA, gl.UNSIGNED_BYTE, W.col.subarray(j0 * W.CN * 4, (j0 + n) * W.CN * 4));
+    W.colDirty = null;
+  }
   R.props = finishProps().map(p => ({
     cat: p.cat,
     sub: p.sub,

@@ -1343,6 +1343,7 @@ function defineRoads() {
   const gN = gridStreets({
     id: 'sfn',
     kind: 'sfN',
+    lotClip: true,
     ox: 0,
     oz: 0,
     ang: 0,
@@ -1363,6 +1364,7 @@ function defineRoads() {
   const gS = gridStreets({
     id: 'sfs',
     kind: 'sfS',
+    lotClip: true,
     ox: M.x0,
     oz: M.z0,
     ang: Math.atan2(mdz, mdx),

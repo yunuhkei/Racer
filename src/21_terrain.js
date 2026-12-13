@@ -186,9 +186,42 @@ async function carveRoads(prog) {
     hm.set(tmp);
     for (let k = 0; k < N * N; k++) if (PV[k] < 1e8 && hm[k] > PV[k]) hm[k] = PV[k];
   }
+  cityGround(D, PV);
   const D8 = (W.D8 = new Uint8Array(N * N));
   for (let k = 0; k < N * N; k++) D8[k] = D[k] > 250 ? 250 : D[k] < 0 ? 0 : (D[k] + 0.5) | 0;
   return D;
+}
+/* (batch 156) SAN FRANCISCO'S BLOCKS MEET THEIR STREETS: the streets climb the hills more gently than the ground does, so the ground beside them stood up in dirt banks
+   (a street in a trench) or fell away below the pavement. Inside the city (not the park) the ground off the streets is laid again as the smoothest surface that meets
+   every street at pavement height (Laplace's equation, solved by over-relaxation); the streets, and the ground outside the city, do not move */
+function cityGround(D, PV) {
+  const N = W.N,
+    T = W.T,
+    half = W.half,
+    hm = W.hm,
+    pl = CITY.pl,
+    i0 = Math.max(1, Math.floor((CITY.x0 - 40 + half) / T)),
+    i1 = Math.min(N - 2, Math.ceil((CITY.x1 + 40 + half) / T)),
+    j0 = Math.max(1, Math.floor((CITY.z0 - 40 + half) / T)),
+    j1 = Math.min(N - 2, Math.ceil((CITY.z1 + 40 + half) / T)),
+    free = [];
+  for (let j = j0; j <= j1; j++)
+    for (let i = i0; i <= i1; i++) {
+      const k = j * N + i,
+        x = -half + i * T,
+        z = -half + j * T;
+      if (!(D[k] > 0) || PV[k] < 1e8) continue;
+      if (x > PARK.x0 - 6 && x < PARK.x1 + 6 && z > PARK.z0 - 6 && z < PARK.z1 + 6) continue;
+      let ok = true;
+      for (const q of pl) if (q[0] * x + q[1] * z > q[2] - 2) ok = false;
+      if (ok) free.push(k);
+    }
+  for (let it = 0; it < 160; it++)
+    for (const k of free) {
+      const a = (hm[k - 1] + hm[k + 1] + hm[k - N] + hm[k + N]) * 0.25;
+      hm[k] += (a - hm[k]) * 1.85;
+    }
+  return free.length;
 }
 /* the ground under each garage building is levelled to the height in front of its door (blended out over 10 m), so the bay inside is flat even on a hillside */
 function flattenGarages() {
@@ -691,7 +724,10 @@ function genColors() {
             ? [0.36 + 0.03 * nz1, 0.31 + 0.03 * nz1, 0.22]
             : inBox(x, z, RESORT, 10)
               ? [0.33 + 0.03 * nz1, 0.27 + 0.03 * nz1, 0.18]
-              : [0.17, 0.165, 0.155];
+              : dr > 1 && sl > 0.16
+                ? /* (batch 156) a San Francisco hillside between its streets is planted (ivy, shrubs), not bare: it was the dirt bank beside a street */
+                  [0.06 + 0.025 * nz1, 0.12 + 0.035 * nz1, 0.05]
+                : [0.17, 0.165, 0.155];
       if (inBox(x, z, PARK, 0)) c = [0.07 + 0.03 * nz1, 0.2 + 0.05 * nz1, 0.05];
       for (const zn of zr) {
         if (zn.shape) {
