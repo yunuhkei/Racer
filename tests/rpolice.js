@@ -122,7 +122,7 @@ const L=require('./rlib.js');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'
     for(let s=0;s<120*150;s++){P3.drive();if(!(s%30))P3.noCivs();RACER.worldStep(1/120);const t=s/120;let n=0;for(const c of TR.cars)if(c.alive&&c.kind==1&&c.cm>0)n++;maxC=Math.max(maxC,n);if(COP.heat==0&&tLost<0){tLost=t;break}}
     window.copTrigger=trig;o.tLost=+tLost.toFixed(1);o.maxC=maxC;o.loseT=COP.D.loseT;P3.clear();return o});
   ok(E.country>=1&&E.country<=4&&E.cMax<=1,'8 two minutes parked on the ring (country, batch 138): patrols come by ('+E.country+' different cars), never more than '+E.cMax+' at once');
-  ok(E.spawned>=1&&E.spawned<=2&&E.inView==0,'8 '+E.spawned+' patrol car(s) in 2 minutes parked downtown (one every 110 s at most), none appeared within sight distance');
+  ok(E.spawned>=1&&E.spawned<=8&&E.inView==0,'8 '+E.spawned+' patrol car(s) in 2 minutes parked downtown (batch 138: two at a time, a new one every 16-42 s, so 8 at most), '+E.inView+' appeared within sight distance');
   ok(E.lightsOn==0,'8 patrols drive with their light bar off (no siren or flashing samples: '+E.lightsOn+')');
   ok(E.tLost>6&&E.tLost<150,'8 one star, driving away flat out (72 m/s) round the ring: the police lose you after '+E.tLost+' s ('+E.maxC+' chasers at most; out of their sight is enough, batch 67)');
   console.log('errs',T.errs.length?T.errs.slice(0,3):0);await T.close();console.log(bad?bad+' FAILED':'all passed');process.exit(bad||T.errs.length?1:0)})().catch(e=>{console.error(e);process.exit(1)});

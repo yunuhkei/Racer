@@ -13,7 +13,7 @@ assert '</script' not in js
 import subprocess,shutil
 _ter=os.path.join(here,'node_modules','.bin','terser')
 if not os.environ.get('RACER_NOMIN') and os.path.exists(_ter):
-  _MK={'/*TEXB64*/':'__TEXB64__:0','/*SFXB64*/':'__SFXB64__:0','/*VOXB64*/':'__VOXB64__:0','/*SAVE0*/':'__SAVE0__:0'}   # the data markers survive minifying as sentinels, then go back
+  _MK={'/*TEXB64*/':'__TEXB64__:0','/*SFXB64*/':'__SFXB64__:0','/*VOXD*/':'__VOXD__:0','/*SAVE0*/':'__SAVE0__:0'}   # the data markers survive minifying as sentinels, then go back
   for _a,_b in _MK.items():js=js.replace(_a,_b)
   _r=subprocess.run([_ter,'--compress','passes=2','--mangle','--comments','false','--ecma','2020'],input=js.encode('utf-8'),capture_output=True)
   if _r.returncode==0 and len(_r.stdout)>1000:
@@ -55,12 +55,14 @@ sv=os.path.join(here,'assets','save','save0.json')
 if '/*SAVE0*/' in js:
   import json as _j
   js=js.replace('/*SAVE0*/',(','.join('%s:%s'%(_j.dumps(k),_j.dumps(v)) for k,v in _j.load(open(sv)).items())) if os.path.isfile(sv) else '')
-# (batch 58) story voices: assets/vox/<line id>.mp3 become VOXB64 (none yet; ids come from tools/story_lines.js)
+# (batch 58/139) story voices: assets/vox/<line id>.mp3 are published beside the page (fetched when needed, like the music);
+# the page only gets VOXD, each recorded line's length in seconds (assets/vox/durations.json, written by tools/vo_split.py)
 vd=os.path.join(here,'assets','vox');vox=[]
-if os.path.isdir(vd):
-  for fn in sorted(os.listdir(vd)):
-    if fn.endswith('.mp3'):vox.append("%s:'%s'"%(fn[:-4],base64.b64encode(open(os.path.join(vd,fn),'rb').read()).decode()))
-if '/*VOXB64*/' in js:js=js.replace('/*VOXB64*/',','.join(vox))
+if os.path.isfile(os.path.join(vd,'durations.json')):
+  import json as _j2
+  for k,d in sorted(_j2.load(open(os.path.join(vd,'durations.json'))).items()):
+    if os.path.isfile(os.path.join(vd,k+'.mp3')):vox.append("%s:%.2f"%(k,d))
+if '/*VOXD*/' in js:js=js.replace('/*VOXD*/',','.join(vox))
 # (batch 112) music (CC0, OpenGameArt; see assets/music/CREDITS.md) is no longer embedded: assets/music/*.mp3 are published beside the page and fetched as they are needed (49_sfx.js MUSL)
 assert '/*TEXB64*/' in js
 js=js.replace('/*TEXB64*/',','.join(tex))

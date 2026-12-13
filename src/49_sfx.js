@@ -761,6 +761,7 @@ function sndSet(v) {
     localStorage.setItem('racer.sound', SND.on ? 'on' : 'off');
   } catch (e) {}
   if (AU.master && AU.ctx) AU.master.gain.setTargetAtTime(SND.on ? 0.5 : 0, AU.ctx.currentTime, 0.03);
+  if (AU.voxBus && AU.ctx) AU.voxBus.gain.setTargetAtTime(SND.on ? 1 : 0, AU.ctx.currentTime, 0.03);
 }
 function musNext() {
   musPlay(MUS.mood || musMood());
@@ -793,7 +794,7 @@ function musUpdate(t, mute) {
     if (MUS.fade <= 0.02) musPlay(MUS.want);
   } else MUS.fade = Math.min(1, MUS.fade + dt * 0.8);
   MUS.duck = Math.min(1, MUS.duck + 0.012);
-  const v = MUS.on ? MUS.vol * (mute ? 0.6 : 1) * MUS.duck * MUS.fade * (MUS.mood == 'free' ? 0.85 : 1) : 0;
+  const v = MUS.on ? MUS.vol * (mute ? 0.6 : 1) * MUS.duck * MUS.fade * (MUS.mood == 'free' ? 0.85 : 1) * (typeof STORY != 'undefined' && STORY.voxSrc ? 0.4 : 1) : 0; /* (batch 139) music dips under a story voice */
   if (MUS.g) MUS.g.gain.setTargetAtTime(v, t, 0.08);
   else MUS.el.volume = Math.min(1, v);
 }

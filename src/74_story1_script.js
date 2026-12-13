@@ -5,7 +5,7 @@
    A CHAPTER is a list of steps: SCENES (the car stops, letterbox bars, the camera cuts between shots, dialogue line by line; tap to go on, SKIP to skip) and EVENTS (a gold beam on the map:
    drive into it and a card offers it; the story's own races / time trials / escapes, run by the event code with named racers in fixed cars; pass to move on, or RETRY as often as you like).
    Between steps the RADIO talks over your driving (a panel at the top, never stops the game). Progress is saved after every step (localStorage 'racer.story').
-   VOICES: every line has an id (c1_prologue_03 ...); a recorded line in VOXB64 (racer/assets/vox/<id>.mp3, embedded by build.py) is played with it, radio lines through a radio filter;
+   VOICES: every line has an id (c1_prologue_03 ...); a recorded line (racer/assets/vox/<id>.mp3, listed in VOXD by build.py, fetched beside the page) is played with it, radio lines through a radio filter;
    without one the text alone shows, timed by its length. tools/story_lines.js lists every line for recording (racer/story/lines.csv). */
 const STORY = {
   flags: {},
@@ -32,9 +32,9 @@ const STORY = {
   vox: {},
   voxSrc: null
 };
-const VOXB64 = {
-  /*VOXB64*/
-};
+const VOXD = {
+  /*VOXD*/
+}; /* (batch 139) recorded line id: length in seconds (the files are assets/vox/<id>.mp3) */
 const STORY_WHO = {
   STATIC: {n: 'DJ STATIC', c: '#ff8a2a', radio: 1},
   MARGO: {n: 'MARGO', c: '#5fd4c4'},

@@ -764,7 +764,7 @@ function fxText(c, t, x, y, px, col, al, glow) {
 /* (batch 130) UPDATES ON THE WEB LINK: on GitHub Pages a phone (above all a home-screen app) keeps an old copy of the page. build.py stamps each build with a version
    (RACER_VER) and writes version.txt beside the page; on github.io the page asks for version.txt (never cached) and, if a newer build is out, reloads itself at
    ?v=<version>, a new address the phone has never cached. Only in the first 20 s (never in the middle of a drive), and never twice for the same version. */
-const RACER_VER = 'dc5289304bd0';
+const RACER_VER = '5078e34daf9c';
 (function () {
   try {
     if (!/github\.io$/.test(location.hostname) || typeof fetch != 'function') return;
@@ -19158,6 +19158,7 @@ function sndSet(v) {
     localStorage.setItem('racer.sound', SND.on ? 'on' : 'off');
   } catch (e) {}
   if (AU.master && AU.ctx) AU.master.gain.setTargetAtTime(SND.on ? 0.5 : 0, AU.ctx.currentTime, 0.03);
+  if (AU.voxBus && AU.ctx) AU.voxBus.gain.setTargetAtTime(SND.on ? 1 : 0, AU.ctx.currentTime, 0.03);
 }
 function musNext() {
   musPlay(MUS.mood || musMood());
@@ -19190,7 +19191,7 @@ function musUpdate(t, mute) {
     if (MUS.fade <= 0.02) musPlay(MUS.want);
   } else MUS.fade = Math.min(1, MUS.fade + dt * 0.8);
   MUS.duck = Math.min(1, MUS.duck + 0.012);
-  const v = MUS.on ? MUS.vol * (mute ? 0.6 : 1) * MUS.duck * MUS.fade * (MUS.mood == 'free' ? 0.85 : 1) : 0;
+  const v = MUS.on ? MUS.vol * (mute ? 0.6 : 1) * MUS.duck * MUS.fade * (MUS.mood == 'free' ? 0.85 : 1) * (typeof STORY != 'undefined' && STORY.voxSrc ? 0.4 : 1) : 0; /* (batch 139) music dips under a story voice */
   if (MUS.g) MUS.g.gain.setTargetAtTime(v, t, 0.08);
   else MUS.el.volume = Math.min(1, v);
 }
@@ -20099,10 +20100,17 @@ function audioStart() {
       comp.ratio.value = 4;
       comp.attack.value = 0.004;
       comp.release.value = 0.25;
-      master.connect(comp);
+      /* (batch 139) the story voices skip the duck: everything else dips under a line being spoken */
+      AU.duck = x.createGain();
+      AU.voxBus = x.createGain();
+      AU.voxBus.gain.value = typeof SND != 'undefined' && !SND.on ? 0 : 1;
+      master.connect(AU.duck);
+      AU.duck.connect(comp);
+      AU.voxBus.connect(comp);
       comp.connect(x.destination);
     } catch (e) {
       master.connect(x.destination);
+      AU.duck = AU.voxBus = null;
     }
     /* (batch 114) sounds come from where they are: the car's own sounds (engine, tyres, hits) through a panner that follows the car, the listener is the camera */
     const car = (AU.car = sfxPanner(x, 14, 1));
@@ -20202,6 +20210,7 @@ function audioStart() {
     AU.ready = true;
     if (typeof sfxLoad == 'function') sfxLoad(x);
     if (typeof musStart == 'function') musStart(x);
+    if (typeof voxWake == 'function') voxWake(); /* (batch 139) */
   } catch (e) {}
 } /* then the recorded sounds (49_sfx.js) */
 /* a bang (a tyre bursting): a short burst of noise */
@@ -41214,7 +41223,7 @@ RACER_POOL.sort((a, b) => a.top - b.top);
    A CHAPTER is a list of steps: SCENES (the car stops, letterbox bars, the camera cuts between shots, dialogue line by line; tap to go on, SKIP to skip) and EVENTS (a gold beam on the map:
    drive into it and a card offers it; the story's own races / time trials / escapes, run by the event code with named racers in fixed cars; pass to move on, or RETRY as often as you like).
    Between steps the RADIO talks over your driving (a panel at the top, never stops the game). Progress is saved after every step (localStorage 'racer.story').
-   VOICES: every line has an id (c1_prologue_03 ...); a recorded line in VOXB64 (racer/assets/vox/<id>.mp3, embedded by build.py) is played with it, radio lines through a radio filter;
+   VOICES: every line has an id (c1_prologue_03 ...); a recorded line (racer/assets/vox/<id>.mp3, listed in VOXD by build.py, fetched beside the page) is played with it, radio lines through a radio filter;
    without one the text alone shows, timed by its length. tools/story_lines.js lists every line for recording (racer/story/lines.csv). */
 const STORY = {
   flags: {},
@@ -41241,9 +41250,9 @@ const STORY = {
   vox: {},
   voxSrc: null
 };
-const VOXB64 = {
-  
-};
+const VOXD = {
+  c1_deacon_drive_01:4.99,c1_deacon_drive_02:0.88,c1_deacon_lose_01:3.51,c1_deacon_pre_01:4.63,c1_deacon_pre_02:4.48,c1_deacon_ws_01:1.64,c1_deacon_ws_02:2.51,c1_deacon_ws_03:4.81,c1_deacon_ws_05:3.48,c1_deacon_ws_06:4.08,c1_fennec_drive_01:3.61,c1_fennec_drive_02:4.40,c1_fennec_drive_03:6.07,c1_fennec_lose_01:3.77,c1_fennec_pre_01:4.21,c1_fennec_pre_02:7.16,c1_fennec_ws_01:0.75,c1_fennec_ws_02:4.63,c1_fennec_ws_03:4.29,c1_heat_lose_01:4.51,c1_heat_pre_01:2.71,c1_heat_pre_02:4.82,c1_heat_win_01:3.65,c1_heat_win_02:5.09,c1_open_l_01:5.00,c1_open_l_02:5.05,c1_open_l_03:3.07,c1_prologue_l_01:6.34,c1_prologue_l_02:5.56,c1_prologue_l_03:1.47,c1_prologue_l_04:1.50,c1_prologue_l_06:5.41,c1_prologue_l_07:4.11,c1_prologue_l_09:2.54,c1_prologue_l_10:1.57,c1_prologue_l_11:1.20,c1_prologue_l_12:0.86,c1_prologue_l_13:3.73,c1_prologue_l_15:4.19,c1_prologue_l_16:5.62,c1_prologue_l_17:3.67,c1_prologue_l_18:4.02,c1_test_drive_01:1.78,c1_test_drive_02:5.29,c1_test_drive_03:7.36,c1_test_lose_01:3.58,c1_test_win_01:3.84,c1_test_win_02:4.81,c2_heat_lose_01:3.67,c2_heat_pre_01:5.20,c2_heat_pre_02:4.00,c2_heat_win_01:2.94,c2_heat_win_02:4.17,c2_intro_l_01:7.08,c2_intro_l_02:3.91,c2_intro_l_03:4.33,c2_intro_l_04:4.78,c2_intro_l_05:5.65,c2_jules_drive_01:5.80,c2_jules_drive_02:3.80,c2_jules_drive_03:3.56,c2_jules_lose_01:1.37,c2_jules_lose_02:2.30,c2_jules_pre_01:3.17,c2_jules_pre_02:3.39,c2_jules_pre_03:4.21,c2_jules_ws_02:4.11,c2_jules_ws_03:4.34,c2_jules_ws_04:4.41,c2_kings_drive_01:4.05,c2_kings_drive_02:3.87,c2_kings_lose_01:1.71,c2_kings_pre_01:4.94,c2_kings_pre_02:1.30,c2_kings_win_01:3.24,c2_kings_win_02:1.57,c2_mulholland_drive_01:3.44,c2_mulholland_drive_02:5.55,c2_mulholland_lose_01:3.58,c2_mulholland_win_01:2.16,c2_mulholland_win_02:2.61,c2_ray_drive_01:4.23,c2_ray_lose_01:2.89,c2_ray_pre_01:4.81,c2_ray_pre_02:4.23,c2_ray_ws_01:5.75,c2_ray_ws_02:3.30,c2_ray_ws_03:5.37,c3_crane_drive_01:5.13,c3_crane_lose_01:0.51,c3_crane_pre_02:3.03,c3_crane_ws_01:1.28,c3_crane_ws_02:4.21,c3_crane_ws_03:6.14,c3_crane_ws_04:3.88,c3_heat_lose_01:2.85,c3_heat_pre_01:4.19,c3_heat_win_01:4.08,c3_intro_l_01:7.06,c3_intro_l_02:5.18,c3_intro_l_03:4.32,c3_intro_l_04:3.72,c3_jules_drive_01:5.03,c3_jules_lose_01:4.72,c3_jules_pre_01:4.28,c3_jules_pre_02:4.15,c3_jules_ws_01:3.28,c3_jules_ws_02:2.17,c3_jules_ws_03:6.17,c3_pass_drive_01:3.97,c3_pass_lose_01:3.60,c3_pass_win_01:4.49,c3_ridge_lose_01:2.17,c3_ridge_pre_01:3.37,c3_ridge_pre_02:2.04,c3_ridge_win_01:2.68,c3_ridge_win_02:5.69,c4_ambush_drive_01:5.58,c4_ambush_lose_01:2.87,c4_ambush_pre_01:2.45,c4_ambush_pre_02:3.29,c4_ambush_win_01:3.49,c4_canyon_drive_01:5.23,c4_canyon_lose_01:3.20,c4_canyon_win_01:6.15,c4_dunes_lose_01:2.07,c4_dunes_pre_01:4.89,c4_dunes_pre_02:0.46,c4_dunes_win_01:3.43,c4_help_l_01:0.98,c4_help_l_04:6.15,c4_help_l_05:4.22,c4_help_l_06:4.19,c4_intro_l_01:6.44,c4_intro_l_02:5.11,c4_intro_l_03:4.74,c4_intro_l_04:1.27,c4_nohelp_l_01:4.05,c4_nohelp_l_02:3.66,c4_saint_drive_01:5.73,c4_saint_lose_01:4.93,c4_saint_pre_01:4.99,c4_saint_pre_02:4.18,c4_saint_ws_01:2.64,c4_saint_ws_02:4.86,c4_saint_ws_03:3.28,c4_saint_ws_04:3.08,c4_wreck_l_01:5.12,c4_wreck_l_02:3.99,c5_epilogue2_l_01:7.43,c5_epilogue2_l_02:2.85,c5_epilogue2_l_03:4.20,c5_epilogue2_l_04:3.09,c5_epilogue2_l_05:5.79,c5_epilogue_l_01:7.43,c5_epilogue_l_02:2.85,c5_epilogue_l_04:2.50,c5_epilogue_l_05:2.45,c5_epilogue_l_06:5.30,c5_epilogue_l_08:0.73,c5_epilogue_l_09:5.79,c5_heat_lose_01:3.98,c5_heat_pre_01:5.31,c5_heat_win_01:5.57,c5_house2_lose_01:3.71,c5_house2_pre_01:4.37,c5_house2_pre_02:4.23,c5_house2_ws_02:4.60,c5_house2_ws_03:3.87,c5_house_drive_01:4.76,c5_house_drive_02:3.43,c5_house_lose_01:3.71,c5_house_pre_01:4.37,c5_house_pre_03:4.96,c5_house_ws_02:4.60,c5_house_ws_03:3.78,c5_house_ws_04:3.87,c5_intro_l_01:5.54,c5_intro_l_02:6.02,c5_intro_l_03:2.94,c5_intro_l_04:5.91,c5_intro_l_05:3.53,c5_road_lose_01:2.47,c5_road_pre_01:2.96,c5_road_pre_02:2.14,c5_road_win_01:3.48,c5_strip_drive_01:3.80,c5_strip_lose_01:2.40,c5_strip_win_01:4.65
+}; /* (batch 139) recorded line id: length in seconds (the files are assets/vox/<id>.mp3) */
 const STORY_WHO = {
   STATIC: {n: 'DJ STATIC', c: '#ff8a2a', radio: 1},
   MARGO: {n: 'MARGO', c: '#5fd4c4'},
@@ -42229,11 +42238,14 @@ function storyAdvance() {
 /* ---- the radio: lines over your driving ---- */
 function storyRadio(lines) {
   if (!lines) return;
+  voxPreload(lines);
   for (const l of lines) STORY.radio.push(l);
 }
 const storyDur = l => {
-  const v = STORY.vox[l[2] && l[2].id];
-  return v && v.duration ? v.duration + 0.35 : Math.max(2.2, Math.min(6.5, 1.3 + l[1].length * 0.052));
+  const id = l[2] && l[2].id,
+    v = STORY.vox[id],
+    d = (v && v.duration) || (AU.ctx && VOXD[id]) || 0; /* (batch 139) a recorded line lasts as long as its voice */
+  return d ? Math.max(1.6, d + 0.45 + (STORY.voxL === l ? STORY.voxLate : 0)) : Math.max(2.2, Math.min(6.5, 1.3 + l[1].length * 0.052)); /* a voice that started late (still loading) keeps its subtitle up to its end */
 };
 /* ---- scenes ---- */
 function storyScene(sc, onDone) {
@@ -42253,6 +42265,7 @@ function storyScene(sc, onDone) {
   STORY.radio = [];
   STORY.rcur = null;
   if (sc.actor) storyActorSpawn(sc.actor);
+  voxPreload(sc.lines);
   storyLine(0);
 }
 function storyLine(i) {
@@ -42420,56 +42433,108 @@ function storyCam() {
     0.78
   );
 }
-/* ---- voices (when recorded lines exist) ---- */
+/* ---- voices (when recorded lines exist) ----
+   (batch 139) the recorded lines (Runway text to speech, story/vo_batches.json) are files beside the page, assets/vox/<line id>.mp3,
+   like the music: fetched when a scene or a radio call starts, decoded once and kept (STORY.vox), so a retry or a replay
+   costs nothing. VOXD (written by build.py) lists the recorded lines with their length, so a line is paced to its voice even
+   before the file arrives. Under a voice the music and the game's sounds dip (AU.duck, MUS); the voice itself goes round the duck. */
+function voxLoad(id, cb) {
+  if (!id || !VOXD[id] || !AU.ctx) return;
+  const v = STORY.vox[id] || (STORY.vox[id] = {});
+  if (v.buf) {
+    if (cb) cb(v.buf);
+    return;
+  }
+  if (cb) (v.cbs || (v.cbs = [])).push(cb);
+  if (v.req || v.bad) return;
+  v.req = 1;
+  try {
+    fetch('assets/vox/' + id + '.mp3')
+      .then(r => {
+        if (!r.ok) throw 0;
+        return r.arrayBuffer();
+      })
+      .then(a => new Promise((ok, no) => AU.ctx.decodeAudioData(a, ok, no)))
+      .then(b => {
+        v.buf = b;
+        v.duration = b.duration;
+        const c = v.cbs || [];
+        v.cbs = null;
+        for (const f of c) f(b);
+      })
+      .catch(() => {
+        v.bad = 1;
+        v.cbs = null;
+      });
+  } catch (e) {
+    v.bad = 1;
+  }
+}
+function voxPreload(lines) {
+  if (lines) for (const l of lines) voxLoad(l[2] && l[2].id);
+}
+function voxDuck(on) {
+  const x = AU.ctx;
+  if (AU.duck && x) AU.duck.gain.setTargetAtTime(on ? 0.45 : 1, x.currentTime, on ? 0.05 : 0.25);
+}
 function voxPlay(l) {
   voxStop();
   const id = l[2] && l[2].id;
-  if (!id || !VOXB64[id] || !AU.ready) return;
+  if (!id || !VOXD[id] || !AU.ready || !AU.ctx) return;
   const x = AU.ctx,
-    go = b => {
-      const s = x.createBufferSource();
-      s.buffer = b;
-      let n = s;
-      if (l[0] == 'STATIC' || (l[2] && l[2].r)) {
-        const f = x.createBiquadFilter();
-        f.type = 'bandpass';
-        f.frequency.value = 1700;
-        f.Q.value = 0.7;
-        s.connect(f);
-        n = f;
+    tok = (STORY.voxTok = (STORY.voxTok || 0) + 1),
+    t0 = performance.now();
+  voxLoad(id, b => {
+    /* only the line still on screen, and not a voice that turns up long after its subtitle */
+    if (STORY.voxTok != tok || performance.now() - t0 > 900) return;
+    const s = x.createBufferSource();
+    s.buffer = b;
+    let n = s;
+    if (l[0] == 'STATIC' || (l[2] && l[2].r)) {
+      const f = x.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 1700;
+      f.Q.value = 0.7;
+      s.connect(f);
+      n = f;
+    }
+    const g = x.createGain();
+    g.gain.value = AU.voxBus ? 1.1 : 1.4;
+    n.connect(g);
+    g.connect(AU.voxBus || AU.master);
+    s.onended = () => {
+      if (STORY.voxSrc == s) {
+        STORY.voxSrc = null;
+        voxDuck(0);
       }
-      const g = x.createGain();
-      g.gain.value = 1.4;
-      n.connect(g);
-      g.connect(AU.master);
-      s.start();
-      STORY.voxSrc = s;
     };
-  const v = STORY.vox[id];
-  if (v && v.buf) {
-    go(v.buf);
-    return;
+    s.start();
+    STORY.voxSrc = s;
+    STORY.voxL = l;
+    STORY.voxLate = (performance.now() - t0) / 1000;
+    voxDuck(1);
+  });
+}
+function voxWake() {
+  /* sound starts with the first tap: the scene on screen then (the prologue) gets its voices from the line it is on */
+  if (!STORY.dlg) return voxPreload(STORY.radio);
+  const D = STORY.dlg,
+    l = D.lines[D.i];
+  voxPreload(D.lines);
+  if (l && l[2] && VOXD[l[2].id] && !STORY.voxSrc) {
+    D.t = 0;
+    voxPlay(l);
   }
-  try {
-    const bin = atob(VOXB64[id]),
-      u = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-    x.decodeAudioData(
-      u.buffer,
-      b => {
-        STORY.vox[id] = {buf: b, duration: b.duration};
-        go(b);
-      },
-      () => {}
-    );
-  } catch (e) {}
 }
 function voxStop() {
+  STORY.voxTok = (STORY.voxTok || 0) + 1;
   if (STORY.voxSrc) {
-    try {
-      STORY.voxSrc.stop();
-    } catch (e) {}
+    const s = STORY.voxSrc;
     STORY.voxSrc = null;
+    try {
+      s.stop();
+    } catch (e) {}
+    voxDuck(0);
   }
 }
 /* ---- events ---- */
@@ -42646,7 +42711,7 @@ function storyTick(dt) {
           ac.race.done = EV.t;
           ac.v *= Math.exp(-dt * 3.5);
         }
-        if (o.a == 'actorGo' && dd > 20 && D.t < 9) D.t = Math.min(D.t, storyDur(l) - 0.05);
+        if (o.a == 'actorGo' && dd > 20 && (D.wait = (D.wait || 0) + dt) < 9) D.t = Math.min(D.t, storyDur(l) - 0.05); /* (batch 139) held for the car at most 9 s (D.t itself is held, so it could never reach 9) */
       }
     }
     if (D.i >= 0 && D.t > storyDur(D.lines[D.i])) storyLine(D.i + 1);
@@ -43821,22 +43886,25 @@ function netMsg(m) {
   if (!m || typeof m != 'object') return;
   const now = performance.now();
   NET.lastRx = now;
+  const fin = v => typeof v == 'number' && isFinite(v); /* (batch 139) a broken or tampered message is dropped, never half used */
   if (m.t == 's') {
-    if (!NET.them) return;
+    if (!NET.them || !['ts', 'x', 'y', 'z', 'a', 'p', 'r', 'v'].every(k => fin(m[k])) || Math.abs(m.x) > 1e5 || Math.abs(m.z) > 1e5 || Math.abs(m.y) > 1e4) return;
     const k = now - m.ts;
     NET.koff = NET.koff == null ? k : Math.min(k, NET.koff + 0.02 * 66); /* the smallest delay seen, creeping up slowly so a clock drift is followed */
     NET.buf.push(m);
     if (NET.buf.length > 40) NET.buf.shift();
   } else if (m.t == 'hi') {
     const was = NET.them;
-    NET.them = {name: String(m.name || 'FRIEND').slice(0, 12).toUpperCase(), car: String(m.car || ''), paint: Array.isArray(m.paint) ? m.paint : null};
+    NET.them = {name: String(m.name || 'FRIEND').slice(0, 12).toUpperCase(), car: String(m.car || ''), paint: Array.isArray(m.paint) && m.paint.length >= 3 && m.paint.slice(0, 3).every(fin) ? m.paint.slice(0, 3).map(v => clamp(v, 0, 1)) : null};
     NET.car = netMakeCar(NET.them);
     if (!was) {
       safeToast(NET.them.name + ' IS HERE', 2.5);
       netStatus('Connected to ' + NET.them.name + '. Close this and drive.');
     }
   } else if (m.t == 'p') netTx({t: 'q', a: m.a});
-  else if (m.t == 'q') NET.rtt = NET.rtt * 0.7 + (now - m.a) * 0.3;
+  else if (m.t == 'q') {
+    if (fin(m.a) && now - m.a >= 0 && now - m.a < 1e4) NET.rtt = NET.rtt * 0.7 + (now - m.a) * 0.3;
+  }
   else if (m.t == 'full') netStatus('That game already has two players.');
   else if (m.t == 'inv') netGotInvite(m);
   else if (m.t == 'acc') netAccepted(m);
@@ -44200,8 +44268,9 @@ function netEvEnd(ev, t, ok) {
 }
 function netGotFin(m) {
   const r = NET.race;
-  if (!r || r.id != m.id) return;
-  r.them = {t: +m.tm, ok: !!m.ok};
+  if (!r || r.id != m.id || r.them) return; /* (batch 139) their first finish message is final */
+  const tm = +m.tm;
+  r.them = {t: tm, ok: !!m.ok && isFinite(tm) && tm > 0}; /* (batch 139) a time that is not a time counts as not finished */
   if (!r.me && NET.them) safeToast(NET.them.name + (m.ok ? ' FINISHED  ' + netTime(r.them.t) : ' IS OUT'), 2.5);
   netResult();
 }

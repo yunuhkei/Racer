@@ -178,11 +178,14 @@ function storyAdvance() {
 /* ---- the radio: lines over your driving ---- */
 function storyRadio(lines) {
   if (!lines) return;
+  voxPreload(lines);
   for (const l of lines) STORY.radio.push(l);
 }
 const storyDur = l => {
-  const v = STORY.vox[l[2] && l[2].id];
-  return v && v.duration ? v.duration + 0.35 : Math.max(2.2, Math.min(6.5, 1.3 + l[1].length * 0.052));
+  const id = l[2] && l[2].id,
+    v = STORY.vox[id],
+    d = (v && v.duration) || (AU.ctx && VOXD[id]) || 0; /* (batch 139) a recorded line lasts as long as its voice */
+  return d ? Math.max(1.6, d + 0.45 + (STORY.voxL === l ? STORY.voxLate : 0)) : Math.max(2.2, Math.min(6.5, 1.3 + l[1].length * 0.052)); /* a voice that started late (still loading) keeps its subtitle up to its end */
 };
 /* ---- scenes ---- */
 function storyScene(sc, onDone) {
@@ -202,6 +205,7 @@ function storyScene(sc, onDone) {
   STORY.radio = [];
   STORY.rcur = null;
   if (sc.actor) storyActorSpawn(sc.actor);
+  voxPreload(sc.lines);
   storyLine(0);
 }
 function storyLine(i) {
@@ -369,56 +373,108 @@ function storyCam() {
     0.78
   );
 }
-/* ---- voices (when recorded lines exist) ---- */
+/* ---- voices (when recorded lines exist) ----
+   (batch 139) the recorded lines (Runway text to speech, story/vo_batches.json) are files beside the page, assets/vox/<line id>.mp3,
+   like the music: fetched when a scene or a radio call starts, decoded once and kept (STORY.vox), so a retry or a replay
+   costs nothing. VOXD (written by build.py) lists the recorded lines with their length, so a line is paced to its voice even
+   before the file arrives. Under a voice the music and the game's sounds dip (AU.duck, MUS); the voice itself goes round the duck. */
+function voxLoad(id, cb) {
+  if (!id || !VOXD[id] || !AU.ctx) return;
+  const v = STORY.vox[id] || (STORY.vox[id] = {});
+  if (v.buf) {
+    if (cb) cb(v.buf);
+    return;
+  }
+  if (cb) (v.cbs || (v.cbs = [])).push(cb);
+  if (v.req || v.bad) return;
+  v.req = 1;
+  try {
+    fetch('assets/vox/' + id + '.mp3')
+      .then(r => {
+        if (!r.ok) throw 0;
+        return r.arrayBuffer();
+      })
+      .then(a => new Promise((ok, no) => AU.ctx.decodeAudioData(a, ok, no)))
+      .then(b => {
+        v.buf = b;
+        v.duration = b.duration;
+        const c = v.cbs || [];
+        v.cbs = null;
+        for (const f of c) f(b);
+      })
+      .catch(() => {
+        v.bad = 1;
+        v.cbs = null;
+      });
+  } catch (e) {
+    v.bad = 1;
+  }
+}
+function voxPreload(lines) {
+  if (lines) for (const l of lines) voxLoad(l[2] && l[2].id);
+}
+function voxDuck(on) {
+  const x = AU.ctx;
+  if (AU.duck && x) AU.duck.gain.setTargetAtTime(on ? 0.45 : 1, x.currentTime, on ? 0.05 : 0.25);
+}
 function voxPlay(l) {
   voxStop();
   const id = l[2] && l[2].id;
-  if (!id || !VOXB64[id] || !AU.ready) return;
+  if (!id || !VOXD[id] || !AU.ready || !AU.ctx) return;
   const x = AU.ctx,
-    go = b => {
-      const s = x.createBufferSource();
-      s.buffer = b;
-      let n = s;
-      if (l[0] == 'STATIC' || (l[2] && l[2].r)) {
-        const f = x.createBiquadFilter();
-        f.type = 'bandpass';
-        f.frequency.value = 1700;
-        f.Q.value = 0.7;
-        s.connect(f);
-        n = f;
+    tok = (STORY.voxTok = (STORY.voxTok || 0) + 1),
+    t0 = performance.now();
+  voxLoad(id, b => {
+    /* only the line still on screen, and not a voice that turns up long after its subtitle */
+    if (STORY.voxTok != tok || performance.now() - t0 > 900) return;
+    const s = x.createBufferSource();
+    s.buffer = b;
+    let n = s;
+    if (l[0] == 'STATIC' || (l[2] && l[2].r)) {
+      const f = x.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 1700;
+      f.Q.value = 0.7;
+      s.connect(f);
+      n = f;
+    }
+    const g = x.createGain();
+    g.gain.value = AU.voxBus ? 1.1 : 1.4;
+    n.connect(g);
+    g.connect(AU.voxBus || AU.master);
+    s.onended = () => {
+      if (STORY.voxSrc == s) {
+        STORY.voxSrc = null;
+        voxDuck(0);
       }
-      const g = x.createGain();
-      g.gain.value = 1.4;
-      n.connect(g);
-      g.connect(AU.master);
-      s.start();
-      STORY.voxSrc = s;
     };
-  const v = STORY.vox[id];
-  if (v && v.buf) {
-    go(v.buf);
-    return;
+    s.start();
+    STORY.voxSrc = s;
+    STORY.voxL = l;
+    STORY.voxLate = (performance.now() - t0) / 1000;
+    voxDuck(1);
+  });
+}
+function voxWake() {
+  /* sound starts with the first tap: the scene on screen then (the prologue) gets its voices from the line it is on */
+  if (!STORY.dlg) return voxPreload(STORY.radio);
+  const D = STORY.dlg,
+    l = D.lines[D.i];
+  voxPreload(D.lines);
+  if (l && l[2] && VOXD[l[2].id] && !STORY.voxSrc) {
+    D.t = 0;
+    voxPlay(l);
   }
-  try {
-    const bin = atob(VOXB64[id]),
-      u = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-    x.decodeAudioData(
-      u.buffer,
-      b => {
-        STORY.vox[id] = {buf: b, duration: b.duration};
-        go(b);
-      },
-      () => {}
-    );
-  } catch (e) {}
 }
 function voxStop() {
+  STORY.voxTok = (STORY.voxTok || 0) + 1;
   if (STORY.voxSrc) {
-    try {
-      STORY.voxSrc.stop();
-    } catch (e) {}
+    const s = STORY.voxSrc;
     STORY.voxSrc = null;
+    try {
+      s.stop();
+    } catch (e) {}
+    voxDuck(0);
   }
 }
 /* ---- events ---- */
@@ -595,7 +651,7 @@ function storyTick(dt) {
           ac.race.done = EV.t;
           ac.v *= Math.exp(-dt * 3.5);
         }
-        if (o.a == 'actorGo' && dd > 20 && D.t < 9) D.t = Math.min(D.t, storyDur(l) - 0.05);
+        if (o.a == 'actorGo' && dd > 20 && (D.wait = (D.wait || 0) + dt) < 9) D.t = Math.min(D.t, storyDur(l) - 0.05); /* (batch 139) held for the car at most 9 s (D.t itself is held, so it could never reach 9) */
       }
     }
     if (D.i >= 0 && D.t > storyDur(D.lines[D.i])) storyLine(D.i + 1);

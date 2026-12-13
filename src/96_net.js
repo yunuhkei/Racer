@@ -207,22 +207,25 @@ function netMsg(m) {
   if (!m || typeof m != 'object') return;
   const now = performance.now();
   NET.lastRx = now;
+  const fin = v => typeof v == 'number' && isFinite(v); /* (batch 139) a broken or tampered message is dropped, never half used */
   if (m.t == 's') {
-    if (!NET.them) return;
+    if (!NET.them || !['ts', 'x', 'y', 'z', 'a', 'p', 'r', 'v'].every(k => fin(m[k])) || Math.abs(m.x) > 1e5 || Math.abs(m.z) > 1e5 || Math.abs(m.y) > 1e4) return;
     const k = now - m.ts;
     NET.koff = NET.koff == null ? k : Math.min(k, NET.koff + 0.02 * 66); /* the smallest delay seen, creeping up slowly so a clock drift is followed */
     NET.buf.push(m);
     if (NET.buf.length > 40) NET.buf.shift();
   } else if (m.t == 'hi') {
     const was = NET.them;
-    NET.them = {name: String(m.name || 'FRIEND').slice(0, 12).toUpperCase(), car: String(m.car || ''), paint: Array.isArray(m.paint) ? m.paint : null};
+    NET.them = {name: String(m.name || 'FRIEND').slice(0, 12).toUpperCase(), car: String(m.car || ''), paint: Array.isArray(m.paint) && m.paint.length >= 3 && m.paint.slice(0, 3).every(fin) ? m.paint.slice(0, 3).map(v => clamp(v, 0, 1)) : null};
     NET.car = netMakeCar(NET.them);
     if (!was) {
       safeToast(NET.them.name + ' IS HERE', 2.5);
       netStatus('Connected to ' + NET.them.name + '. Close this and drive.');
     }
   } else if (m.t == 'p') netTx({t: 'q', a: m.a});
-  else if (m.t == 'q') NET.rtt = NET.rtt * 0.7 + (now - m.a) * 0.3;
+  else if (m.t == 'q') {
+    if (fin(m.a) && now - m.a >= 0 && now - m.a < 1e4) NET.rtt = NET.rtt * 0.7 + (now - m.a) * 0.3;
+  }
   else if (m.t == 'full') netStatus('That game already has two players.');
   else if (m.t == 'inv') netGotInvite(m);
   else if (m.t == 'acc') netAccepted(m);
@@ -586,8 +589,9 @@ function netEvEnd(ev, t, ok) {
 }
 function netGotFin(m) {
   const r = NET.race;
-  if (!r || r.id != m.id) return;
-  r.them = {t: +m.tm, ok: !!m.ok};
+  if (!r || r.id != m.id || r.them) return; /* (batch 139) their first finish message is final */
+  const tm = +m.tm;
+  r.them = {t: tm, ok: !!m.ok && isFinite(tm) && tm > 0}; /* (batch 139) a time that is not a time counts as not finished */
   if (!r.me && NET.them) safeToast(NET.them.name + (m.ok ? ' FINISHED  ' + netTime(r.them.t) : ' IS OUT'), 2.5);
   netResult();
 }

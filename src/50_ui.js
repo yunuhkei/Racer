@@ -902,10 +902,17 @@ function audioStart() {
       comp.ratio.value = 4;
       comp.attack.value = 0.004;
       comp.release.value = 0.25;
-      master.connect(comp);
+      /* (batch 139) the story voices skip the duck: everything else dips under a line being spoken */
+      AU.duck = x.createGain();
+      AU.voxBus = x.createGain();
+      AU.voxBus.gain.value = typeof SND != 'undefined' && !SND.on ? 0 : 1;
+      master.connect(AU.duck);
+      AU.duck.connect(comp);
+      AU.voxBus.connect(comp);
       comp.connect(x.destination);
     } catch (e) {
       master.connect(x.destination);
+      AU.duck = AU.voxBus = null;
     }
     /* (batch 114) sounds come from where they are: the car's own sounds (engine, tyres, hits) through a panner that follows the car, the listener is the camera */
     const car = (AU.car = sfxPanner(x, 14, 1));
@@ -1005,6 +1012,7 @@ function audioStart() {
     AU.ready = true;
     if (typeof sfxLoad == 'function') sfxLoad(x);
     if (typeof musStart == 'function') musStart(x);
+    if (typeof voxWake == 'function') voxWake(); /* (batch 139) */
   } catch (e) {}
 } /* then the recorded sounds (49_sfx.js) */
 /* a bang (a tyre bursting): a short burst of noise */
