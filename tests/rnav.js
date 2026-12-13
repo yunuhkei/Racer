@@ -33,7 +33,7 @@ let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'FAIL ')+m);if(!c)bad++};
     /* pinch out (fingers move apart) */const k1=MAPV.k;mapDown('a',280,190);mapDown('b',380,190);mapMove('b',480,190);mapMove('a',180,190);mapUp('a');mapUp('b');out.pinch=MAPV.k/k1;
     /* limits */for(let i=0;i<60;i++)mapWheel(333,187,-1);out.maxK=MAPV.k<=MAPV.kMax+1e-9;for(let i=0;i<120;i++)mapWheel(333,187,1);out.minK=MAPV.k>=MAPV.k0-1e-9;
     /* tap on a road: take a road point, find where it is on screen, tap there */
-    MAPV.k=MAPV.k0*2.4;MAPV.x=C.x;MAPV.z=C.z;const S=UI.mapCv.width,pxm=S/RACER.W.size,rb=ROADS.find(q=>q.id=='ring'),i=Math.round(.45*rb.n),sx=(rb.X[i]-MAPV.x)*pxm*MAPV.k+UI.w/2,sy=(rb.Z[i]-MAPV.z)*pxm*MAPV.k+UI.h/2;
+    MAPV.k=MAPV.k0*2.4;MAPV.x=C.x;MAPV.z=C.z;const S=UI.mapCv.width,pxm=S/RACER.W.size,rb=ROADS.find(q=>q.id=='ring'),scr=j=>[(rb.X[j]-MAPV.x)*pxm*MAPV.k+UI.w/2,(rb.Z[j]-MAPV.z)*pxm*MAPV.k+UI.h/2],i=(()=>{/* (batch 152: a repair shop's icon sat on .45, and a tap on an icon opens its card) a ring point with no map icon under the finger */for(const f of[.45,.42,.48,.39,.51,.36,.54,.33,.57]){const j=Math.round(f*rb.n),q=scr(j);if(!mapPick(q[0],q[1],UI.btnU))return j}return Math.round(.45*rb.n)})(),sx=scr(i)[0],sy=scr(i)[1];MAPV.pop=null;
     if(sx>0&&sx<UI.w&&sy>0&&sy<UI.h){mapDown('t',sx,sy);mapUp('t');out.pend=!!NAV.pend;out.pendNear=NAV.pend?Math.hypot(NAV.pend.x-rb.X[i],NAV.pend.z-rb.Z[i]):-1}else{out.offscreen=1}
     /* tap on empty ground far from any road: no pin, a hint */NAV.pend=null;mapDown('u',20,20);mapUp('u');out.pend2=!!NAV.pend;
     return out});
