@@ -524,12 +524,13 @@ function dashToast(c, W_, H_, u, msg, al) {
 } /* in the game's big text style */
 
 /* ================= the pause console ================= */
-const PAUSE = {btns: [], k: {gfx: 0, sky: 0}, ka: {gfx: 0, sky: 0}};
+const PAUSE = {btns: [], k: {gfx: 0, sky: 0}, ka: {gfx: 0, sky: 0}, page: 0};
 const GFX_OPTS = ['auto', 'low', 'high'],
   GFX_LBL = ['AUTO', 'LOW', 'HIGH'];
 function pauseOpen() {
   if (UI.paused || MENU.open || GAME.state) return;
   UI.paused = true;
+  PAUSE.page = 0; /* (batch 140) it opens on the GAME page */
   DASH.pT0 = performance.now();
   UI.btn.forEach(b => (b.on = 0));
   IN.thr = IN.brk = IN.hand = 0;
@@ -537,79 +538,104 @@ function pauseOpen() {
 function pauseClose() {
   UI.paused = false;
 }
+/* (batch 140) THE PAUSE CONSOLE IN PAGES: a row of tabs under the trip computer, GAME / CONTROLS / SOUND / GRAPHICS / SAVES / ONLINE, one page each
+   (it opens on GAME, where QUIT / RESTART / MAP / RESET are). The round DRIVE button stays on the left of every page. */
+const PAUSE_PAGES = ['game', 'controls', 'sound', 'graphics', 'saves', 'online'];
 function pauseLayout(W_, H_, u) {
   const m = u * 0.3,
     cw = Math.min(W_ * 0.9, u * 13.4),
-    ch = Math.min(H_ * 0.74, u * 6.1),
+    ch = Math.min(H_ * 0.8, u * 6.4),
     p = Math.min(1, (performance.now() - DASH.pT0) / 520),
     e = 1 - Math.pow(1 - p, 3);
   const x = (W_ - cw) / 2,
     y = H_ - m - ch + (1 - e) * (ch + m * 2),
     pad = u * 0.3,
-    L = {x, y, w: cw, h: ch, pad, p, b: []};
-  L.lcd = {x: x + pad, y: y + pad, w: cw - pad * 2, h: u * 0.72};
-  const top = L.lcd.y + L.lcd.h + u * 0.32,
-    bot = y + ch - pad,
-    lw = (cw - pad * 3) * 0.54;
-  L.left = {x: x + pad, y: top, w: lw, h: bot - top};
-  L.right = {x: x + pad * 2 + lw, y: top, w: cw - pad * 3 - lw, h: bot - top};
+    L = {x, y, w: cw, h: ch, pad, p, b: []},
+    pg = PAUSE_PAGES[PAUSE.page | 0] || 'game';
+  L.page = pg;
+  L.lcd = {x: x + pad, y: y + pad, w: cw - pad * 2, h: u * 0.62};
   const add = (id, x, y, w, h, act, ex) => {
     const o = Object.assign({id, x, y, w, h, act}, ex || {});
     L.b.push(o);
     return o;
   };
-  const dr = Math.min(L.left.h * 0.36, u * 1.05);
-  add('drive', L.left.x, L.left.y + u * 0.05, dr * 2, dr * 2, () => pauseClose(), {round: dr});
-  const rx0 = L.left.x + dr * 2 + u * 0.2,
-    RK = ['fps', 'assist', 'lane', 'arrows', 'units', 'diff'].concat(['sound', 'music']),
-    rw = (L.left.x + L.left.w - rx0) / RK.length;
-  RK.forEach((id, i) =>
-    add(
-      id,
-      rx0 + i * rw + rw / 2 - Math.min(u * 0.54, rw * 0.88) / 2,
-      L.left.y + u * 0.1,
-      Math.min(u * 0.54, rw * 0.88) /* (batch 129) eight switches: narrower on small phones so they never overlap */,
-      u * 0.86,
-      () => {
-        if (id == 'fps') UI.showStats = !UI.showStats;
-        else if (id == 'diff') diffSet(DIFF.lv + 1);
-        else if (id == 'music') musSet(!MUS.on);
-        else if (id == 'sound') sndSet(!SND.on);
-        else if (id == 'units') unitsSet(!UNITS.imp);
-        else if (id == 'lane') laneSet((IN.laneLv + 1) % 4);
-        else if (id == 'arrows') arrowsSet(!IN.arrows);
-        else IN.auto = !IN.auto;
-      },
-      {rocker: 1, lw: rw}
-    )
-  ); /* ('assist' is the auto gas; LANE is lane assist) */
-  const ky = L.left.y + L.left.h - u * 0.62,
-    KK = EV.run ? (EV.run.ev.street ? ['quit', 'map', 'reset'] : ['quit', 'restart', 'map', 'reset']) : ['garage', 'saves', 'online', 'map', 'reset'],
-    kw = (L.left.w - u * 0.3 * (KK.length - 1)) / KK.length;
-  /* RESTART only in an event or a story mission (not a street race: that one starts rolling, next to a racer met on the road) */
-  KK.forEach((id, i) =>
-    add(id, L.left.x + i * (kw + u * 0.3), ky, kw, u * 0.6, () => pauseKey(id), {key: 1})
-  );
-  const kr = Math.min(L.right.w * 0.2, L.right.h * 0.27, u * 0.75);
-  [
-    ['gfx', GFX_LBL],
-    ['sky', ['DAY', 'OVERCAST', 'SUNSET']]
-  ].forEach(([id, lb], i) => {
-    const cx = L.right.x + L.right.w * (i ? 0.77 : 0.23),
-      cy = L.right.y + L.right.h * 0.5;
-    const kb = add(id, cx - kr, cy - kr, kr * 2, kr * 2, () => pauseKnob(id, (PAUSE.k[id] + 1) % lb.length), {
-      knob: kr,
-      cx,
-      cy,
-      labels: lb
+  /* the tabs */
+  const ty = L.lcd.y + L.lcd.h + u * 0.16,
+    th = u * 0.5,
+    tg = u * 0.12,
+    tw = (cw - pad * 2 - tg * (PAUSE_PAGES.length - 1)) / PAUSE_PAGES.length;
+  PAUSE_PAGES.forEach((id, i) => add('tab_' + id, x + pad + i * (tw + tg), ty, tw, th, () => (PAUSE.page = i), {tab: 1, on: id == pg}));
+  const top = ty + th + u * 0.3,
+    bot = y + ch - pad - u * 0.12;
+  L.left = {x: x + pad, y: top, w: cw - pad * 2, h: bot - top};
+  const dr = Math.min(L.left.h * 0.4, u * 1.0);
+  add('drive', L.left.x, L.left.y + u * 0.02, dr * 2, dr * 2, () => pauseClose(), {round: dr});
+  /* the page, right of DRIVE */
+  const px = L.left.x + dr * 2 + u * 0.45,
+    pw = L.left.x + L.left.w - px;
+  L.pg = {x: px, y: top, w: pw, h: L.left.h};
+  const rockers = RK => {
+    const rw = Math.min(u * 1.6, pw / Math.max(4, RK.length));
+    RK.forEach((id, i) =>
+      add(
+        id,
+        px + i * rw + rw / 2 - Math.min(u * 0.6, rw * 0.88) / 2,
+        top + u * 0.05,
+        Math.min(u * 0.6, rw * 0.88),
+        u * 0.9,
+        () => {
+          if (id == 'fps') UI.showStats = !UI.showStats;
+          else if (id == 'diff') diffSet(DIFF.lv + 1);
+          else if (id == 'music') musSet(!MUS.on);
+          else if (id == 'sound') sndSet(!SND.on);
+          else if (id == 'units') unitsSet(!UNITS.imp);
+          else if (id == 'lane') laneSet((IN.laneLv + 1) % 4);
+          else if (id == 'arrows') arrowsSet(!IN.arrows);
+          else IN.auto = !IN.auto;
+        },
+        {rocker: 1, lw: rw}
+      )
+    ); /* ('assist' is the auto gas; LANE is lane assist) */
+  };
+  const keys = (KK, ky) => {
+    const kw = Math.min(u * 2.6, (pw - u * 0.3 * (KK.length - 1)) / KK.length);
+    KK.forEach((id, i) => add(id, px + i * (kw + u * 0.3), ky, kw, u * 0.6, () => pauseKey(id), {key: 1}));
+  };
+  if (pg == 'game') {
+    rockers(['units', 'diff']);
+    /* RESTART only in an event or a story mission (not a street race: that one starts rolling, next to a racer met on the road) */
+    keys(EV.run ? (EV.run.ev.street ? ['quit', 'map', 'reset'] : ['quit', 'restart', 'map', 'reset']) : ['garage', 'map', 'reset'], bot - u * 0.62);
+  } else if (pg == 'controls') rockers(['assist', 'lane', 'arrows']);
+  else if (pg == 'sound') rockers(['sound', 'music']);
+  else if (pg == 'saves') {
+    L.note = 'Five save slots: each one a whole game of its own.';
+    keys(['saves'], top + u * 0.75);
+  } else if (pg == 'online') {
+    L.note = typeof NET != 'undefined' && NET.on && NET.them ? 'Online with ' + NET.them.name + '.' : 'Drive with a friend: host, or join with their code.';
+    keys(['online'], top + u * 0.75);
+  } else if (pg == 'graphics') {
+    rockers(['fps']);
+    const kr = Math.min(pw * 0.11, L.left.h * 0.24, u * 0.68);
+    [
+      ['gfx', GFX_LBL],
+      ['sky', ['DAY', 'OVERCAST', 'SUNSET']]
+    ].forEach(([id, lb], i) => {
+      const cx = px + Math.min(u * 1.6, pw / 4) + kr * 1.9 + i * kr * 4.6,
+        cy = top + L.left.h * 0.44;
+      add(id, cx - kr, cy - kr, kr * 2, kr * 2, () => pauseKnob(id, (PAUSE.k[id] + 1) % lb.length), {
+        knob: kr,
+        cx,
+        cy,
+        labels: lb
+      });
+      lb.forEach((t, j) => {
+        const a = pauseKnobAng(j, lb.length),
+          lx = cx + Math.sin(a) * kr * 1.5,
+          ly = cy - Math.cos(a) * kr * 1.5;
+        add(id + '_' + j, lx - u * 0.45, ly - u * 0.2, u * 0.9, u * 0.4, () => pauseKnob(id, j), {klabel: t, kid: id, kj: j});
+      });
     });
-    lb.forEach((t, j) => {
-      const a = pauseKnobAng(j, lb.length),
-        lx = cx + Math.sin(a) * kr * 1.5,
-        ly = cy - Math.cos(a) * kr * 1.5;
-      add(id + '_' + j, lx - u * 0.45, ly - u * 0.2, u * 0.9, u * 0.4, () => pauseKnob(id, j), {klabel: t, kid: id, kj: j});
-    });
-  });
+  }
   return L;
 }
 const pauseKnobAng = (j, n) => (n == 3 ? [-0.95, 0, 0.95][j] : -1.1 + (j * 2.2) / (n - 1));
@@ -695,7 +721,26 @@ function pauseDraw(c, W_, H_, u) {
     'right'
   );
   const pr = id => DASH.press[id] && performance.now() - DASH.press[id] < 160;
+  if (L.note) {
+    c.fillStyle = '#b5b2a8';
+    c.font = dFont(u * 0.2, 600);
+    c.textAlign = 'left';
+    c.fillText(L.note, L.pg.x, L.pg.y + u * 0.4);
+  }
   for (const b of L.b) {
+    if (b.tab) {
+      /* (batch 140) a page tab: the open one lit amber */
+      const d = dKey(c, b.x, b.y, b.w, b.h, u * 0.1, b.on, b.on ? '#ffb83a' : undefined, b.on ? '#d98a10' : undefined);
+      const tx = b.id.slice(4).toUpperCase();
+      let fz = u * 0.18;
+      c.font = dFont(fz, 700);
+      const tw = c.measureText(tx).width;
+      if (tw > b.w * 0.9) c.font = dFont((fz * b.w * 0.9) / tw, 700);
+      c.fillStyle = b.on ? '#1b1406' : DASH.ink;
+      c.textAlign = 'center';
+      c.fillText(tx, b.x + b.w / 2, b.y + b.h * 0.64 + (d || 0));
+      continue;
+    }
     if (b.round) {
       const cx = b.x + b.round,
         cy = b.y + b.round + (pr(b.id) ? u * 0.04 : 0),
@@ -808,6 +853,12 @@ function pauseDraw(c, W_, H_, u) {
               ? 'QUIT EVENT'
               : b.id == 'restart'
                 ? 'RESTART'
+                : b.id == 'saves'
+                ? 'SAVE SLOTS'
+                : b.id == 'online'
+                ? typeof NET != 'undefined' && NET.on
+                  ? 'ONLINE PANEL'
+                  : 'GO ONLINE'
                 : b.id == 'mode'
                 ? STORY.on
                   ? 'FREE ROAM'

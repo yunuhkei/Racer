@@ -1254,10 +1254,13 @@ function evResultCard(ev, ok, why, o) {
     lines.push(['LOST THEM IN ' + evFmt(o.t), '#fff']);
   } else lines.push([why, '#ff7a5a']);
   if (ok) lines.push([o.pay > 0 ? '+' + evMoney(o.pay) : 'no prize this time', '#7dffb0']);
+  /* (batch 140) owner: OK is the gold button on the LEFT of every result card, and after a WIN there is no RETRY at all (they restarted a race they had won
+     by tapping where OK used to be). A win: first place in a race or death race, gold in a trial or a takedown, any escape */
+  const win = ok && ((ev.type == 'race' || ev.type == 'death') ? o.place == 1 : ev.type == 'trial' || ev.type == 'rage' ? o.medal == 3 : true);
   const ok_ = [
     {
       label: 'OK',
-      col: '#8a94a6',
+      col: '#ff7a1a',
       act: () => {
         EV.card = null;
       }
@@ -1273,6 +1276,6 @@ function evResultCard(ev, ok, why, o) {
       : 'FAILED',
     sub: ev.name,
     lines,
-    btns: ev.street ? ok_ : [{label: 'RETRY', col: '#ff7a1a', act: () => evStart(ev)}].concat(ok_)
+    btns: ev.street || win ? ok_ : ok_.concat([{label: 'RETRY', col: '#8a94a6', act: () => evStart(ev)}])
   };
 }

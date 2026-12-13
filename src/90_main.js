@@ -261,8 +261,9 @@ function frame(ms) {
   gfxFrameStart();
   uiInputs(ms / 1000);
   gfxUpdate(ms / 1000);
-  const halt = UI.paused || MENU.open;
-  /* the world map no longer pauses the game: the cops, racers and traffic move on it live (your car brakes to a stop while it is open) */ if (
+  /* (batch 140) owner: the big map pauses the game again, unless you are online (a friend's game cannot wait for yours) */
+  const halt = UI.paused || MENU.open || (UI.mapOpen && !(typeof NET != 'undefined' && NET.on));
+  if (
     !halt
   )
     navUpdate(ms / 1000);

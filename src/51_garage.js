@@ -492,7 +492,7 @@ function menuDraw(c, W_, H_, u) {
     c.fill();
     c.fillStyle = sel && (own || canB) ? '#111' : '#fff';
     c.font = fs(0.26, 800);
-    const tx = sel ? (own ? (cur ? 'DRIVE IT' : 'DRIVE THIS') : canB ? 'BUY' : 'LOCKED') : 'BACK',
+    const tx = sel ? (own ? (cur ? 'DRIVE IT' : 'DRIVE THIS') : canB ? 'BUY' : 'LOCKED') : MENU.garage ? 'DRIVE ON' : 'BACK' /* (batch 140) in a garage the way out says DRIVE ON and drives you out */,
       tw = c.measureText(tx).width;
     if (tw > bt.w * 0.9) c.font = fs((0.26 * bt.w * 0.9) / tw, 800);
     c.fillText(tx, bt.x + bt.w / 2, bt.y + bt.h * 0.66);

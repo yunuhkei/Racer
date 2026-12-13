@@ -391,7 +391,7 @@ function styDraw(c, W_, H_, u) {
     c.textAlign = 'center';
     c.fillStyle = DASH.ink;
     c.font = dFont(u * 0.22, 700);
-    c.fillText(id == 'cars' ? 'CARS' : id == 'upg' ? 'UPGRADES' : 'BACK', bt.x + bt.w / 2, bt.y + bt.h * 0.66 + dd);
+    c.fillText(id == 'cars' ? 'CARS' : id == 'upg' ? 'UPGRADES' : MENU.garage ? 'DRIVE ON' : 'BACK', bt.x + bt.w / 2, bt.y + bt.h * 0.66 + dd);
   }
   c.restore();
 }

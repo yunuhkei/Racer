@@ -212,7 +212,7 @@ function upgDraw(c, W_, H_, u) {
     c.textAlign = 'center';
     c.fillStyle = DASH.ink;
     c.font = dFont(u * 0.24, 700);
-    c.fillText(id == 'cars' ? 'CARS' : id == 'style' ? 'STYLE' : 'BACK', bt.x + bt.w / 2, bt.y + bt.h * 0.66 + dd);
+    c.fillText(id == 'cars' ? 'CARS' : id == 'style' ? 'STYLE' : MENU.garage ? 'DRIVE ON' : 'BACK', bt.x + bt.w / 2, bt.y + bt.h * 0.66 + dd);
   }
   c.restore();
 }

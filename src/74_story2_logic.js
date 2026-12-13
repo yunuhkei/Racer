@@ -541,19 +541,20 @@ function storyEvDone(ev, ok, o) {
       if (ok) card.lines.unshift([step.need == 'win' ? 'WIN THE RACE TO MOVE ON' : 'GET A MEDAL TO MOVE ON', '#ffc23d']);
       card.title = 'TRY AGAIN';
       card.btns = [
+        /* (batch 140) the gold OK-type button is on the left of every result card */
         {
-          label: 'RETRY',
+          label: 'LATER',
           col: '#ff7a1a',
           act: () => {
             EV.card = null;
-            storyStartEv(step, true);
           }
         },
         {
-          label: 'LATER',
+          label: 'RETRY',
           col: '#8a94a6',
           act: () => {
             EV.card = null;
+            storyStartEv(step, true);
           }
         }
       ];

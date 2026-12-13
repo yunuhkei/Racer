@@ -10,7 +10,8 @@ function evMarkers() {
       break;
     }
   }
-  if (EV.dismiss && (!near || near !== EV.dismiss)) EV.dismiss = null;
+  /* (batch 140) DRIVE ON dismisses the garage you are parked at (not an event marker): that lasts until you leave the garage (it was cleared the next frame, so the card came straight back) */
+  if (EV.dismiss && (EV.dismiss.pad ? SAFE.at !== EV.dismiss : !near || near !== EV.dismiss)) EV.dismiss = null;
   if (near && C.speed < 6 && !EV.card && EV.dismiss !== near) EV.card = evOfferCard(near, false);
   if (EV.card && EV.card.offer && !near && !EV.card.garage) EV.card = null;
   /* a garage you own: the list of every event */
@@ -328,6 +329,10 @@ function evHud(c, W_, H_, u) {
     c.shadowBlur = 0;
   } /* QUIT EVENT lives in the pause console now */
   const k = EV.card;
+  if (k !== EV.cardSeen) {
+    EV.cardSeen = k;
+    EV.cardT = performance.now();
+  }
   if (k && !GAME.state) {
     const nc = k.cols || 2,
       cw = Math.min(W_ * (nc > 2 ? 0.86 : 0.62), u * (nc > 2 ? 13 : 9.5)),
@@ -391,6 +396,8 @@ function evHud(c, W_, H_, u) {
   c.restore();
 }
 function evTap(x, y) {
+  /* (batch 140) a card that has just appeared ignores taps for 0.45 s: a thumb still on the screen from driving must not press its buttons */
+  if (EV.card && EV.btns.length && performance.now() - (EV.cardT || 0) < 450) return true;
   for (const b of EV.btns)
     if (x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6) {
       if (typeof sfxClick == 'function') sfxClick();

@@ -28,7 +28,7 @@ const out=await T.ev(([LAT,VMAX])=>{window.__storySkTest=.52;window.__botGhost=1
     const ev=EV.run.ev;window.__ord=null;skip();
     if(step.def.type=='escape'){/* the escape: let the cops come, then drop the heat as if they lost you */W(120*6);COP.heat=0;W(240)}else drive(400);
     const card=EV.card||EV.pending;log.push(tag+': racers '+JSON.stringify(window.__ord||[])+' | '+(card?card.title+' | '+card.lines.map(l=>l[0]).join(' / '):'no card')+' | len '+(ev.len|0)+' | step now '+STORY.step);
-    let cd=card,tries=1;while(cd&&cd.title=='TRY AGAIN'&&tries<3&&cd.btns&&cd.btns[0]){/* retry, like a player would */tries++;cd.btns[0].act();if(!EV.run)break;skip();if(step.def.type=='escape'){W(120*6);COP.heat=0;W(240)}else drive(400);cd=EV.card||EV.pending;log.push(tag+': retry '+tries+' | '+(cd?cd.title+' | '+cd.lines.map(l=>l[0]).join(' / '):'no card'))}
+    let cd=card,tries=1;while(cd&&cd.title=='TRY AGAIN'&&tries<3&&cd.btns&&cd.btns.find(b=>b.label=='RETRY')){/* retry, like a player would (batch 140: RETRY is the second button now, LATER the gold first) */tries++;cd.btns.find(b=>b.label=='RETRY').act();if(!EV.run)break;skip();if(step.def.type=='escape'){W(120*6);COP.heat=0;W(240)}else drive(400);cd=EV.card||EV.pending;log.push(tag+': retry '+tries+' | '+(cd?cd.title+' | '+cd.lines.map(l=>l[0]).join(' / '):'no card'))}
     if(tries>1&&cd&&cd.title!='TRY AGAIN')log.push('  (won on try '+tries+')');
     if(cd&&cd.title!='YOU WON'&&cd.title!='ESCAPED'){if(STORY.step==STORY_CH[STORY.ch].steps.indexOf(step)){/* failed: cheat past it so the rest gets tested */log.push('  (failed: advancing by hand)');EV.card=null;EV.pending=null;storyAdvance()}}
     else if(cd){cd.btns[0].act();skip();W(120)}}

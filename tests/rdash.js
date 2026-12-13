@@ -8,8 +8,8 @@ const L=require('./rlib.js');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'
     /* 1 the HUD: hazard pause, pedals, drift, nitro; the old top-right bar is gone */
     o.ids=UI.btn.map(b=>b.id).sort().join(',');
     /* 2 the pause console */
-    pauseOpen();o.paused=UI.paused;const L2=pauseLayout(UI.w,UI.h,UI.btnU);o.ctl=L2.b.filter(b=>!b.klabel).map(b=>b.id).join(',');
-    const tapB=id=>{const b=L2.b.find(q=>q.id==id);PAUSE.btns=L2.b;return pauseTap(b.round?b.x+b.round:b.knob?b.cx:b.x+b.w/2,b.round?b.y+b.round:b.knob?b.cy:b.y+b.h/2)};
+    pauseOpen();o.paused=UI.paused;/* (batch 140) the console is in pages: each page's controls */o.ctl=PAUSE_PAGES.map((pg,i)=>{PAUSE.page=i;return pg+':'+pauseLayout(UI.w,UI.h,UI.btnU).b.filter(b=>!b.klabel&&!b.tab).map(b=>b.id).join(',')}).join(' ');PAUSE.page=0;
+    const tapB=id=>{let b=null;for(let i=0;i<PAUSE_PAGES.length&&!b;i++){PAUSE.page=i;b=pauseLayout(UI.w,UI.h,UI.btnU).b.find(q=>q.id==id)}PAUSE.btns=pauseLayout(UI.w,UI.h,UI.btnU).b;return pauseTap(b.round?b.x+b.round:b.knob?b.cx:b.x+b.w/2,b.round?b.y+b.round:b.knob?b.cy:b.y+b.h/2)};
     const f0=UI.showStats;tapB('fps');o.fps=UI.showStats!==f0;tapB('fps');
     const a0=IN.auto;tapB('assist');o.assist=IN.auto!==a0;tapB('assist');
     tapB('gfx_2');o.gfx=GFX.mode;tapB('gfx_0');o.gfx2=GFX.mode;
@@ -30,7 +30,7 @@ const L=require('./rlib.js');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'
     return o});
   console.log(JSON.stringify(r));
   ok(r.ids=='arL,arR,brake,drift,gas,map,nitro,pause','1 the HUD has the hazard pause, the pedals, drift, nitro and the map ('+r.ids+'); the old top-right bar is gone');
-  ok(r.paused&&r.ctl=='drive,fps,assist,lane,arrows,units,diff,sound,music,garage,saves,online,map,reset,gfx,sky','2 pause opens the console: '+r.ctl);
+  ok(r.paused&&r.ctl=='game:drive,units,diff,garage,map,reset controls:drive,assist,lane,arrows sound:drive,sound,music graphics:drive,fps,gfx,sky saves:drive,saves online:drive,online','2 pause opens the console, one page per section: '+r.ctl);
   ok(r.fps&&r.assist&&r.gfx=='high'&&r.gfx2=='auto'&&r.sky=='sunset'&&r.resumed,'2 the rockers switch FPS and assist, the knobs set graphics ('+r.gfx+') and sky ('+r.sky+'), DRIVE resumes');
   ok(r.route&&/ROUTE SET/.test(r.toast),'3 GARAGE on the road sets the route to the nearest garage ("'+r.toast+'")');
   ok(r.card=='HOME GARAGE'&&r.btns=='ENTER GARAGE/EVENTS/DRIVE ON','4 parked on the home garage pad: '+r.card+' ('+r.btns+')');
