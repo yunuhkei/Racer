@@ -605,8 +605,18 @@ function renderInit() {
     });
   buildFurniture();
   R.stats = buildCity();
+  if (W.colDirty != null) {
+    /* (batch 156) San Francisco's parks were painted into the ground colours while the city was built: send those rows again */
+    const j0 = W.colDirty,
+      n = W.colDirty1 - j0 + 1;
+    gl.bindTexture(gl.TEXTURE_2D, R.tex.col);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, j0, W.CN, n, gl.RGBA, gl.UNSIGNED_BYTE, W.col.subarray(j0 * W.CN * 4, (j0 + n) * W.CN * 4));
+    W.colDirty = null;
+  }
   R.props = finishProps().map(p => ({
     cat: p.cat,
+    sub: p.sub,
     vb: mkBuf(gl.ARRAY_BUFFER, p.V),
     ib: mkBuf(gl.ELEMENT_ARRAY_BUFFER, p.I),
     n: p.I.length,
@@ -835,7 +845,7 @@ function renderFrame(w, h, sky) {
   for (let i = 0; i < R.props.length; i++) {
     const p = R.props[i],
       dist = R.drawProp[p.cat];
-    if (!dist) continue;
+    if (!dist || p.cat == 6) continue;
     const dx = p.cx - cx,
       dz = p.cz - cz;
     if (dx * dx + dz * dz > (dist + p.rad) * (dist + p.rad) || !M4.sphereIn(R.PL, p.cx, p.cy, p.cz, p.rad)) continue;
@@ -851,6 +861,72 @@ function renderFrame(w, h, sky) {
     gl.drawElements(gl.TRIANGLES, p.n, gl.UNSIGNED_SHORT, 0);
     R.draws++;
     R.tris += p.n / 3;
+  }
+  /* (batch 154) far trees: a few flat triangles each, in 512 m cells, from where the real trees fade out (the other half of the same dither) to as far as the buildings */
+  const fd = R.drawProp[6],
+    td = R.drawProp[2];
+  if (fd && td && P.u.uFi) {
+    gl.uniform2f(P.u.uFd, fd * 0.8, fd);
+    gl.uniform2f(P.u.uFi, td * 0.72, td);
+    for (let i = 0; i < R.props.length; i++) {
+      const p = R.props[i];
+      if (p.cat != 6) continue;
+      const dx = p.cx - cx,
+        dz = p.cz - cz,
+        d2 = dx * dx + dz * dz;
+      if (d2 > (fd + p.rad) * (fd + p.rad) || (td * 0.72 > p.rad && d2 < (td * 0.72 - p.rad) * (td * 0.72 - p.rad)) || !M4.sphereIn(R.PL, p.cx, p.cy, p.cz, p.rad)) continue;
+      if (!vaoBind(p, 4, _layProp)) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, p.vb);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.ib);
+        _layProp(gl);
+      }
+      /* a cell that reaches into the real trees' range or out past the far edge: leave out its 128 m blocks that are wholly inside the one or beyond the other; the rest in one draw, or two when the longest run of left-out blocks in the middle is over 500 triangles */
+      let a = 0,
+        b = p.n,
+        a2 = -1,
+        b2 = -1;
+      const S = p.sub,
+        nr = td * 0.72 - 48;
+      if (S && (d2 < (td * 0.72 + p.rad) * (td * 0.72 + p.rad) || d2 > (fd - p.rad) * (fd - p.rad))) {
+        let f = -1,
+          l = -1,
+          gs = -1,
+          ge = -1,
+          cs = -1;
+        for (let k = 0; k < 16; k++) {
+          const bd = Math.hypot(S[17 + k * 2] - cx, S[18 + k * 2] - cz),
+            ex = S[k + 1] == S[k] || bd < nr || bd - 92 > fd;
+          if (!ex) {
+            if (f < 0) f = k;
+            if (cs >= 0 && f < cs && k - cs > ge - gs) {
+              gs = cs;
+              ge = k;
+            }
+            cs = -1;
+            l = k;
+          } else if (cs < 0) cs = k;
+        }
+        if (f < 0) continue;
+        a = S[f];
+        b = S[l + 1];
+        if (ge > gs && gs >= 0 && S[ge] - S[gs] > 1500) {
+          a2 = S[ge];
+          b = S[gs];
+          b2 = S[l + 1];
+        }
+      }
+      if (b > a) {
+        gl.drawElements(gl.TRIANGLES, b - a, gl.UNSIGNED_SHORT, a * 2);
+        R.draws++;
+        R.tris += (b - a) / 3;
+      }
+      if (b2 > a2 && a2 >= 0) {
+        gl.drawElements(gl.TRIANGLES, b2 - a2, gl.UNSIGNED_SHORT, a2 * 2);
+        R.draws++;
+        R.tris += (b2 - a2) / 3;
+      }
+    }
+    gl.uniform2f(P.u.uFi, 0, 0);
   }
   vaoOff();
   /* the pieces of broken buildings (44_wreck.js) */

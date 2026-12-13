@@ -3,7 +3,7 @@
 const L=require('./rlib.js');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'FAIL ')+m);if(!c)bad++};
 (async()=>{
   const T=await L.launch({q:'go=1&scale=.3&fixed=1',w:240,h:160,mobile:false,traffic:false});await T.page.waitForFunction(()=>window.RACER&&window.RACER.BOOT.genMs,null,{timeout:180000});
-  const cnt=()=>T.ev(()=>{const t=[0,0,0,0,0,0],m=[0,0,0,0,0,0];for(const p of RACER.R.props){t[p.cat]+=p.n/3;m[p.cat]++}return{t,m,det:RACER.BOOT.detMs,dp:RACER.R.drawProp.slice(),tier:RACER.GFX.tier,sprops:RACER.BOOT.sprops,facades:RACER.BOOT.facades,edge:RACER.BOOT.edgeTrees}});
+  const cnt=()=>T.ev(()=>{const t=[0,0,0,0,0,0,0],m=[0,0,0,0,0,0,0];for(const p of RACER.R.props){t[p.cat]+=p.n/3;m[p.cat]++}return{t,m,det:RACER.BOOT.detMs,dp:RACER.R.drawProp.slice(),tier:RACER.GFX.tier,sprops:RACER.BOOT.sprops,facades:RACER.BOOT.facades,edge:RACER.BOOT.edgeTrees}});
   let a=await cnt();
   ok(a.t[3]==0&&a.t[4]==0&&a.det==null,'1 at load (fixed tier 0) there are no detail meshes: '+a.t.map(x=>Math.round(x/1000)+'k').join(' / '));
   ok(a.dp[3]==0&&a.dp[4]==0&&a.dp[5]==0,'2 Low draws no detail (ranges '+a.dp.join(', ')+')');

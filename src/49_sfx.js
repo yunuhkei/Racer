@@ -625,7 +625,7 @@ function sfxUpdate(t, rpm, sp, mute) {
     rate(L.scrape, 0.8 + Math.min(0.6, C.speed / 80));
   }
   /* the siren of the nearest chasing cop */
-  set(L.siren, mute ? 0 : COP.sirenVol * 0.3, 0.1);
+  set(L.siren, mute ? 0 : Math.max(COP.sirenVol, typeof CINE != 'undefined' ? CINE.siren : 0) * 0.3, 0.1); /* (and a police car in a story scene) */
 }
 /* ---------- music: three playlists picked by what you are doing (batch 112) ----------
    15 CC0 rock and metal tracks (racer/assets/music/CREDITS.md; batch 114) ship as files beside the page (assets/music/rN.mp3), not inside it: each is fetched when it is about to play

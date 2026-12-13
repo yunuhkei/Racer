@@ -95,6 +95,85 @@ function inFullBlock(city, x, z) {
   }
   return false;
 }
+/* the lots of a cut block that clear every edge plane (corner test as for a whole block); a lot that does not is halved until it does or is too small */
+function lotClip(g, i, j, u0, u1, v0, v1, Wd, fn) {
+  const pl = g.planes,
+    clear = (a0, a1, b0, b1) => {
+      for (const [u, v] of [
+        [a0, b0],
+        [a1, b0],
+        [a1, b1],
+        [a0, b1]
+      ]) {
+        const p = Wd(u, v);
+        for (let k = 0; k < pl.length; k++) {
+          const m = k === g.mkI ? MARKET.hw + 12 : 4; /* the ring road runs just outside the city's edge: nearRoadXZ below keeps lots off it */
+          if (pl[k][0] * p[0] + pl[k][1] * p[1] > pl[k][2] - m) return false;
+        }
+      }
+      /* and it keeps off the park, off any other road through the town (the loops, the roads in from outside) and off the squares */
+      for (const R of g.cut || []) {
+        let x0 = 1e9,
+          x1 = -1e9,
+          z0 = 1e9,
+          z1 = -1e9;
+        for (const [u, v] of [
+          [a0, b0],
+          [a1, b0],
+          [a1, b1],
+          [a0, b1]
+        ]) {
+          const p = Wd(u, v);
+          x0 = Math.min(x0, p[0]);
+          x1 = Math.max(x1, p[0]);
+          z0 = Math.min(z0, p[1]);
+          z1 = Math.max(z1, p[1]);
+        }
+        if (x1 > R.x0 && x0 < R.x1 && z1 > R.z0 && z0 < R.z1) return false;
+      }
+      const nu = Math.ceil((a1 - a0) / 8),
+        nv = Math.ceil((b1 - b0) / 8);
+      for (let a = 0; a <= nu; a++)
+        for (let b = 0; b <= nv; b++) {
+          if (a % nu && b % nv && (a != nu >> 1 || b != nv >> 1)) continue;
+          const p = Wd(a0 + ((a1 - a0) * a) / nu, b0 + ((b1 - b0) * b) / nv);
+          if (nearRoadXZ(p[0], p[1], 0.5)) return false; /* (it counts the pavement) */
+        }
+      return true;
+    },
+    go = (a0, a1, b0, b1, d) => {
+      if (clear(a0, a1, b0, b1)) return fn({i, j, u0: a0, u1: a1, v0: b0, v1: b1, W: Wd, g, sub: true, extra: true});
+      if (d >= 3) return;
+      const su = a1 - a0 >= 44,
+        sv = b1 - b0 >= 44;
+      if (!su && !sv) return;
+      const um = (a0 + a1) / 2,
+        vm = (b0 + b1) / 2,
+        gp = 3;
+      if (su && sv) {
+        go(a0, um - gp, b0, vm - gp, d + 1);
+        go(um + gp, a1, b0, vm - gp, d + 1);
+        go(a0, um - gp, vm + gp, b1, d + 1);
+        go(um + gp, a1, vm + gp, b1, d + 1);
+      } else if (su) {
+        go(a0, um - gp, b0, b1, d + 1);
+        go(um + gp, a1, b0, b1, d + 1);
+      } else {
+        go(a0, a1, b0, vm - gp, d + 1);
+        go(a0, a1, vm + gp, b1, d + 1);
+      }
+    };
+  const nu = Math.max(1, Math.ceil((u1 - u0 + 8) / 98)),
+    nv = Math.max(1, Math.ceil((v1 - v0 + 8) / 98)),
+    su = (u1 - u0 - 8 * (nu - 1)) / nu,
+    sv = (v1 - v0 - 8 * (nv - 1)) / nv;
+  for (let a = 0; a < nu; a++)
+    for (let b = 0; b < nv; b++) {
+      const a0 = u0 + a * (su + 8),
+        b0 = v0 + b * (sv + 8);
+      go(a0, a0 + su, b0, b0 + sv, 0);
+    }
+}
 function forBlocks(g, fn) {
   if (g.organic) return forOrganic(g, fn);
   const hw = g.hw + 3.8,
@@ -104,11 +183,14 @@ function forBlocks(g, fn) {
   /* a town (g.box) also has blocks between its outer streets and the boulevard round it */
   const bx = g.box,
     ph = (g.phw || 7) + 3.8,
-    us = bx ? [bx.x0].concat(g.us, [bx.x1]) : g.us,
-    vs = bx ? [bx.z0].concat(g.vs, [bx.z1]) : g.vs,
+    /* (batch 156) a San Francisco grid gets one more row of blocks past its outer streets, up to the edge of the city: only lots are cut from them (lotClip) */
+    lc = g.lotClip ? 1 : 0,
+    ext = a => (lc ? [2 * a[0] - a[1]].concat(a, [2 * a[a.length - 1] - a[a.length - 2]]) : a),
+    us = bx ? [bx.x0].concat(g.us, [bx.x1]) : ext(g.us),
+    vs = bx ? [bx.z0].concat(g.vs, [bx.z1]) : ext(g.vs),
     hv = (k, n) => (bx && (k == 0 || k == n - 1) ? ph : hw),
     hu = (k, n) => {
-      const w = g.uw && g.uw[bx ? k - 1 : k];
+      const w = g.uw && g.uw[bx ? k - 1 : k - lc];
       return w ? w.hw + 3.8 : hv(k, n);
     };
   for (let i = 0; i < us.length - 1; i++)
@@ -118,6 +200,12 @@ function forBlocks(g, fn) {
         v0 = vs[j] + hv(j, vs.length),
         v1 = vs[j + 1] - hv(j + 1, vs.length);
       if (u1 - u0 < 14 || v1 - v0 < 14) continue;
+      const bi = i - lc,
+        bj = j - lc;
+      if (lc && (i == 0 || j == 0 || i == us.length - 2 || j == vs.length - 2)) {
+        lotClip(g, bi, bj, u0, u1, v0, v1, Wd, fn);
+        continue;
+      }
       let ok = true,
         x0 = 1e9,
         x1 = -1e9,
@@ -139,8 +227,15 @@ function forBlocks(g, fn) {
           if (pl[k][0] * p[0] + pl[k][1] * p[1] > pl[k][2] - m) ok = false;
         }
       }
-      if (g.cut) for (const R of g.cut) if (x1 > R.x0 && x0 < R.x1 && z1 > R.z0 && z0 < R.z1) ok = false;
-      if (!ok) continue;
+      let cutHit = false;
+      if (g.cut) for (const R of g.cut) if (x1 > R.x0 && x0 < R.x1 && z1 > R.z0 && z0 < R.z1) cutHit = true;
+      if (!ok || (cutHit && lc)) {
+        /* (batch 156) a San Francisco block that Market Street or the edge of the city cuts at a slant is no longer left as bare dirt: it is cut into lots and every
+           lot that clears the streets is built on (B.extra: the builder gives these their own random stream, so nothing else in the world moves) */
+        if (lc) lotClip(g, bi, bj, u0, u1, v0, v1, Wd, fn);
+        continue;
+      }
+      if (cutHit) continue;
       /* (batch 101) the city streets are far apart now (race-built towns), so a big block is cut into lots of the old size with 8 m alleys between them: the builders fill
          each lot from its edges as before and the middle of the block is not left empty */
       const nu = g.kind == 'la' ? 1 : Math.max(1, Math.ceil((u1 - u0 + 8) / 98)),
@@ -151,7 +246,7 @@ function forBlocks(g, fn) {
         for (let b = 0; b < nv; b++) {
           const a0 = u0 + a * (su + 8),
             b0 = v0 + b * (sv + 8);
-          fn({i, j, u0: a0, u1: a0 + su, v0: b0, v1: b0 + sv, W: Wd, g, sub: nu * nv > 1});
+          fn({i: bi, j: bj, u0: a0, u1: a0 + su, v0: b0, v1: b0 + sv, W: Wd, g, sub: nu * nv > 1});
         }
     }
 }

@@ -2,9 +2,11 @@
 function buildCity() {
   LMK.clear();
   buildGarageRoom();
-  const rng = mulberry(1337);
+  let rng = mulberry(1337);
   let nb = 0,
-    pyramid = false;
+    pyramid = false,
+    plain = false /* (batch 156) a building cut back off a square (plzFit): box and cornice only, and it draws nothing from the roof, shop and sign streams, as when it was left out */,
+    lite = false; /* (batch 156) a lot cut from a slanted San Francisco block: the plain building only (no facade, shops, signs, fire escape or roof boxes) so downtown stays inside the frame budget */
   const CORE = {x: -870, z: 310};
   const reg = (cx, cz, hx, hz, cs, sn, top, gy) => {
     const parts = WRECK.pend.splice(0); /* what it looks like, for its pieces when it breaks (batch 102) */
@@ -26,6 +28,30 @@ function buildCity() {
       }
     return false;
   };
+  /* (batch 156) a San Francisco building whose lot reaches into a square is cut back to the biggest part of its lot that keeps off it (each side trimmed by 0-24 m), not left
+     out: downtown lots are big, and the squares at the crossings took whole towers away and left bare lots. Returns [cx, cz, hx, hz], or null when nothing 5 m wide is left */
+  const plzFit = (cx, cz, hx, hz, cs, sn) => {
+    if (!plzHit(cx, cz, hx, hz, cs, sn)) return [cx, cz, hx, hz];
+    let best = null,
+      ba = 0;
+    const T = [0, 8, 16, 24];
+    for (const a of T)
+      for (const b of T)
+        for (const c of T)
+          for (const d of T) {
+            const nx = hx - (a + b) / 2,
+              nz = hz - (c + d) / 2;
+            if (nx < 5 || nz < 5 || nx * nz <= ba) continue;
+            const lx = (a - b) / 2,
+              lz = (c - d) / 2,
+              x = cx + lx * cs - lz * sn,
+              z = cz + lx * sn + lz * cs;
+            if (plzHit(x, z, nx, nz, cs, sn)) continue;
+            ba = nx * nz;
+            best = [x, z, nx, nz, 2];
+          }
+    return best;
+  };
   const NEONC = [
       [255, 40, 120],
       [40, 220, 255],
@@ -34,10 +60,11 @@ function buildCity() {
       [60, 255, 150],
       [255, 90, 40]
     ],
-    nrng = mulberry(7771);
+    nrng0 = mulberry(7771);
+  let nrng = nrng0;
   /* a neon sign on a wall of a building: a glowing bar standing out of the wall; most tall downtown buildings get one or two */
   const neon = (cx, cz, hx, hz, cs, sn, gy, h) => {
-    if (plzHit(cx, cz, hx, hz, cs, sn)) return;
+    if (lite || plain || plzHit(cx, cz, hx, hz, cs, sn)) return;
     const k = 1 + (nrng() < 0.4 ? 1 : 0);
     for (let q = 0; q < k; q++) {
       const side = (nrng() * 4) | 0,
@@ -65,7 +92,7 @@ function buildCity() {
       NEONS.push(wx, (yy0 + yy1) / 2, wz, c[0] / 255, c[1] / 255, c[2] / 255, vert ? 3.4 : 4.2);
     }
   };
-  const roofRng = mulberry(31337),
+  let roofRng = mulberry(31337),
     shopRng = mulberry(777);
   /* ground-floor shops on the downtown and valley buildings: a dark glass band and a coloured awning over it on some of the four walls, and a pale cornice at the roof */
   const AWN = [
@@ -135,6 +162,7 @@ function buildCity() {
   };
   /* facade detail, High only (category 3, no triangle cap): corner piers, a parapet, cornice bands every four floors, window fins on the tall ones (on the tile edges, so they stand between the windows) and a stepped crown with a mast on the highest */
   const facade = (cx, cz, hx, hz, cs, sn, y0, y1, c, full, nocrown, fins) => {
+    if (lite || plain) return;
     if (plzHit(cx, cz, hx, hz, cs, sn)) return;
     BOOT.facades = (BOOT.facades || 0) + 1;
     const h = y1 - y0,
@@ -224,15 +252,17 @@ function buildCity() {
     }
     const gy = gmin(cx, cz, hx, hz, cs, sn),
       ft = win !== false ? ftype(cx, cz, h) : false;
-    pboxR(1, cx, cz, hx, hz, cs, sn, gy - 1.5, gy + h, c[0], c[1], c[2], ft, 0.62);
+    const cor = h >= 7 && win !== false && hx > 2 && hz > 2 && !lite;
+    pboxR(1, cx, cz, hx, hz, cs, sn, gy - 1.5, gy + h, c[0], c[1], c[2], ft, 0.62, cor ? 16 : 0); /* (batch 156: its top is inside the cornice) */
     /* (batch 101) on every tier: a cornice that sticks out round the roof edge and a darker base, so the block has a silhouette and does not read as a flat painted box */
-    if (h >= 7 && win !== false && hx > 2 && hz > 2) {
+    if (cor) {
       pboxR(1, cx, cz, hx + 0.4, hz + 0.4, cs, sn, gy + h - 0.55, gy + h + 0.75, c[0] * 0.84, c[1] * 0.84, c[2] * 0.86, false, 0.7);
       pboxR(3, cx, cz, hx + 0.18, hz + 0.18, cs, sn, gy - 1.5, gy + 1.1, c[0] * 0.62, c[1] * 0.62, c[2] * 0.64, false, 0.85);
     }
     WRECK.pend.push([cx, cz, hx, hz, gy, gy + h, c[0], c[1], c[2], ft, 0]);
     reg(cx, cz, hx, hz, cs, sn, gy + h, gy);
     nb++;
+    if (lite || plain) return gy;
     /* air-conditioning boxes, a stair head and a tank on the roof of the taller buildings */
     if (h >= 9 && win !== false && hx > 2.5 && hz > 2.5) {
       const k = 1 + ((roofRng() * 3) | 0);
@@ -717,7 +747,7 @@ function buildCity() {
         if (onBend(x, z)) return; /* (batch 115) not on a racing bend */
         const y = terrainH(x, z);
         if (y < 2) return;
-        if (g.theme == 'city') ptree(x, z, rng, y, true);
+        if (g.theme == 'city') streetTree(x, z, rng, y);
         else ppalm(x, z, rng, y);
         COLC.push(x, z, 0.5, y - 0.5, y + 12);
       };
@@ -756,7 +786,7 @@ function buildCity() {
         const y = terrainH(x, z);
         if (y < 2) return;
         if (g.theme == 'vegas') ppalm(x, z, rng, y);
-        else ptree(x, z, rng, y, true);
+        else streetTree(x, z, rng, y);
         COLC.push(x, z, 0.5, y - 0.5, y + 12);
       };
       organicTown(g, {
@@ -821,7 +851,7 @@ function buildCity() {
         const y = terrainH(x, z);
         if (y < 2) return;
         if (g.theme == 'desert' || g.theme == 'coast') ppalm(x, z, rng, y);
-        else ptree(x, z, rng, y, true);
+        else streetTree(x, z, rng, y);
         COLC.push(x, z, 0.5, y - 0.5, y + 12);
       };
       if (g.organic) {
@@ -1405,8 +1435,89 @@ function buildCity() {
       });
       continue;
     }
-    /* San Francisco blocks */
-    forBlocks(g, B => {
+    /* San Francisco blocks; a lot cut from a slanted block (B.extra, batch 156) is built from its own stream (a hash of where it is), so the blocks after it and the
+       rest of the world come out as before */
+    const sfLot = B => {
+      if (!B.extra) return sfBlock(B);
+      const [hx, hz] = B.W((B.u0 + B.u1) / 2, (B.v0 + B.v1) / 2),
+        r0 = rng,
+        n0 = nrng,
+        f0 = roofRng,
+        s0 = shopRng;
+      rng = mulberry(((hx * 73.1 + hz * 19.7) | 0) ^ 0x5f3d);
+      nrng = mulberry(((hx * 11.3 - hz * 57.9) | 0) ^ 0x2b1);
+      roofRng = shopRng = mulberry(((hx * 5.3 + hz * 3.1) | 0) ^ 0x1c3);
+      lite = PM_NEAR = true;
+      try {
+        sfBlock(B);
+      } finally {
+        PM_NEAR = false;
+        rng = r0;
+        nrng = n0;
+        roofRng = f0;
+        shopRng = s0;
+        lite = false;
+      }
+    };
+    /* (batch 156) a pocket park, and the gardens round Lombard Street, were bare dirt with a few trees: now a lawn painted into the ground colours (none on a road),
+       paths across it and a fountain in the middle; the Lombard block gets flower beds and more trees. Its own random stream, so nothing else moves */
+    const sfPark = (B, lomb) => {
+      const cs = g.cs,
+        sn = g.sn,
+        cu = (B.u0 + B.u1) / 2,
+        cv = (B.v0 + B.v1) / 2,
+        [cx, cz] = B.W(cu, cv),
+        pr = mulberry(((cx * 31.7 + cz * 7.3) | 0) ^ 0x6a11);
+      /* painted into the ground's colour map (no triangles: tiles of lawn cost the downtown frame budget); the map's texels are 6.7 m, so a path is two texels wide */
+      const CN = W.CN,
+        ts = W.size / CN,
+        col = W.col,
+        xs = [0, 1, 2, 3].map(k => B.W(k & 1 ? B.u1 : B.u0, k & 2 ? B.v1 : B.v0)),
+        ti0 = Math.max(0, Math.floor((Math.min(...xs.map(p => p[0])) + W.half) / ts)),
+        ti1 = Math.min(CN - 1, Math.ceil((Math.max(...xs.map(p => p[0])) + W.half) / ts)),
+        tj0 = Math.max(0, Math.floor((Math.min(...xs.map(p => p[1])) + W.half) / ts)),
+        tj1 = Math.min(CN - 1, Math.ceil((Math.max(...xs.map(p => p[1])) + W.half) / ts));
+      for (let tj = tj0; tj <= tj1; tj++)
+        for (let ti = ti0; ti <= ti1; ti++) {
+          const x = -W.half + (ti + 0.5) * ts,
+            z = -W.half + (tj + 0.5) * ts,
+            dx = x - g.ox,
+            dz = z - g.oz,
+            u = dx * cs + dz * sn,
+            v = -dx * sn + dz * cs;
+          if (u < B.u0 + 1 || u > B.u1 - 1 || v < B.v0 + 1 || v > B.v1 - 1 || nearRoadXZ(x, z, 0.5)) continue;
+          const n = pr(),
+            path = !lomb && (Math.abs(u - cu) < ts || Math.abs(v - cv) < ts),
+            c = path
+              ? [0.3, 0.28, 0.24]
+              : lomb && n < 0.16
+                ? [[0.36, 0.1, 0.2], [0.2, 0.15, 0.36], [0.4, 0.3, 0.08], [0.38, 0.13, 0.1]][(n * 25) | 0]
+                : [0.07 + 0.03 * n, 0.19 + 0.04 * n, 0.05],
+            o = (tj * CN + ti) * 4;
+          col[o] = Math.sqrt(c[0]) * 255;
+          col[o + 1] = Math.sqrt(c[1]) * 255;
+          col[o + 2] = Math.sqrt(c[2]) * 255;
+          W.colDirty = Math.min(W.colDirty == null ? 1e9 : W.colDirty, tj);
+          W.colDirty1 = Math.max(W.colDirty1 || 0, tj);
+        }
+      if (lomb) {
+        const r0 = rng;
+        rng = pr;
+        try {
+          treesIn(B, 6);
+        } finally {
+          rng = r0;
+        }
+        return;
+      }
+      if (nearRoadXZ(cx, cz, 6)) return;
+      const y = terrainH(cx, cz);
+      pfrus(1, cx, y, cz, 3.2, 3.2, 0.6, 196, 192, 184, 10);
+      pflat(1, cx, cz, 2.6, 2.6, 1, 0, y + 0.62, 70, 140, 190);
+      pfrus(1, cx, y + 0.6, cz, 0.5, 0.35, 2.2, 196, 192, 184, 8);
+      COLC.push(cx, cz, 3.2, y - 0.5, y + 2.8);
+    };
+    const sfBlock = B => {
       const cu = (B.u0 + B.u1) / 2,
         cv = (B.v0 + B.v1) / 2,
         [cx, cz] = B.W(cu, cv),
@@ -1419,23 +1530,25 @@ function buildCity() {
         r = rng();
       if (g.skip && g.skip.indexOf(B.i + ',' + B.j) >= 0) {
         treesIn(B, 5);
+        sfPark(B, true);
         return;
       } /* the Lombard Street block */
       if (r < 0.07) {
-        treesIn(B, 9);
+        if (!lite) treesIn(B, 9); /* (a park on a cut lot: lawn and fountain only, for the frame budget) */
+        sfPark(B, false);
         return;
       } /* pocket park */
       if (dcore < 340 && r < 0.92) {
         /* financial district towers */
-        const lots = rng() < 0.3 ? 1 : 2,
+        const lots = rng() < 0.3 || lite ? 1 : 2,
           gap = 2 + rng() * 3,
           tall = Math.max(0, 1 - dcore / 340);
         for (let a = 0; a < lots; a++) {
           const lw = wu / lots,
             u = B.u0 + lw * (a + 0.5),
-            [px, pz] = B.W(u, cv),
-            hx0 = lw / 2 - gap / 2,
-            hz0 = wv / 2 - gap / 2,
+            fit = plzFit(...B.W(u, cv), lw / 2 - gap / 2, wv / 2 - gap / 2, cs, sn) || [...B.W(u, cv), lw / 2 - gap / 2, wv / 2 - gap / 2, 1],
+            [px, pz, hx0, hz0] = fit,
+            cut = fit[4] === 2,
             c = [
               [150, 160, 175],
               [176, 170, 158],
@@ -1455,6 +1568,7 @@ function buildCity() {
             nb++;
             continue;
           }
+          plain = cut;
           const ph = 7 + rng() * 6,
             gy = bld(px, pz, hx0, hz0, cs, sn, Math.min(h, ph), [c[0] * 0.92, c[1] * 0.9, c[2] * 0.88]);
           const ins = 1 + rng() * 4,
@@ -1467,21 +1581,22 @@ function buildCity() {
           if (h - ph > 46 && hsb < 0.6 && ux > 8 && uz > 8) {
             const yt = yb0 + (h - yb0 + gy) * (0.5 + hsb * 0.3),
               k = 0.66 + hsb * 0.12;
-            pboxR(1, px, pz, ux, uz, cs, sn, yb0, yt, c[0], c[1], c[2], ft, 0.62);
-            pboxR(1, px, pz, ux * k, uz * k, cs, sn, yt, gy + h, c[0], c[1], c[2], ft, 0.62);
+            pboxR(1, px, pz, ux, uz, cs, sn, yb0, yt, c[0], c[1], c[2], ft, 0.62, lite ? 0 : 16); /* (batch 156: the tops are inside the cornices) */
+            pboxR(1, px, pz, ux * k, uz * k, cs, sn, yt, gy + h, c[0], c[1], c[2], ft, 0.62, lite ? 0 : 16);
             WRECK.pend.push([px, pz, ux, uz, yb0, yt, c[0], c[1], c[2], ft, 0], [px, pz, ux * k, uz * k, yt, gy + h, c[0], c[1], c[2], ft, 0]);
-            pboxR(1, px, pz, ux + 0.4, uz + 0.4, cs, sn, yt - 0.55, yt + 0.75, c[0] * 0.84, c[1] * 0.84, c[2] * 0.86, false, 0.7);
-            pboxR(1, px, pz, ux * k + 0.4, uz * k + 0.4, cs, sn, gy + h - 0.55, gy + h + 0.75, c[0] * 0.84, c[1] * 0.84, c[2] * 0.86, false, 0.7);
+            if (!lite) pboxR(1, px, pz, ux + 0.4, uz + 0.4, cs, sn, yt - 0.55, yt + 0.75, c[0] * 0.84, c[1] * 0.84, c[2] * 0.86, false, 0.7);
+            if (!lite) pboxR(1, px, pz, ux * k + 0.4, uz * k + 0.4, cs, sn, gy + h - 0.55, gy + h + 0.75, c[0] * 0.84, c[1] * 0.84, c[2] * 0.86, false, 0.7);
             facade(px, pz, ux, uz, cs, sn, yb0, yt, c, true, true, ft === true);
             facade(px, pz, ux * k, uz * k, cs, sn, yt, gy + h, c, true, false, ft === true);
           } else {
-            pboxR(1, px, pz, ux, uz, cs, sn, yb0, gy + h, c[0], c[1], c[2], ft, 0.62);
+            pboxR(1, px, pz, ux, uz, cs, sn, yb0, gy + h, c[0], c[1], c[2], ft, 0.62, lite ? 0 : 16);
             WRECK.pend.push([px, pz, ux, uz, yb0, gy + h, c[0], c[1], c[2], ft, 0]);
-            pboxR(1, px, pz, ux + 0.4, uz + 0.4, cs, sn, gy + h - 0.55, gy + h + 0.75, c[0] * 0.84, c[1] * 0.84, c[2] * 0.86, false, 0.7);
+            if (!lite) pboxR(1, px, pz, ux + 0.4, uz + 0.4, cs, sn, gy + h - 0.55, gy + h + 0.75, c[0] * 0.84, c[1] * 0.84, c[2] * 0.86, false, 0.7);
             if (h > ph + 8 && ux > 3 && uz > 3) facade(px, pz, ux, uz, cs, sn, yb0, gy + h, c, true, false, ft === true);
           }
           reg(px, pz, ux, uz, cs, sn, gy + h, gy);
           if (nrng() < 0.85) neon(px, pz, hx0, hz0, cs, sn, gy, Math.min(h, ph));
+          plain = false;
         }
       } else if (th > 22 || rng() < 0.6) {
         /* Victorian row houses: narrow pastel fronts side by side */
@@ -1494,7 +1609,7 @@ function buildCity() {
             ub = -1e9;
           const hs = [];
           while (u < B.u1 - 5) {
-            const w = Math.min(6.4 + rng() * 2.4, B.u1 - u),
+            const w = Math.min((lite ? 18 : 6.4) + rng() * (lite ? 6 : 2.4), B.u1 - u) /* (lite: wider houses, a third as many boxes) */,
               c = PASTEL[(rng() * PASTEL.length) | 0],
               h = 9 + rng() * 4.5,
               pu = u + w / 2,
@@ -1506,10 +1621,12 @@ function buildCity() {
             }
             ua = Math.min(ua, u);
             ub = Math.max(ub, u + w);
-            pboxR(1, px, pz, w / 2 - 0.12, depth / 2, cs, sn, gy - 2.5, gy + h, c[0], c[1], c[2], true, 0.7);
+            pboxR(1, px, pz, w / 2 - 0.12, depth / 2, cs, sn, gy - 2.5, gy + h, c[0], c[1], c[2], true, 0.7, lite ? 0 : 16); /* (its top is under the roof) */
             const rh = 1.8 + rng() * 1.4;
-            proofR(1, px, pz, w / 2 - 0.12, depth / 2, cs, sn, gy + h, rh, 150, 110, 96, false);
-            WRECK.pend.push([px, pz, w / 2 - 0.12, depth / 2, gy, gy + h, c[0], c[1], c[2], true, rh, 150, 110, 96]);
+            /* (lite: a flat roof, as many San Francisco row houses have behind their fronts) */
+            if (!lite) proofR(1, px, pz, w / 2 - 0.12, depth / 2, cs, sn, gy + h, rh, 150, 110, 96, false);
+            WRECK.pend.push(lite ? [px, pz, w / 2 - 0.12, depth / 2, gy, gy + h, c[0], c[1], c[2], true, 0] : [px, pz, w / 2 - 0.12, depth / 2, gy, gy + h, c[0], c[1], c[2], true, rh, 150, 110, 96]);
+            if (!lite)
             /* a bay window pushed out over the sidewalk */ pboxR(
               1,
               ...B.W(pu, v + side * (depth / 2 + 0.7)),
@@ -1523,7 +1640,8 @@ function buildCity() {
               Math.min(255, c[1] + 14),
               Math.min(255, c[2] + 14),
               true,
-              0.8
+              0.8,
+              side > 0 ? 4 : 1 /* (its back is against the house) */
             );
             if (nrng() < 0.1) neon(px, pz, w / 2 - 0.12, depth / 2, cs, sn, gy, h);
             maxH = Math.max(maxH, gy + h);
@@ -1537,16 +1655,19 @@ function buildCity() {
         }
       } else {
         /* mid-rise apartments in brick and stucco */
-        const lots = 2,
+        const lots = lite ? 1 : 2,
           lw = wu / lots;
         for (let a = 0; a < lots; a++) {
           const u = B.u0 + lw * (a + 0.5),
-            [px, pz] = B.W(u, cv),
+            [px, pz, fx, fz, fcut] = plzFit(...B.W(u, cv), lw / 2 - 3, wv / 2 - 3, cs, sn) || [...B.W(u, cv), lw / 2 - 3, wv / 2 - 3],
             c = rng() < 0.5 ? BRICK[(rng() * 4) | 0] : PASTEL[(rng() * PASTEL.length) | 0];
-          bld(px, pz, lw / 2 - 3, wv / 2 - 3, cs, sn, 16 + rng() * 16, c, true);
+          plain = !!fcut;
+          bld(px, pz, fx, fz, cs, sn, 16 + rng() * 16, c, true);
+          plain = false;
         }
       }
-    });
+    };
+    forBlocks(g, sfLot);
   }
   /* farms: barn, silo, house, shed */
   for (const f of FARMS) {

@@ -279,7 +279,8 @@ function railClearRoads() {
 }
 /* ---------- districts: San Francisco style downtown + hills, Golden Gate Park, the LA style Valley, countryside ---------- */
 /* rotated box (walls with window tiling + roof); collider registered by the caller */
-function pboxR(cat, cx, cz, hx, hz, cs, sn, y0, y1, r, g, b, win, ao) {
+/* sk (batch 156): faces nobody can see, left out: 1 the +z wall, 2 +x, 4 -z, 8 -x, 16 the top (under a gable roof, or a bay window's back against its house) */
+function pboxR(cat, cx, cz, hx, hz, cs, sn, y0, y1, r, g, b, win, ao, sk) {
   if (cat >= 3 && !DET.now && detRec(5, arguments)) return;
   PB_LAST = [cx, cz, r, g, b];
   const m = pmb(cx, cz, cat, 24),
@@ -299,10 +300,12 @@ function pboxR(cat, cx, cz, hx, hz, cs, sn, y0, y1, r, g, b, win, ao) {
       i3 = m.v(p0[0], y1, p0[1], nx, 0, nz, r, g, b, 0, 0, win);
     m.q(i0, i1, i2, i3);
   };
-  wall(-hx, hz, hx, hz, 0, 1, hx * 2);
-  wall(hx, hz, hx, -hz, 1, 0, hz * 2);
-  wall(hx, -hz, -hx, -hz, 0, -1, hx * 2);
-  wall(-hx, -hz, -hx, hz, -1, 0, hz * 2);
+  sk = sk | 0;
+  if (!(sk & 1)) wall(-hx, hz, hx, hz, 0, 1, hx * 2);
+  if (!(sk & 2)) wall(hx, hz, hx, -hz, 1, 0, hz * 2);
+  if (!(sk & 4)) wall(hx, -hz, -hx, -hz, 0, -1, hx * 2);
+  if (!(sk & 8)) wall(-hx, -hz, -hx, hz, -1, 0, hz * 2);
+  if (sk & 16) return;
   const rf = 0.82,
     P = (lx, lz) => {
       const w = Wd(lx, lz);

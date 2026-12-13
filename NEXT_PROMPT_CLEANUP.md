@@ -54,20 +54,20 @@ The site is https://yunuhkei.github.io/Racer/ and redeploys on every push.
 
 **World**
 - [x] **I. Race routes.** No tight turns up small roads in death races or any race, unless the road is wide and fun. Keep each race's length about the same. (batch 148)
-- [x] **J. Roads and hills.** (batch 153)
+- [x] **J. Roads and hills.** (batch 156: the city is San Francisco, downtown and Russian Hill: empty lots filled, ground meets the streets, hillsides planted; batch 157: the hill bumps smoothed, owner: "Cities with bumped downtown Russian hills")
   - In the city the owner means, the roads don't sit on the ground. Ask which city if it's unclear.
   - Hills have bumps that can't be used as jumps: smooth them, or shape them into real jumps.
 - [x] **K. Gas stations.** Spread them out and add more. Remove ones right next to each other. Blend the road into each station. (batch 149)
 - [x] **L. North-east of the map is empty.** Add places, roads and things to do there. Check how this affects frame cost. (batch 150)
 
 **Rendering**
-- [ ] **M. Pop-in and draw distance** (probably 2 sessions). (batch 151: traffic cars far off are now the same car; the world's pop-in is still to do)
+- [x] **M. Pop-in and draw distance** (batch 151: traffic cars far off are now the same car; batch 154: far trees out to 720 m Low, 760 m Medium, 1800 m High, within the frame budget. Buildings already reach 840 m Low, 1615 m Medium, 2400 m High)
   - Things appear late.
   - Traffic cars change into different cars as you get close: the far model or impostor must be the same car as the near one.
   - Fix it within the phone's frame and heat budget, and measure before and after.
 
 **Story**
-- [ ] **N. Cutscenes** (biggest, probably 2 sessions). Make them little movies with world logic: cars that drive, chase, crash and explode, with camera moves, explosions and sound effects. Keep the story text and the recorded voices (`assets/vox`, batch 139) in sync with the subtitles.
+- [ ] **N. Cutscenes** (biggest, probably 2 sessions). (batch 155, first part: `75_cine.js` casts, actions and moving shots; Jules's wreck, the police before each escape, Jules pulling in and leaving. Still to do: the race intros (the rivals on the grid), the bosses' win scenes, the chapter openings, the Vegas helicopter.) Make them little movies with world logic: cars that drive, chase, crash and explode, with camera moves, explosions and sound effects. Keep the story text and the recorded voices (`assets/vox`, batch 139) in sync with the subtitles.
 
 ## After the list
 Steam / Steam Deck and consoles come next: controller support first, then an Electron wrapper for Steam. That is not part of this cleanup.

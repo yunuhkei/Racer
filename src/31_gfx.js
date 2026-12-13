@@ -250,8 +250,9 @@ function gfxSetTier(t, force) {
   const lo = t == 0;
   R.drawProp =
     t == 2
-      ? [950, 2400, 900, 380, 190, 700]
-      : [Math.round((lo ? 440 : 680) * T.draw), Math.round((lo ? 1050 : 1700) * T.draw), Math.round((lo ? 330 : 560) * T.draw), 0, 0, 0];
+      ? [950, 2400, 700, 380, 190, 700, 1800]
+      : [Math.round((lo ? 440 : 680) * T.draw), Math.round((lo ? 1050 : 1700) * T.draw), Math.round((lo ? 260 : 400) * T.draw), 0, 0, 0, Math.round((lo ? 900 : 800) * T.draw)];
+  /* [6] far trees (batch 154): out as far as the buildings, fading in where the real trees (category 2) fade out */
   /* further on every tier (trees popped in at 480 m on High) */ /* [furniture, buildings, trees, detail]: High has no triangle cap, the detail category only draws there, Low and Medium stay light so the governor has somewhere to fall back to */ R.drawRoad =
     Math.round(1900 * T.draw);
   R.roadLod = lo ? 90 : 130;

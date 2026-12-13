@@ -1,4 +1,4 @@
-// (batch 152b, cleanup J, owner: "the city with downtown and Russian Hill is bumpy") a bot drives every downtown street both ways at 49 and 89 mph:
+// (batch 157, cleanup J, owner: "the city with downtown and Russian Hill is bumpy") a bot drives every downtown street both ways at 49 and 89 mph:
 // how long the car is in the air and how often it flies (over 0.25 s). Before: 9.6 s / 6 at 49 mph, 21.4 s / 22 at 89 mph. Crossing streets stay flush.
 // usage: node racer/tests/rcitybumps.js
 const L=require('./rlib.js');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'FAIL ')+m);if(!c)bad++};

@@ -1061,7 +1061,7 @@ function matchJunctions() {
    through the crossing point whose grade along each street is that street's own grade limited to CITY_LAND (8 %); each street eases back to its own profile over the next 14 m and takes the plane's
    cross slope (r.cf). So a steep street climbs in steps (steep, landing, steep), and crossings are flush from curb to curb. Called once per district, right after its streets and boulevard exist
    and BEFORE any other road is joined to them (those copy the boulevard's height). */
-const CITY_LAND = 0.15, /* (batch 152b) a crossing on a hill tilts with it up to 15 % (8 %: the street bent hard into and out of every crossing) */
+const CITY_LAND = 0.15, /* (batch 157) a crossing on a hill tilts with it up to 15 % (8 %: the street bent hard into and out of every crossing) */
   CITY_CREST = 140,
   CITY_DIP = 70;
 let _clFrom = 0;
@@ -1147,7 +1147,7 @@ function cityLand() {
   for (const N of nodes) {
     const A = N.A,
       hb = N.B.hw + 2,
-      R = hb + 36, /* (batch 152b) eased in over 36 m (14: the street bent hard into each crossing) */
+      R = hb + 36, /* (batch 157) eased in over 36 m (14: the street bent hard into each crossing) */
       cfN = Math.abs(N.nt) > 0.3 ? clamp((N.gB - N.dot * N.gA) / N.nt, -0.12, 0.12) : 0;
     let o = acc.get(A);
     if (!o) acc.set(A, (o = {w: new Float32Array(A.n), y: new Float32Array(A.n), c: new Float32Array(A.n)}));
@@ -1173,7 +1173,7 @@ function cityLand() {
       A.Y[i] = A.lift + y0 * (1 - w * k) + o.y[i] * k;
       A.cf[i] = o.c[i] * k;
     }
-  /* (batch 152b, owner: "the city with downtown and Russian Hill is bumpy") a street that climbs at 25-30 % and levels out at each crossing had humps 25-60 m in radius
+  /* (batch 157, owner: "the city with downtown and Russian Hill is bumpy") a street that climbs at 25-30 % and levels out at each crossing had humps 25-60 m in radius
      on both sides of the crossing: they threw the car at 35-60 mph. Each street is eased where it bends harder than CITY_CREST (over a crest) or CITY_DIP (in a dip),
      only outside the crossings (inside them it stays as it is, so crossing streets stay flush) and never at a street's ends. */
   for (const A of cr) {
@@ -1388,6 +1388,7 @@ function defineRoads() {
   const gN = gridStreets({
     id: 'sfn',
     kind: 'sfN',
+    lotClip: true,
     ox: 0,
     oz: 0,
     ang: 0,
@@ -1408,6 +1409,7 @@ function defineRoads() {
   const gS = gridStreets({
     id: 'sfs',
     kind: 'sfS',
+    lotClip: true,
     ox: M.x0,
     oz: M.z0,
     ang: Math.atan2(mdz, mdx),

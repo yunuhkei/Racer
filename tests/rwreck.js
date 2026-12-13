@@ -26,9 +26,9 @@ const L=require('./rlib.js');
     const cand=WRECK.I.filter(q=>{const h=QH.CO[q*7+6]-WRECK.D[q];return h>5&&h<14});
     const tryHit=(v)=>{for(const j of cand){if(wreckDown(j))continue;const b=_wb(j);
         for(const [ux,uz,hd] of [[b[4],b[5],b[2]],[-b[4],-b[5],b[2]],[-b[5],b[4],b[3]],[b[5],-b[4],b[3]]]){
-          /* a clear run-up of 40 m and 30 m clear beyond, on fairly level ground */
-          let clear=true;const gy=WRECK.D[j];for(let d=hd+1.6;d<hd+28&&clear;d+=1.5){const x=b[0]+ux*d,z=b[1]+uz*d;if(trStatic(x,z,1.1,terrainH(x,z)+.5)||Math.abs(terrainH(x,z)-gy)>2.5)clear=false}
-          for(let d=hd+1.6;d<hd+15&&clear;d+=1.5){const x=b[0]-ux*d,z=b[1]-uz*d;if(trStatic(x,z,1.1,terrainH(x,z)+.5)||Math.abs(terrainH(x,z)-gy)>2.5)clear=false}
+          /* a clear run-up of 40 m and 30 m clear beyond, on level ground (batch 156: 1.2 m, was 2.5: a run-up across a San Francisco hillside sent the car sideways past the house) */
+          let clear=true;const gy=WRECK.D[j];for(let d=hd+1.6;d<hd+28&&clear;d+=1.5){const x=b[0]+ux*d,z=b[1]+uz*d;if(trStatic(x,z,1.1,terrainH(x,z)+.5)||Math.abs(terrainH(x,z)-gy)>1.2)clear=false}
+          for(let d=hd+1.6;d<hd+15&&clear;d+=1.5){const x=b[0]-ux*d,z=b[1]-uz*d;if(trStatic(x,z,1.1,terrainH(x,z)+.5)||Math.abs(terrainH(x,z)-gy)>1.2)clear=false}
           if(!clear)continue;
           const x0=b[0]+ux*(hd+22),z0=b[1]+uz*(hd+22),yaw=Math.atan2(-ux,uz);RACER.carPlace(x0,z0,yaw,terrainH(x0,z0)+.4);C.vx=-ux*v;C.vz=-uz*v;C.shield=0;dmgReset();
           const n0=WRECK.punched||0,hp0=dmgHp(),t0=TUM.n;let vOut=0,through=0,cc=0,tum=0,top=0;
