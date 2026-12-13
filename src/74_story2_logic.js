@@ -205,6 +205,7 @@ function storyScene(sc, onDone) {
   STORY.radio = [];
   STORY.rcur = null;
   if (sc.actor) storyActorSpawn(sc.actor);
+  if (sc.cast) cineStart(sc.cast, STORY.dlg.anchor);
   voxPreload(sc.lines);
   storyLine(0);
 }
@@ -232,6 +233,7 @@ function storySceneEnd() {
   STORY.dlg = null;
   STORY.camOn = false;
   storyActorKill();
+  cineEnd();
   IN.brk = 0;
   voxStop();
   camStep(0, true);
@@ -300,8 +302,8 @@ function storyActorKill() {
   }
   STORY.actor = null;
 }
-/* the scene camera: a few framings round your car, the actor, or both */
-function storyCam() {
+/* the scene camera: a few framings round your car, the actor, or both (storyCam in 75_cine.js runs the moving shots on the cast first, then this) */
+function storyCam0() {
   const D = STORY.dlg,
     A = D ? D.anchor : {x: C.x, z: C.z, y: C.y, yaw: C.yaw},
     t = STORY.shotT,
@@ -505,7 +507,7 @@ function storyStartEv(step, retry) {
   evStart(ev);
   if (step.pre && !retry && EV.run) {
     EV.run.hold = true;
-    storyScene({lines: step.pre}, () => {
+    storyScene({lines: step.pre, cast: step.preCast}, () => {
       if (EV.run) EV.run.hold = false;
     });
   }
@@ -616,6 +618,7 @@ function storyBrief(step) {
 /* ---- every step of the world ---- */
 function storyTick(dt) {
   if (!STORY.on) return;
+  cineStep(dt);
   if (STORY.title > 0) STORY.title -= dt;
   /* the radio */ if (!STORY.dlg) {
     if (!STORY.rcur && STORY.radio.length) {
@@ -654,6 +657,7 @@ function storyTick(dt) {
         }
         if (o.a == 'actorGo' && dd > 20 && (D.wait = (D.wait || 0) + dt) < 9) D.t = Math.min(D.t, storyDur(l) - 0.05); /* (batch 139) held for the car at most 9 s (D.t itself is held, so it could never reach 9) */
       }
+      if (l && cineHold(D, l, o)) D.t = Math.min(D.t, storyDur(l) - 0.05); /* (batch 155) held for what the line shows (a crash) */
     }
     if (D.i >= 0 && D.t > storyDur(D.lines[D.i])) storyLine(D.i + 1);
     return;

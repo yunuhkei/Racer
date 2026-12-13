@@ -645,6 +645,7 @@ function fxDraw() {
   }
   /* ---- additive: glows ---- */
   batch(4);
+  if (typeof cineFx == 'function') cineFx(sprite); /* (batch 155) the flash of a story scene's explosion */
   const SRN = [];
   let ng = 0;
   const gMax = T.glow;

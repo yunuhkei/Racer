@@ -67,7 +67,7 @@ The site is https://yunuhkei.github.io/Racer/ and redeploys on every push.
   - Fix it within the phone's frame and heat budget, and measure before and after.
 
 **Story**
-- [ ] **N. Cutscenes** (biggest, probably 2 sessions). Make them little movies with world logic: cars that drive, chase, crash and explode, with camera moves, explosions and sound effects. Keep the story text and the recorded voices (`assets/vox`, batch 139) in sync with the subtitles.
+- [ ] **N. Cutscenes** (biggest, probably 2 sessions). (batch 155, first part: `75_cine.js` casts, actions and moving shots; Jules's wreck, the police before each escape, Jules pulling in and leaving. Still to do: the race intros (the rivals on the grid), the bosses' win scenes, the chapter openings, the Vegas helicopter.) Make them little movies with world logic: cars that drive, chase, crash and explode, with camera moves, explosions and sound effects. Keep the story text and the recorded voices (`assets/vox`, batch 139) in sync with the subtitles.
 
 ## After the list
 Steam / Steam Deck and consoles come next: controller support first, then an Electron wrapper for Steam. That is not part of this cleanup.

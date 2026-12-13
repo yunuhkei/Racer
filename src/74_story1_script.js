@@ -70,13 +70,13 @@ const STORY_CH = {
           ['YOU', 'Barely.'],
           ['MARGO', "Then you're in the wrong county. Out here they don't race for pink slips. They race for turf."],
           ['MARGO', 'Five crews. Five regions. You wanna eat, you win.'],
-          ['', 'A beat-up Kestrel pulls in hard.', {s: 'actor', a: 'actorGo'}],
-          ['JULES', "Margo. Fill it. I'll pay Friday."],
+          ['', 'A beat-up Kestrel pulls in hard.', {s: 'pass', on: 'jules', d: 70, a: 'actorGo'}] /* (batch 155) it comes past the camera down the road and pulls in */,
+          ['JULES', "Margo. Fill it. I'll pay Friday.", {s: 'actor'}],
           ['MARGO', 'You said that last Friday.', {s: 'side'}],
           ['JULES', "...Who's the tourist?", {s: 'two'}],
           ['MARGO', 'New driver.'],
           ['JULES', "In THAT? Ha. Coast crew's gonna eat you alive."],
-          ['', 'Jules leaves. Without paying.', {s: 'actor', a: 'actorLeave'}],
+          ['', 'Jules leaves. Without paying.', {s: 'chase', on: 'jules', a: 'actorLeave'}] /* (batch 155) the camera goes with it */,
           ['MARGO', "Don't mind Jules. Three years racing the crews. Never beat one.", {s: 'front'}],
           ['MARGO', 'Start with the Fennec boys down the 1. They drive hatchbacks. Even you can handle hatchbacks.'],
           ['STATIC', "Here's how it works, Nobody. Every win, I play you on the air.", {s: 'wide'}],
@@ -153,8 +153,9 @@ const STORY_CH = {
         need: 'escape',
         here: 1,
         def: {type: 'escape', name: 'Heat Check', stars: 2, secs: 180},
+        preCast: [{id: 'cop1', type: 4, col: 12, from: -175, to: -14, v: 40, v0: 34, siren: 1, stop: 1, lat: 'same'}, {id: 'cop2', type: 20, col: 12, from: -205, to: -26, v: 40, v0: 33, siren: 1, stop: 1}] /* (batch 155) the police come up behind you, lights on, and pull in */,
         pre: [
-          ['STATIC', 'You got heat! Two stars and climbing.', {s: 'high'}],
+          ['STATIC', 'You got heat! Two stars and climbing.', {s: 'pass', on: 'cop1', d: 34, x: [{near: 40, who: 'cop1', do: 'shot', s: 'back', on: 'cop1', b: 1.2}], hold: 1.4}],
           ['STATIC', "Lose 'em before Deacon sees you sweat. Break line of sight. They go where they last saw you."]
         ],
         win: [
@@ -313,8 +314,9 @@ const STORY_CH = {
         need: 'escape',
         here: 1,
         def: {type: 'escape', name: 'Valley Heat', stars: 3, secs: 200},
+        preCast: [{id: 'cop1', type: 4, col: 12, from: -175, to: -14, v: 40, v0: 34, siren: 1, stop: 1, lat: 'same'}, {id: 'cop2', type: 20, col: 12, from: -205, to: -26, v: 40, v0: 33, siren: 1, stop: 1}, {id: 'cop3', type: 4, col: 12, from: -240, to: -40, v: 40, v0: 32, siren: 1, stop: 1, lat: 'same'}] /* (batch 155) the police come up behind you, lights on, and pull in */,
         pre: [
-          ['STATIC', 'Uh oh. Three stars, Nobody. Valley PD does NOT like the Kings losing.', {s: 'high'}],
+          ['STATIC', 'Uh oh. Three stars, Nobody. Valley PD does NOT like the Kings losing.', {s: 'pass', on: 'cop1', d: 34, x: [{near: 40, who: 'cop1', do: 'shot', s: 'back', on: 'cop1', b: 1.2}], hold: 1.4}],
           ['STATIC', 'Remember: they go where they last saw you. Get out of the circle.']
         ],
         win: [
@@ -454,7 +456,8 @@ const STORY_CH = {
         need: 'escape',
         here: 1,
         def: {type: 'escape', name: 'Mountain Heat', stars: 3, secs: 200},
-        pre: [['STATIC', 'All that wreckage brought the Highway Patrol up the hill. Three stars!', {s: 'high'}]],
+        preCast: [{id: 'cop1', type: 4, col: 12, from: -175, to: -14, v: 40, v0: 34, siren: 1, stop: 1, lat: 'same'}, {id: 'cop2', type: 20, col: 12, from: -205, to: -26, v: 40, v0: 33, siren: 1, stop: 1}, {id: 'cop3', type: 4, col: 12, from: -240, to: -40, v: 40, v0: 32, siren: 1, stop: 1, lat: 'same'}] /* (batch 155) the police come up behind you, lights on, and pull in */,
+        pre: [['STATIC', 'All that wreckage brought the Highway Patrol up the hill. Three stars!', {s: 'pass', on: 'cop1', d: 34, x: [{near: 40, who: 'cop1', do: 'shot', s: 'back', on: 'cop1', b: 1.2}], hold: 1.4}]],
         win: [['STATIC', "Lost 'em in the pines! Crane wants to see you. Northern Highway."]],
         lose: [['STATIC', 'Busted on a mountain. At least the view was nice.']]
       },
@@ -574,10 +577,30 @@ const STORY_CH = {
       {
         k: 'scene',
         id: 'wreck',
+        /* (batch 155) it happens in front of you: the Kestrel comes past with two of Saint's cars on it, Abel puts it off the road onto its roof, loses his own car and it goes up; Silas drives on */
+        cast: [
+          {id: 'kestrel', car: 'k1', name: 'JULES', from: -210, to: 420, v: 29, v0: 27, keep: 1},
+          {id: 'abel', car: 'j1', name: 'ABEL', who: 'DISCIPLES', from: -232, to: 420, v: 36, v0: 30},
+          {id: 'silas', car: 't1', name: 'SILAS', who: 'DISCIPLES', from: -262, to: 900, v: 37, v0: 30, lat: 6}
+        ],
         lines: [
-          ['STATIC', "Saint's boys ran Jules off the highway outside Barstow. The Kestrel's on its roof.", {s: 'high'}],
-          ['STATIC', "Saint's crew is still out there. If you go after them now, you catch them."],
-          ['', 'Smoke on the shoulder. A beat-up Kestrel, upside down. Nobody else is stopping.', {s: 'wide'}]
+          [
+            'STATIC',
+            "Saint's boys ran Jules off the highway outside Barstow. The Kestrel's on its roof.",
+            {
+              s: 'chase',
+              on: 'abel',
+              x: [
+                {close: 7, near: 38, who: 'kestrel', by: 'abel', do: 'ram'},
+                {after: 0, wait: 0.25, do: 'shot', s: 'pan', on: 'kestrel'},
+                {after: 0, wait: 1.4, do: 'shot', s: 'orbit', on: 'abel'},
+                {after: 0, wait: 1.7, who: 'abel', do: 'boom'}
+              ],
+              hold: 1.6
+            }
+          ],
+          ['STATIC', "Saint's crew is still out there. If you go after them now, you catch them.", {s: 'chase', on: 'silas'}],
+          ['', 'Smoke on the shoulder. A beat-up Kestrel, upside down. Nobody else is stopping.', {s: 'push', on: 'kestrel'}]
         ]
       },
       {
@@ -595,7 +618,8 @@ const STORY_CH = {
         id: 'help',
         if: 'helped',
         lines: [
-          ['JULES', "...Why'd you stop?", {s: 'front'}],
+          ['JULES', "...Why'd you stop?", {s: 'push', on: 'kestrel'}],
+          /* (batch 155) at the Kestrel (kept from the scene before; when it is not there, the old shot of your car) */
           ['YOU', 'Nobody else was going to.'],
           ['JULES', '...', {s: 'side'}],
           ['JULES', "Saint's crew cheats. Past Indio there's a dirt trail through the canyon. They cut the corner every race."],
@@ -711,7 +735,8 @@ const STORY_CH = {
         need: 'escape',
         here: 1,
         def: {type: 'escape', name: 'House Rules', stars: 4, secs: 220},
-        pre: [['STATIC', 'FOUR STARS, Nobody! The House owns the cops out here! Helicopter and everything!', {s: 'high'}]],
+        preCast: [{id: 'cop1', type: 4, col: 12, from: -175, to: -14, v: 40, v0: 34, siren: 1, stop: 1, lat: 'same'}, {id: 'cop2', type: 20, col: 12, from: -205, to: -26, v: 40, v0: 33, siren: 1, stop: 1}, {id: 'cop3', type: 4, col: 12, from: -240, to: -40, v: 40, v0: 32, siren: 1, stop: 1, lat: 'same'}, {id: 'cop4', type: 21, col: 12, from: -270, to: -52, v: 40, v0: 32, siren: 1, stop: 1}] /* (batch 155) the police come up behind you, lights on, and pull in */,
+        pre: [['STATIC', 'FOUR STARS, Nobody! The House owns the cops out here! Helicopter and everything!', {s: 'pass', on: 'cop1', d: 34, x: [{near: 40, who: 'cop1', do: 'shot', s: 'back', on: 'cop1', b: 1.2}], hold: 1.4}]],
         win: [['STATIC', 'You lost them! In VEGAS! The House just put its cards down. It wants to race.']],
         lose: [['STATIC', 'Busted in Vegas. The House always wins. Prove it wrong.']]
       },
@@ -797,7 +822,7 @@ const STORY_CH = {
         lines: [
           ['STATIC', "Gooood morning, county. KZRO 88.8. Quiet morning. Nobody's racing. Nobody needs to.", {s: 'wide'}],
           ['MARGO', 'Five crews. Took you less than a summer.', {s: 'side'}],
-          ['', 'A beat-up Kestrel pulls in. Slowly, this time.', {s: 'actor', a: 'actorGo'}],
+          ['', 'A beat-up Kestrel pulls in. Slowly, this time.', {s: 'pass', on: 'jules', d: 70, a: 'actorGo'}],
           ['JULES', 'Margo. Fill it. Paying cash.', {s: 'two'}],
           ['MARGO', '...Who are you and what did you do with Jules?'],
           ['JULES', "Next summer I'm racing you for real. No crews. No Vegas. Just us."],
