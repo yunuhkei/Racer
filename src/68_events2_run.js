@@ -42,11 +42,20 @@ function evRoute(s, gx, gz, plain) {
   /* (batch 120) event routes keep to the big roads and take few turns: a town street costs three times as much (batch 121; double in 120), a boulevard or a plain road 15% more than the highway,
      every junction turn costs 90 m more and a 90-degree one ~430 m on top (before, the routes wound through town streets and zigzagged) */ return ch ? navPolyline(ch) : null;
 }
-let EV_CM = null;
+let EV_CM = null,
+  EV_CMS = null,
+  EV_STORYB = 0; /* (batch 148) set while a story race is built: its route is the story's own and keeps the old costs (narrow roads not avoided) */
 function evCostMap() {
+  if (EV_STORYB) {
+    if (EV_CMS && EV_CMS.length == ROADS.length) return EV_CMS;
+    EV_CMS = new Float32Array(ROADS.length);
+    ROADS.forEach((r, i) => (EV_CMS[i] = r.city || r.cityField ? 3 : r.style == 1 ? 1 : 1.15));
+    return EV_CMS;
+  }
   if (EV_CM && EV_CM.length == ROADS.length) return EV_CM;
   EV_CM = new Float32Array(ROADS.length);
-  ROADS.forEach((r, i) => (EV_CM[i] = r.city || r.cityField ? 3 : r.style == 1 ? 1 : 1.15));
+  /* (batch 148) a narrow road (a desert trail, the twisty pass: under 12 m wide, not a town street) costs 8x: a race only turns up one when nothing else goes */
+  ROADS.forEach((r, i) => (EV_CM[i] = !r.city && !r.cityField && r.hw < 6 ? 8 : r.city || r.cityField ? 3 : r.style == 1 ? 1 : 1.15));
   return EV_CM;
 }
 /* (batch 120) how much sense a route makes: its turns (heading change over 30 degrees within 60 m), a sharp one counting double, per km, plus turns too close together */
@@ -186,8 +195,9 @@ function evLoopRoute(d, s, L) {
   }
   if (!Lp || (L[5] && Math.abs(Lp.len - L[5]) > L[5] * 0.3)) return null; /* not the circuit that was found: the event keeps its old route */
   const len = Lp.len;
-  const laps =
-    d.type == 'rage'
+  const laps = L[6]
+    ? L[6] /* (batch 148) a circuit moved off a narrow road keeps its old distance with its own lap count */
+    : d.type == 'rage'
       ? Math.max(Math.ceil((((d.secs || 150) + 150) * 95) / len) + 1, Math.ceil(((EV_LEN0[d.id] || 0) * 1609.34) / len)) /* (batch 124: never fewer miles of circuit than in batch 123) */
       : d.type == 'trial'
         ? Math.max(2, Math.min(3, Math.round(5000 / len)))
@@ -441,10 +451,12 @@ function evMoreLaps(R, laps) {
 /* (batch 125, speed) building the events at start-up took 3 s, 1.9 s of it finding the road height under every point of every candidate leg: the heights are now found once, on the final route */
 function evBuild(d) {
   NAV_NOY = 1;
+  EV_STORYB = d.story || d.lineup ? 1 : 0;
   try {
     return evBuild0(d);
   } finally {
     NAV_NOY = 0;
+    EV_STORYB = 0;
   }
 }
 function evBuild0(d) {
