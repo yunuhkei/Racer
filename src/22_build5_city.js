@@ -717,7 +717,7 @@ function buildCity() {
         if (onBend(x, z)) return; /* (batch 115) not on a racing bend */
         const y = terrainH(x, z);
         if (y < 2) return;
-        if (g.theme == 'city') ptree(x, z, rng, y, true);
+        if (g.theme == 'city') streetTree(x, z, rng, y);
         else ppalm(x, z, rng, y);
         COLC.push(x, z, 0.5, y - 0.5, y + 12);
       };
@@ -756,7 +756,7 @@ function buildCity() {
         const y = terrainH(x, z);
         if (y < 2) return;
         if (g.theme == 'vegas') ppalm(x, z, rng, y);
-        else ptree(x, z, rng, y, true);
+        else streetTree(x, z, rng, y);
         COLC.push(x, z, 0.5, y - 0.5, y + 12);
       };
       organicTown(g, {
@@ -821,7 +821,7 @@ function buildCity() {
         const y = terrainH(x, z);
         if (y < 2) return;
         if (g.theme == 'desert' || g.theme == 'coast') ppalm(x, z, rng, y);
-        else ptree(x, z, rng, y, true);
+        else streetTree(x, z, rng, y);
         COLC.push(x, z, 0.5, y - 0.5, y + 12);
       };
       if (g.organic) {

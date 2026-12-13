@@ -695,6 +695,45 @@ const reg2 = (cx, cz, hx, hz, cs, sn, top) => {
   COLO.push(cx, cz, hx, hz, cs, sn, top);
 };
 /* finalise prop meshes into plain arrays the GL side uploads */
+/* (batch 154) the far trees of a 512 m cell are put in 4 x 4 blocks of 128 m (row by row), so the renderer can leave out the blocks that are wholly
+   inside the real trees' range near the camera (most of the cell you are in) instead of drawing them only for the dither to throw them away */
+function farSort(m, k) {
+  const pc = PCELLS[6],
+    c = k >> 3,
+    ox = Math.floor(c / 128) * pc - W.half,
+    oz = (c % 128) * pc - W.half,
+    nt = m.ni / 3,
+    B = [];
+  for (let b = 0; b < 16; b++) B.push([]);
+  for (let t = 0; t < nt; t++) {
+    let sx = 0,
+      sz = 0;
+    for (let j = 0; j < 3; j++) {
+      const v = m.ix[t * 3 + j] * 7;
+      sx += m.f[v];
+      sz += m.f[v + 2];
+    }
+    const bx = Math.max(0, Math.min(3, Math.floor((sx / 3 - ox) / PCELL))),
+      bz = Math.max(0, Math.min(3, Math.floor((sz / 3 - oz) / PCELL)));
+    B[bz * 4 + bx].push(t);
+  }
+  const ix = new Uint16Array(m.ni),
+    sub = new Int32Array(17 + 32);
+  let o = 0;
+  for (let b = 0; b < 16; b++) {
+    sub[b] = o;
+    for (const t of B[b]) {
+      ix[o++] = m.ix[t * 3];
+      ix[o++] = m.ix[t * 3 + 1];
+      ix[o++] = m.ix[t * 3 + 2];
+    }
+    sub[17 + b * 2] = ox + (b % 4 + 0.5) * PCELL;
+    sub[18 + b * 2] = oz + ((b >> 2) + 0.5) * PCELL;
+  }
+  sub[16] = o;
+  m.ix.set(ix);
+  return sub;
+}
 function finishProps() {
   const out = [];
   PSET.forEach((L, k) => {
@@ -702,8 +741,10 @@ function finishProps() {
     for (const m of L) {
       if (!m.n) continue;
       m.outIdx = out.length;
+      const sub = cat == 6 ? farSort(m, k) : null;
       out.push({
         cat,
+        sub,
         V: m.f.subarray(0, m.n * 7),
         I: m.ix.subarray(0, m.ni),
         cx: (m.x0 + m.x1) / 2,

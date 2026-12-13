@@ -137,10 +137,10 @@ function buildDetailProps() {
   if (GFX.fixed) while (!detStep(1e9));
 }
 const PCELL = 128,
-  PCATS = 6; /* 0 street furniture, 1 buildings, 2 trees, 3 detail (piers, bands, crowns, extra leaf cards; High only, no triangle cap), 4 fine detail (window fins, doors, fire escapes: High only, near), 5 near-road trees (High only, 520 m) */
+  PCATS = 7; /* 6 far trees (batch 154: every tree as a few flat triangles, 512 m cells, drawn from where the real trees fade out to far off, on every tier); 0 street furniture, 1 buildings, 2 trees, 3 detail (piers, bands, crowns, extra leaf cards; High only, no triangle cap), 4 fine detail (window fins, doors, fire escapes: High only, near), 5 near-road trees (High only, 520 m) */
 const PSET = new Map();
 /* buildings are merged per 256 m cell (a quarter of the draw calls of 128 m cells: draw calls, not triangles, are what the new cities cost), furniture and trees per 128 m */
-const PCELLS = [PCELL, PCELL * 2, PCELL, PCELL, PCELL, PCELL];
+const PCELLS = [PCELL, PCELL * 2, PCELL, PCELL, PCELL, PCELL, PCELL * 4];
 /* REMOVED BUILDINGS (batch 101): a building whose footprint reaches into a square at a town crossing is left out, and so is every piece of geometry built at that spot
    afterwards (its roof cap, awnings, signs): pmb hands those a scratch mesh that is thrown away */
 const DEADZ = {L: [], G: new Map(), mb: null};
@@ -426,6 +426,60 @@ const TGREEN = [
     [156, 90, 52]
   ];
 let TC = 2; /* the category ptree builds its base meshes in: 2, or 5 for the High-only near-road trees */
+/* (batch 154) a far tree: what a tree is from a few hundred metres, a three-sided pyramid from the lower crown to the top (3 triangles); flat faces,
+   one colour, no texture. With y0 below yc a point-down pyramid is added under it (3 more), not used for now: the phone budget */
+const FARK = 0.75;
+let FARNO = false;
+/* a street tree in a town: no far tree (they stand between the buildings and are hidden by them from far off; they cost the most where the budget is tightest, downtown) */
+function streetTree(x, z, rng, y) {
+  FARNO = true;
+  ptree(x, z, rng, y, true);
+  FARNO = false;
+}
+function pfar(x, z, y0, yc, y1, rad, r, g, b, rot) {
+  if (FARNO) return;
+  const m = pmb(x, z, 6, 9),
+    P = [];
+  for (let i = 0; i < 3; i++) {
+    const a = rot + (i * TAU) / 3;
+    P.push([x + Math.cos(a) * rad, z + Math.sin(a) * rad]);
+  }
+  const face = (ax, ay, az, bx, by, bz, cx, cy, cz, k) => {
+    let ux = bx - ax,
+      uy = by - ay,
+      uz = bz - az,
+      vx = cx - ax,
+      vy = cy - ay,
+      vz = cz - az,
+      nx = uy * vz - uz * vy,
+      ny = uz * vx - ux * vz,
+      nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    nx /= l;
+    ny /= l;
+    nz /= l;
+    if (nx * (ax + bx + cx - 3 * x) + nz * (az + bz + cz - 3 * z) < 0) {
+      nx = -nx;
+      ny = -ny;
+      nz = -nz;
+      const t = [bx, by, bz];
+      bx = cx;
+      by = cy;
+      bz = cz;
+      [cx, cy, cz] = t;
+    }
+    const i0 = m.v(ax, ay, az, nx, ny * 0.5 + 0.5, nz, r * k, g * k, b * k, 0.03, 0.03, 0),
+      i1 = m.v(bx, by, bz, nx, ny * 0.5 + 0.5, nz, r * k, g * k, b * k, 0.03, 0.03, 0),
+      i2 = m.v(cx, cy, cz, nx, ny * 0.5 + 0.5, nz, r * k, g * k, b * k, 0.03, 0.03, 0);
+    m.t(i0, i2, i1);
+  };
+  for (let i = 0; i < 3; i++) {
+    const p = P[i],
+      q = P[(i + 1) % 3];
+    face(p[0], yc, p[1], q[0], yc, q[1], x, y1, z, 1);
+    if (yc - y0 > 0.5) face(p[0], yc, p[1], q[0], yc, q[1], x, y0, z, 0.7);
+  }
+}
 function ptree(x, z, rng, y, hero) {
   if (inGarageLot(x, z)) return;
   const t = rng(),
@@ -440,6 +494,7 @@ function ptree(x, z, rng, y, hero) {
     if (hero) {
       const h = 11 * sc,
         g = [26 + cl * 16, 66 + cl * 24, 38 + cl * 14];
+      if (TC == 2) pfar(x, z, y + 1.2 * sc, y + 1.2 * sc, y + h * 1.02, 3.4 * sc, g[0] * FARK, g[1] * FARK, g[2] * FARK, rot);
       ptrunk(TC, x, y - 0.2, z, 0.3, 2.8 * sc, 70, 52, 36); /* a fir: three ragged tiers */
       pstar(TC, x, y + 1.5 * sc, z, 3 * sc, h * 0.5, g[0] * 0.9, g[1] * 0.9, g[2] * 0.9, 12, rot);
       pstar(TC, x, y + h * 0.32, z, 2.35 * sc, h * 0.46, g[0], g[1], g[2], 12, rot + 0.3);
@@ -453,6 +508,7 @@ function ptree(x, z, rng, y, hero) {
     } else {
       const h = 9 * sc,
         rd = 2.6 * sc;
+      if (TC == 2) pfar(x, z, y + 1.2 * sc, y + 1.2 * sc, y + h, rd * 1.15, 29 * FARK, 76 * FARK, 41 * FARK, rot);
       ptrunk(TC, x, y - 0.2, z, 0.28, 2.2 * sc, 70, 52, 36);
       pstar(TC, x, y + 1.4 * sc, z, rd, h * 0.62, 26, 70, 38, 8, rot);
       pstar(TC, x, y + h * 0.45, z, rd * 0.68, h * 0.55, 32, 82, 44, 8, rot + 0.4);
@@ -463,6 +519,11 @@ function ptree(x, z, rng, y, hero) {
     const q1 = rng(),
       q2 = rng(),
       c = pk < 0.07 ? TFALL[(cl * 3) | 0] : TGREEN[(cl * 10) | 0];
+    if (TC == 2) {
+      const f = hero && pk > 0.8 ? [4.4, 8.7, 1.9] : hero && pk > 0.56 && pk < 0.68 ? [5.2, 8.6, 3] : hero ? [4.9, 8.1, 4.2] : [4.3, 7.3, 3.8],
+        cc = hero ? c : [48 + q2 * 26, 86 + q1 * 44, 40];
+      pfar(x, z, y + f[0] * sc * 0.5, y + f[0] * sc * 0.5, y + f[1] * sc, f[2] * sc, cc[0] * FARK, cc[1] * FARK, cc[2] * FARK, rot);
+    }
     if (hero && pk > 0.8) {
       ptrunk(TC, x, y - 0.2, z, 0.2, 3 * sc, 72, 60, 46);
       pcrown(TC, x, y + 1.4 * sc + 3.4 * sc, z, 1.5 * sc, 3.9 * sc, 1.5 * sc, 9, 2.2 * sc, seed, c[0] * 0.9, c[1] * 0.95, c[2] * 0.9, 0);

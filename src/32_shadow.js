@@ -203,7 +203,7 @@ function shdPass() {
     const r0 = SHD.half * 1.45;
     for (let i = 0; i < R.props.length; i++) {
       const p = R.props[i];
-      if (p.cat == 4 || Math.abs(p.cx - x) > r0 + p.rad || Math.abs(p.cz - z) > r0 + p.rad) continue; /* (fine detail casts no shadow) */
+      if (p.cat == 4 || p.cat == 6 || Math.abs(p.cx - x) > r0 + p.rad || Math.abs(p.cz - z) > r0 + p.rad) continue; /* (fine detail casts no shadow) */
       if (!vaoBind(p, 3, _layShd, 'vaoS')) {
         gl.bindBuffer(gl.ARRAY_BUFFER, p.vb);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.ib);

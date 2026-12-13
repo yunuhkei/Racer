@@ -199,11 +199,11 @@ const SH = {
     'float sw=aC.a*step(.3,aN.w)*step(aN.w,.7);p.x+=(sin(uT*1.9+aP.x*.31+aP.z*.17)*.11+sin(uT*3.7+aP.z*.9)*.03)*sw;p.z+=cos(uT*1.6+aP.z*.27+aP.x*.1)*.09*sw;p.y+=sin(uT*2.3+aP.x*.5)*.025*sw;vW=p;vN=nn;vC=aC.rgb*aC.rgb*dk;vU=aU;vE=aN.w;gl_Position=uVP*vec4(p,1.);}',
   prF:
     PRE +
-    'varying vec3 vW;varying vec3 vN;varying vec3 vC;varying vec2 vU;varying float vE;uniform sampler2D uWin,uFol,uFc;uniform float uNight;uniform vec2 uFd;\n' +
+    'varying vec3 vW;varying vec3 vN;varying vec3 vC;varying vec2 vU;varying float vE;uniform sampler2D uWin,uFol,uFc;uniform float uNight;uniform vec2 uFd,uFi;\n' +
     ENVSRC +
     /* a photographed facade: which of the 4 atlas tiles (by the wall code), its plate brightness as the colour and the dark plates as glass */
     'vec4 winFc(vec2 u){float ft=vE>.92?0.:(vE>.865?1.:2.);vec2 fuv=(fract(u*vec2(.085,.125))*.94+.03+vec2(mod(ft,2.),floor(ft/2.)))*.5;float pl=texture2D(uFc,fuv).r;return vec4(vec3(mix(.30,.92,pl)),ft>1.5?.88:1.-smoothstep(.40,.60,pl));}\n' +
-    'void main(){{float dd=length(vW.xz-uCam.xz),fk=clamp((dd-uFd.x)/max(uFd.y-uFd.x,1.),0.,1.);if(fk>0.&&fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453)<fk)discard;}   /* (batch 53) things fade in with distance (a dither) instead of popping in */\n' +
+    'void main(){{float dd=length(vW.xz-uCam.xz),fk=clamp((dd-uFd.x)/max(uFd.y-uFd.x,1.),0.,1.),rn=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453);if(fk>0.&&rn<fk)discard;if(uFi.y>0.&&rn>=clamp((dd-uFi.x)/max(uFi.y-uFi.x,1.),0.,1.))discard;}   /* (batch 53) things fade in with distance (a dither) instead of popping in; (batch 154) uFi: the far trees fade in exactly where the real trees fade out (the same dither, the other half) */\n' +
     'vec3 n=normalize(vN);float isw=step(.8,vE),em=step(vE,-.5),fol=step(.3,vE)*step(vE,.7);vec4 w=texture2D(uWin,vU);\n#if LOOK>0\nif(isw>.5&&vE<.97)w=winFc(vU);\n#endif\n' +
     /* (batch 101) the windows are set into the wall: looking through a pane's edge at a slant you see the side of the hole (shaded wall), not glass, so the walls read as thick */
     'float rev=0.;if(isw*w.a>.5){vec3 Vv=normalize(uCam-vW),Tt=vec3(n.z,0.,-n.x);vec2 o=vec2(dot(Vv,Tt)/3.2,-Vv.y/3.4)*(.42/max(dot(Vv,n),.2));vec4 w2=texture2D(uWin,vU-o);\n#if LOOK>0\nif(vE<.97)w2=winFc(vU-o);\n#endif\nrev=step(w2.a,.5);}\n' +
