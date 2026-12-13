@@ -366,8 +366,26 @@ function gameRespawnWanted() {
   C.flash = 1;
   safeToast('Back on the road  ·  still wanted', 3);
 }
-/* back to the nearest garage you own: repaired, no heat, no cops */
+/* back to the nearest garage you own: repaired, no heat, no cops. (batch 142) Not in free roam: there a wreck puts you back on the road where it happened
+   (respawnOnRoad), repaired; only a wreck during an event (its own rules) or a BUST still goes to the garage */
 function gameRespawn() {
+  if (GAME.state == 1 && !EV.run) {
+    GAME.wanted = false;
+    respawn();
+    C.vx = Math.sin(C.yaw) * 6;
+    C.vz = -Math.cos(C.yaw) * 6;
+    C.speed = 6;
+    C.camYaw = C.yaw;
+    camStep(0, true);
+    IN.thr = IN.brk = IN.hand = IN.nitro = 0;
+    dmgReset();
+    C.shield = 2;
+    GAME.state = 0;
+    GAME.lock = 0;
+    C.flash = 1;
+    safeToast('Back on the road', 2.5);
+    return;
+  }
   GAME.wanted = false;
   const s = safeNear(C.x, C.z, true) || SAFE.pads[0];
   if (s) {

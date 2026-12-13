@@ -38,9 +38,9 @@ const L=require('./rlib.js');
   ok(K.buy===false&&K.can===false&&K.price===15000&&K.cost===0&&!K.still,'with 5,000 you cannot buy it: buy '+K.buy+', canBuy '+K.can+', price '+K.price+', repairs free ('+K.cost+')');
   /* respawn: nearest owned */
   const N=await T.ev(()=>{const {C}=RACER;const out={};safeUnlock('pacifica');const p=SAFE.pads.find(q=>q.id=='pacifica'),h=SAFE.pads.find(q=>q.id=='home');
-    const near=(x,z)=>{RACER.carPlace(x,z,0,terrainH(x,z)+1);dmgReset();DMG.z[0]=1;DMG.total=DMG_POOL;dmgEffects();gameStep(.01);for(let s=0;s<120*4;s++)RACER.worldStep(1/120);return Math.hypot(C.x-p.pad.x,C.z-p.pad.z)<8?'pacifica':Math.hypot(C.x-h.pad.x,C.z-h.pad.z)<8?'home':'?'};
+    const near=(x,z)=>{RACER.carPlace(x,z,0,terrainH(x,z)+1);dmgReset();gameBusted();/* (batch 142) a wreck in free roam stays on the road now; a BUST still goes to the nearest garage you own */gameStep(.01);for(let s=0;s<120*4;s++)RACER.worldStep(1/120);return Math.hypot(C.x-p.pad.x,C.z-p.pad.z)<8?'pacifica':Math.hypot(C.x-h.pad.x,C.z-h.pad.z)<8?'home':'?'};
     out.nearP=near(p.x+200,p.z+100);out.nearH=near(h.x-300,h.z+200);out.saved=JSON.parse(localStorage.getItem('racer.save')||'null');return out});
-  ok(N.nearP=='pacifica'&&N.nearH=='home','wrecked near Pacifica (owned) respawns there; wrecked near Home respawns at Home (got '+N.nearP+' / '+N.nearH+')');
+  ok(N.nearP=='pacifica'&&N.nearH=='home','busted near Pacifica (owned) respawns there; busted near Home respawns at Home (got '+N.nearP+' / '+N.nearH+')');
   ok(N.saved&&N.saved.owned&&N.saved.owned.pacifica===true,'ownership is saved (localStorage): '+JSON.stringify(N.saved&&N.saved.owned&&Object.keys(N.saved.owned).filter(k=>N.saved.owned[k])));
   /* (batch 26) the end screen: the car brakes to a stop and stays stopped (holding the brake at a stop is reverse, it used to back away), and the pedals are let go at the garage */
   const V=await T.ev(()=>{const {C,IN}=RACER;dmgReset();GAME.state=0;GAME.lock=0;const r=ROADS.find(q=>q.id=='ring'),i=Math.round(r.n*.2),t=_tan(r,i),a=Math.atan2(t[0],-t[1]);carPlace(r.X[i],r.Z[i],a,r.Y[i]+.5);C.vx=t[0]*20;C.vz=t[1]*20;

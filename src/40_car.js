@@ -384,7 +384,33 @@ function carPlace(x, z, yaw, yh) {
   C.nos = 0.6;
   C.flatT = 0;
 }
+/* (batch 142) owner: in free roam and police chases a respawn puts you back ON THE ROAD close to where it happened, in the right-hand lane and facing the
+   road's direction (the way you were going), not across it or at the last garage. Events keep their own rules (this is skipped while one runs). */
+function respawnOnRoad() {
+  if (typeof EV != 'undefined' && EV.run) return;
+  if (typeof navSnap != 'function' || C.safeX == null) return;
+  const sn = navSnap(C.safeX, C.safeZ, 45);
+  if (!sn) return;
+  const r = ROADS[sn.ri],
+    i = sn.i,
+    j = i + 1 < r.n ? i + 1 : 0;
+  let tx = r.X[j] - r.X[i],
+    tz = r.Z[j] - r.Z[i];
+  const l = Math.hypot(tx, tz) || 1;
+  tx /= l;
+  tz /= l;
+  if (tx * Math.sin(C.safeYaw) - tz * Math.cos(C.safeYaw) < 0) {
+    tx = -tx;
+    tz = -tz;
+  }
+  const off = Math.min(6, (r.hw || 7) * 0.45);
+  C.safeX = sn.x - tz * off;
+  C.safeZ = sn.z + tx * off;
+  C.safeY = r.Y[i] + (r.Y[j] - r.Y[i]) * sn.t + 0.5;
+  C.safeYaw = Math.atan2(tx, -tz);
+}
 function respawn() {
+  respawnOnRoad();
   TUM.on = 0;
   TUM.rightT = 0;
   IN.nitro = 0;
@@ -994,6 +1020,15 @@ function carStep(dt) {
       C.wet = 0;
     }
   } else C.wet = 0;
+  /* (batch 142) STUCK in free roam or a chase: the gas held for 5 s and the car not getting anywhere (against a wall, a house, in a ditch): back on the road */
+  if (!(typeof EV != 'undefined' && EV.run) && IN.thr && C.speed < 1.5 && !(typeof MENU != 'undefined' && MENU.open) && !(typeof SAFE != 'undefined' && SAFE.at)) {
+    C.stuckT = (C.stuckT || 0) + dt;
+    if (C.stuckT > 5) {
+      C.stuckT = 0;
+      respawn();
+      if (typeof safeToast == 'function') safeToast('STUCK  ·  BACK ON THE ROAD', 2.2);
+    }
+  } else C.stuckT = 0;
   if (IN.respawn) {
     IN.respawn = 0;
     respawn();

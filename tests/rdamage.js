@@ -47,13 +47,13 @@ const L=require('./rlib.js');
   ok(Math.abs(E.rear.nos-E.rearClean.nos)<.01,'4 rear damage does not leak nitro: tank '+E.rear.nos+' after 6 s vs '+E.rearClean.nos+' undamaged');
   /* 5. wrecked -> the end screen -> back at the garage, repaired */
   const W=await T.ev(()=>{const {IN,UI}=RACER;const r=ROADS.find(q=>q.id=='ring'),i=Math.round(r.n*.5);RACER.carPlace(r.X[i],r.Z[i],0,r.Y[i]+.5);dmgReset();
-    const home=SAFE.pads.find(s=>s.id=='home'),d0=Math.hypot(C.x-home.pad.x,C.z-home.pad.z);
+    const home=SAFE.pads.find(s=>s.id=='home'),d0=Math.hypot(C.x-home.pad.x,C.z-home.pad.z),x0=C.x,z0=C.z;
     for(let k=0;k<5;k++){impactAdd(0,30,0,0,C.x,C.z,0,1);dmgConsume();C.t+=3}dmgEffects();   /* (batch 27: five separate crashes; one crash takes at most 24 %) */const wr=DMG.wrecked,st=(gameStep(.01),GAME.state);let locked=GAME.lock;
     for(let s=0;s<120*4;s++)RACER.worldStep(1/120);
-    return{wr,st,locked,after:GAME.state,lockAfter:GAME.lock,hp:DMG.hp,dist:Math.hypot(C.x-home.pad.x,C.z-home.pad.z),d0:Math.round(d0),speed:C.speed,toast:SAFE.msg}});
+    return{wr,st,locked,after:GAME.state,lockAfter:GAME.lock,hp:DMG.hp,dist:Math.hypot(C.x-home.pad.x,C.z-home.pad.z),d0:Math.round(d0),here:Math.hypot(C.x-x0,C.z-z0),speed:C.speed,toast:SAFE.msg}});
   ok(W.wr===1&&W.st===1,'5 five separate 30 m/s wall hits wreck the car (wrecked '+W.wr+', end screen state '+W.st+')');
   ok(W.after===0&&W.hp===1,'5 four seconds later the game is running again with the car repaired (health '+W.hp+')');
-  ok(W.dist<6,'5 and it is on the Home Garage pad ('+W.dist.toFixed(1)+' m from its centre, it was '+W.d0+' m away): "'+W.toast+'"');
+  ok(W.here<60&&W.dist>1000,'5 (batch 142: in free roam a wreck puts you back on the road where it happened, not at a garage) it is '+W.here.toFixed(0)+' m from the crash, '+W.dist.toFixed(0)+' m from the Home Garage: "'+W.toast+'"');
   /* 6. the health bar is ONE pool of crash energy: it follows the energy, and a crushed front alone does not wreck you */
   const H=await T.ev(()=>{RACER.carPlace(4000,-3000,0,100);dmgReset();GAME.state=0;GAME.lock=0;const out={};CC.enabled=false;   /* (no crash movie here: no world steps run, it would hold one crash open) */
     impactAdd(0,25,190e3,0,C.x,C.z,0,1);dmgConsume();dmgEffects();out.one=DMG.hp;
