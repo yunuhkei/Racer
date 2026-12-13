@@ -50,7 +50,7 @@ The site is https://yunuhkei.github.io/Racer/ and redeploys on every push.
   - Check with `tests/rstorydiff.js` and `tests/rlong.js` that difficulty does not swing too far.
 
 **Map**
-- [ ] **H. Minimap in races.** Show the route ahead, not just the line to the next checkpoint.
+- [x] **H. Minimap in races.** Show the route ahead, not just the line to the next checkpoint. (batch 147)
 
 **World**
 - [ ] **I. Race routes.** No tight turns up small roads in death races or any race, unless the road is wide and fun. Keep each race's length about the same.

@@ -890,8 +890,9 @@ function navHud(c, W_, H_, u) {
   c.restore();
 }
 /* drawn on the minimap and the world map (canvas 2D, in map pixels): the route and the flag */
-function navMapOverlay(ctx, pxm, s) {
-  if (NAV.route) {
+function navMapOverlay(ctx, pxm, s, mini) {
+  const evR = !!mini && typeof evMiniRoute == 'function' && evMiniRoute(ctx, pxm, s); /* (batch 147) in an event: its own route ahead instead of the shortest line to the next checkpoint */
+  if (NAV.route && !evR) {
     const R = NAV.route,
       p = R.pts;
     ctx.beginPath();
@@ -926,7 +927,7 @@ function navMapOverlay(ctx, pxm, s) {
     ctx.lineWidth = 1.8 / s;
     ctx.stroke();
   };
-  if (NAV.wp) flag(NAV.wp, '#38d3ff');
+  if (NAV.wp && !evR) flag(NAV.wp, '#38d3ff');
   if (NAV.pend) flag(NAV.pend, '#ffd24a');
 }
 /* TEMPORARY fast travel (the owner asked for it to get around the county quickly while testing): put the car on the road at a map pin, in the nearest lane,

@@ -664,6 +664,78 @@ function evMapRoute(c, wpx, wpz, sc) {
   if (!R.laps) flag(wpx(p[R.n * 3 - 3]), wpz(p[R.n * 3 - 1]), true);
   c.restore();
 }
+/* (batch 147) THE ROUTE AHEAD on the minimap in a race, trial, death race or takedown run: the next 2.5 km of the event's own route from where you are (laps included), in the
+   event's colour over a dark edge, with the next three checkpoints numbered. It replaces the plain line to the next checkpoint, which took the shortest roads, not the route. */
+function evMiniRoute(ctx, pxm, s) {
+  const r = EV.run;
+  if (!r || !r.ev || !r.ev.R || r.ev.type == 'escape' || r.ps == null) return false;
+  const ev = r.ev,
+    R = ev.R,
+    p = R.pts,
+    S = R.S,
+    s0 = Math.max(0, r.ps - 15),
+    s1 = r.ps + 2500,
+    col = {trial: '#ffb000', rage: '#b070ff', race: '#3fb0ff', death: '#ff5a3a'}[ev.type] || '#ffb000';
+  /* the first sample at s0: a binary search over the arc lengths */
+  let lo = 0,
+    hi = R.n - 1;
+  while (lo < hi) {
+    const m = (lo + hi) >> 1;
+    if (S[m] < s0) lo = m + 1;
+    else hi = m;
+  }
+  ctx.beginPath();
+  let i = lo,
+    n = 0;
+  for (; i < R.n && S[i] <= s1; i += 2, n++) {
+    const x = (p[i * 3] + W.half) * pxm,
+      z = (p[i * 3 + 2] + W.half) * pxm;
+    n ? ctx.lineTo(x, z) : ctx.moveTo(x, z);
+  }
+  if (n < 2) return true;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 5 / s;
+  ctx.strokeStyle = 'rgba(0,0,0,.7)';
+  ctx.stroke();
+  ctx.lineWidth = 3 / s;
+  ctx.strokeStyle = col;
+  ctx.stroke();
+  /* the next checkpoints (on a lap circuit they are those of the first lap, so ahead is counted round the lap) */
+  if (ev.cps && ev.cps.length) {
+    ctx.textAlign = 'center';
+    ctx.font = '800 ' + (8 / s).toFixed(2) + 'px ' + UIF;
+    const LL = R.laps && R.lapLen ? R.lapLen : 0,
+      pl = LL ? r.ps % LL : r.ps,
+      ahead = [];
+    for (let k = 0; k < ev.cps.length; k++) {
+      const q = ev.cps[k];
+      if (q.S == null || (LL && q.S > LL + 1)) continue;
+      let d = q.S - pl;
+      if (LL && d < -5) d += LL;
+      if (!LL && k < (r.cp | 0)) continue;
+      if (d >= -5 && d <= 2500) ahead.push([d, k, q]);
+    }
+    ahead.sort((a, b) => a[0] - b[0]);
+    for (let j = Math.min(3, ahead.length) - 1; j >= 0; j--) {
+      const k = ahead[j][1],
+        q = ahead[j][2],
+        x = (q.x + W.half) * pxm,
+        z = (q.z + W.half) * pxm,
+        rr = (j ? 4.2 : 5.4 + Math.sin(C.t * 6)) / s;
+      ctx.beginPath();
+      ctx.arc(x, z, rr, 0, TAU);
+      ctx.fillStyle = j ? col : '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 1.4 / s;
+      ctx.strokeStyle = '#071018';
+      ctx.stroke();
+      ctx.fillStyle = j ? '#ffffff' : '#071018';
+      ctx.fillText(String(k + 1), x, z + 2.9 / s);
+    }
+  }
+  return true;
+}
 /* the box round a route, for fitting the map to it */
 function evRouteBox(R) {
   let x0 = 1e9,

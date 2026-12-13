@@ -517,7 +517,7 @@ function mapOverlay(ctx, pxm, s) {
       ctx.fillRect((c.x + W.half) * pxm - r, (c.z + W.half) * pxm - r, r * 2, r * 2);
     }
   }
-  navMapOverlay(ctx, pxm, s);
+  navMapOverlay(ctx, pxm, s, true);
 }
 function drawMap(ctx, cx, cy, rad, zoomM, rot) {
   /* zoomM = metres across the circle's radius */
