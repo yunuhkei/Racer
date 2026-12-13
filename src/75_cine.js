@@ -9,15 +9,25 @@
      on: the cast member the shot is on ('jules' is the old actor);
      b: blend into this shot over b seconds (a camera move) instead of a cut;
      x: [{do, who, by, s, on, ...when}]: things that happen; when is any of at (s into the line), near (m from you, of who), close (m between who and by),
-        after (the index of an earlier one) + wait (s), and they fire once each. do: go, ram (by rams who off the road: who flips onto its roof),
+        after (the index of an earlier one) + wait (s), slow (who is under this speed, m/s: it has pulled up), and they fire once each. do: go, ram (by rams who off the road: who flips onto its roof),
         spin (who loses it and slides), boom (who explodes: a fireball, black smoke, sparks, a shake, the sound, then it burns), siren, kill, shot;
      hold: once all of x has fired, the line waits this long more (so the next line does not cut away from the crash).
    Shots: track (beside who, moving with it), chase (behind it), lead (ahead of it, looking back as it comes), back (over your car's shoulder at who), pass (a fixed point down the road it drives by,
-   the camera turning to follow), pan (the camera stays where it is and turns to follow who), push (a slow push in on who), orbit, crane (rising over who). */
-const CINE = {cast: [], fix: null, sh: '', onk: '', lst: 0, from: null, bt0: 0, bd: 0, shake: 0, booms: [], nb: 0, siren: 0, li: -1, fired: [], ft: [], on: null, lt: 0};
+   the camera turning to follow), pan (the camera stays where it is and turns to follow who), push (a slow push in on who), orbit, crane (rising over who).
+   (batch 158, the rest of cleanup N) who can also be '@NAME': a racer of the event about to start, by its name or crew (the rivals on the grid before a race), or 'heli': a police helicopter
+   the scene calls in (do: 'heli'; it flies in over you and stays on as the chase's helicopter when the scene ends). do: 'rev' spins a car's wheels where it stands: tyre smoke and a squeal.
+   Shot 'line': the camera slides low across the front of the grid, along the line of cars. */
+const CINE = {revs: [], cast: [], fix: null, sh: '', onk: '', lst: 0, from: null, bt0: 0, bd: 0, shake: 0, booms: [], nb: 0, siren: 0, li: -1, fired: [], ft: [], on: null, lt: 0};
 function cineWho(id) {
   if (!id) return null;
   if (id == 'jules' && STORY.actor && STORY.actor.c && STORY.actor.c.alive) return STORY.actor.c;
+  if (id[0] == '@') {
+    /* a racer of the event about to start */
+    const n = id.slice(1),
+      rs = (typeof EV != 'undefined' && EV.run && EV.run.racers) || [];
+    return rs.find(c => c.alive && c.race && c.race.name == n) || rs.find(c => c.alive && c.race && c.race.who == n) || null;
+  }
+  if (id == 'heli') return (typeof HELI != 'undefined' && HELI.list.find(h => h.cine)) || null;
   const m = CINE.cast.find(q => q.id == id);
   return m && m.c && m.c.alive ? m.c : null;
 }
@@ -75,6 +85,14 @@ function cineEnd() {
     cineKill(q.c);
     return false;
   });
+  CINE.revs = [];
+  if (typeof HELI != 'undefined')
+    for (const h of HELI.list)
+      if (h.cine) {
+        h.cine = 0;
+        h.lock = 1;
+        h.grace = 8;
+      } /* the helicopter of the scene stays on as the chase's (or, with no chase, it flies off: 67_police.js) */
   CINE.li = -1;
   CINE.on = null;
   CINE.fix = null;
@@ -124,6 +142,34 @@ function cineAct(x) {
       break;
     case 'spin':
       if (c) cineSpin(c, x.dir || 1, 1);
+      break;
+    case 'rev':
+      /* wheels spun where it stands: smoke off the rear tyres for a second and a half, a squeal */
+      if (c) {
+        CINE.revs.push({c, t: 0, st: 0});
+        if (typeof sfxAt == 'function' && SFX.buf.squeal) sfxAt('squeal', 0.55, 0.85 + 0.2 * ((c.seed | 0) % 3) / 2, c.x, c.z, c.y + 0.4);
+      }
+      break;
+    case 'heli':
+      if (!cineWho('heli') && typeof heliSpawn == 'function' && STORY.dlg) {
+        const A = STORY.dlg.anchor;
+        heliSpawn(HELI.list.length);
+        const h = HELI.list[HELI.list.length - 1],
+          fx = Math.sin(A.yaw),
+          fz = -Math.cos(A.yaw);
+        /* it comes in from behind you, high, and settles over the road ahead */
+        h.x = A.x - fx * 170 + Math.cos(A.yaw) * 30;
+        h.z = A.z - fz * 170 + Math.sin(A.yaw) * 30;
+        h.y = A.y + 55;
+        h.vx = fx * 36;
+        h.vz = fz * 36;
+        h.yaw = A.yaw;
+        h.px = h.x;
+        h.py = h.y;
+        h.pz = h.z;
+        h.pyaw = h.yaw;
+        h.cine = 1;
+      }
       break;
     case 'boom':
       if (!c) break;
@@ -266,6 +312,36 @@ function cineStep(dt) {
     cineTyres(A.c, A, dt);
   }
   CINE.siren = sir;
+  CINE.revs = CINE.revs.filter(r => {
+    r.t += dt;
+    if (!r.c.alive || r.t > 1.5) return false;
+    if ((r.st -= dt) > 0) return true;
+    r.st = 0.03 / Math.max(0.5, GFX.cur.fxq);
+    const c = r.c,
+      fx = Math.sin(c.yaw),
+      fz = -Math.cos(c.yaw),
+      rx = Math.cos(c.yaw),
+      rz = Math.sin(c.yaw),
+      k = 1 - r.t / 1.5;
+    for (const sd of [-1, 1]) {
+      const s = smokeNew();
+      s.x = c.x - fx * c.hl * 0.8 + rx * sd * c.hw * 0.9;
+      s.z = c.z - fz * c.hl * 0.8 + rz * sd * c.hw * 0.9;
+      s.y = c.y + 0.25;
+      s.vx = -fx * 3 + rx * sd * 1.2;
+      s.vz = -fz * 3 + rz * sd * 1.2;
+      s.vy = 1 + k;
+      s.age = 0;
+      s.life = 1.6;
+      s.sz = 0.9 + 0.5 * k;
+      s.a = 0.42;
+      s.fire = 0;
+      s.dark = 0;
+      s.k = 0;
+    }
+    return true;
+  });
+  if (typeof HELI != 'undefined') for (const h of HELI.list) if (h.cine) cineHeli(h, dt);
   if (!D) return;
   /* the things a line makes happen */
   if (D.i != CINE.li) {
@@ -292,6 +368,7 @@ function cineStep(dt) {
       if (x.at != null && CINE.lt >= x.at) go = true;
       if (x.near != null && c && Math.hypot(c.x - D.anchor.x, c.z - D.anchor.z) < x.near) go = true;
       if (x.close != null && c && b && Math.hypot(c.x - b.x, c.z - b.z) < x.close) go = true;
+      if (x.slow != null && c && CINE.lt > 1 && (c.v || 0) < x.slow) go = true; /* (batch 158) once it has (nearly) stopped */
       if (x.who && !c && x.do != 'shot') go = true; /* not there (no road to put it on): skipped */
       if (CINE.lt > 9.5) go = true;
     }
@@ -301,6 +378,84 @@ function cineStep(dt) {
       cineAct(x);
     }
   }
+}
+/* the helicopter of a scene: in from behind you, it slows and hangs over the road ahead of you to one side, nose and light on you */
+function cineHeli(h, dt) {
+  const A = (STORY.dlg && STORY.dlg.anchor) || {x: C.x, z: C.z, yaw: C.yaw, side: 1},
+    fx = Math.sin(A.yaw),
+    fz = -Math.cos(A.yaw),
+    sd = A.side || 1,
+    tx = C.x + fx * 32 + Math.cos(A.yaw) * sd * 14,
+    tz = C.z + fz * 32 + Math.sin(A.yaw) * sd * 14,
+    ty = Math.max(terrainH(tx, tz), C.y) + 17;
+  h.px = h.x;
+  h.py = h.y;
+  h.pz = h.z;
+  h.pyaw = h.yaw;
+  const dx = tx - h.x,
+    dz = tz - h.z,
+    d = Math.hypot(dx, dz),
+    vw = Math.min(40, d * 0.6),
+    ax = ((dx / (d || 1)) * vw - h.vx) * 1.1,
+    az = ((dz / (d || 1)) * vw - h.vz) * 1.1,
+    al = Math.hypot(ax, az),
+    lim = 12;
+  h.vx += (al > lim ? (ax / al) * lim : ax) * dt;
+  h.vz += (al > lim ? (az / al) * lim : az) * dt;
+  h.vy += ((ty - h.y) * 0.6 - h.vy) * Math.min(1, dt * 1.5);
+  h.x += h.vx * dt;
+  h.z += h.vz * dt;
+  h.y = Math.max(h.y + h.vy * dt, terrainH(h.x, h.z) + 11);
+  const face = d > 60 ? Math.atan2(h.vx, -h.vz) : Math.atan2(C.x - h.x, -(C.z - h.z));
+  h.yaw += angd(face, h.yaw) * Math.min(1, dt * 1.2);
+  h.rot += dt * 38;
+  h.pitch = clamp((h.vx * Math.sin(h.yaw) - h.vz * Math.cos(h.yaw)) * -0.006, -0.25, 0.25);
+  h.roll = clamp((h.vx * Math.cos(h.yaw) + h.vz * Math.sin(h.yaw)) * 0.006, -0.3, 0.3);
+}
+function cineSet(x, y, z, tx, ty, tz, fov) {
+  CAM.x = x;
+  CAM.y = Math.max(y, terrainH(x, z) + 0.6);
+  CAM.z = z;
+  CAM.tx = tx;
+  CAM.ty = ty;
+  CAM.tz = tz;
+  CAM.fov = fov || 0.8;
+}
+/* the grid, from the front: low, sliding across the line of cars (yours and the racers about to start), looking back at them */
+function cineLine(set, D) {
+  const rs = ((typeof EV != 'undefined' && EV.run && EV.run.racers) || []).filter(c => c.alive);
+  if (!rs.length) return false;
+  const A = D ? D.anchor : {x: C.x, z: C.z, yaw: C.yaw, side: 1},
+    fx = Math.sin(A.yaw),
+    fz = -Math.cos(A.yaw),
+    rx = Math.cos(A.yaw),
+    rz = Math.sin(A.yaw),
+    all = rs.concat([C]);
+  let mx = 0,
+    my = 0,
+    mz = 0,
+    lo = 1e9,
+    hi = -1e9,
+    fr = -1e9;
+  for (const c of all) {
+    mx += c.x / all.length;
+    my += c.y / all.length;
+    mz += c.z / all.length;
+  }
+  for (const c of all) {
+    const l = (c.x - mx) * rx + (c.z - mz) * rz,
+      f = (c.x - mx) * fx + (c.z - mz) * fz;
+    lo = Math.min(lo, l);
+    hi = Math.max(hi, l);
+    fr = Math.max(fr, f);
+  }
+  const u = sstep(0, 7, STORY.shotT),
+    l = lo - 3 + (hi - lo + 6) * u,
+    d = fr + 9,
+    x = mx + fx * d + rx * l,
+    z = mz + fz * d + rz * l;
+  set(x, my + 1.15, z, mx + rx * l * 0.4, my + 0.7, mz + rz * l * 0.4, 0.86);
+  return true;
 }
 /* tyre smoke when a cast car brakes hard or spins its wheels pulling away */
 function cineTyres(c, q, dt) {
@@ -376,6 +531,7 @@ function cineCam() {
     sh = STORY.shot,
     t = STORY.shotT,
     c = cineWho(CINE.on || o.on);
+  if (sh == 'line') return cineLine(cineSet, D);
   if (!c || !['track', 'chase', 'lead', 'pass', 'pan', 'push', 'orbit', 'crane', 'back'].includes(sh)) return false;
   const a = R.alpha,
     Q = {x: lerp(c.px, c.x, a), y: lerp(c.py, c.y, a), z: lerp(c.pz, c.z, a)},

@@ -265,7 +265,7 @@ function storyActorSpawn(a) {
   if (!c) return;
   c.race.name = a.name;
   c.race.who = 'JULES';
-  STORY.actor = {c, sk, dir, rp};
+  STORY.actor = {c, sk, dir, rp, race: c.race};
 }
 function storyActorGo() {
   const A = STORY.actor;
@@ -291,12 +291,14 @@ function storyActorLeave() {
     n.race.name = 'JULES';
     n.race.who = 'JULES';
     A.c = n;
+    A.race = n.race;
     A.leaving = 1;
   }
 }
 function storyActorKill() {
   const A = STORY.actor;
-  if (A && A.c && A.c.alive) {
+  /* (batch 158) only while that car is still the actor: a scene cut short by a race lets the race take the car over for a racer (Deacon vanished from his own race) */
+  if (A && A.c && A.c.alive && (!A.race || A.c.race === A.race)) {
     A.c.race = null;
     trKill(A.c, 0);
   }

@@ -86,12 +86,14 @@ function copHeliTick(dt) {
     HELI.nextT = active + 1 < want ? 4 : 0;
   } /* a helicopter is only called in while a police car can see you: lose them while it refuels and none comes back */
   for (const h of HELI.list) {
+    if (h.cine) continue; /* (batch 158) a cutscene's helicopter: 75_cine.js flies it until the scene ends */
     h.px = h.x;
     h.py = h.y;
     h.pz = h.z;
     h.pyaw = h.yaw;
     h.fuel -= dt;
-    if ((h.fuel <= 0 || want == 0) && !h.leave) {
+    if (h.grace > 0) h.grace -= dt; /* (batch 158) a cutscene's helicopter waits out the countdown for its chase */
+    if ((h.fuel <= 0 || (want == 0 && !(h.grace > 0))) && !h.leave) {
       h.leave = 1;
       if (want > 0) HELI.nextT = 25;
     }

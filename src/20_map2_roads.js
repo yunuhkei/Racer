@@ -1061,7 +1061,8 @@ function matchJunctions() {
    through the crossing point whose grade along each street is that street's own grade limited to CITY_LAND (8 %); each street eases back to its own profile over the next 14 m and takes the plane's
    cross slope (r.cf). So a steep street climbs in steps (steep, landing, steep), and crossings are flush from curb to curb. Called once per district, right after its streets and boulevard exist
    and BEFORE any other road is joined to them (those copy the boulevard's height). */
-const CITY_LAND = 0.15, /* (batch 157) a crossing on a hill tilts with it up to 15 % (8 %: the street bent hard into and out of every crossing) */
+const CITY_LAND = 0.08,
+  SF_LAND = 0.15 /* (batch 157) in San Francisco (the CITY box) a crossing on a hill tilts with it up to 15 % (8 %: the street bent hard into and out of every crossing); every other town keeps 8 % */,
   CITY_CREST = 140,
   CITY_DIP = 70;
 let _clFrom = 0;
@@ -1069,6 +1070,10 @@ function cityLand() {
   const cr = ROADS.slice(_clFrom).filter(r => r.city && r.style != 2 && !r.landed);
   _clFrom = ROADS.length;
   if (cr.length < 2) return 0;
+  /* (batch 158) only San Francisco's streets are on real hills: the steeper crossings, the longer ease and the smoothing below are for them alone (batch 157 changed every town, and a car stopped at a Palm Springs start rolled) */
+  const sf = cr.some(r => inBox(r.X[r.n >> 1], r.Z[r.n >> 1], CITY, 0)),
+    LAND = sf ? SF_LAND : CITY_LAND,
+    EASE = sf ? 36 : 14;
   const cell = 32,
     H = new Map(),
     key = (a, b) => (a + 2048) * 8192 + (b + 2048);
@@ -1138,8 +1143,8 @@ function cityLand() {
     const tA = _tan(N.A, N.i),
       tB = _tan(N.B, N.k);
     N.yc = (N.A.Y[N.i] - N.A.lift + N.B.Y[N.k] - N.B.lift) / 2;
-    N.gA = clamp(gradeAt(N.A, N.i), -CITY_LAND, CITY_LAND);
-    N.gB = clamp(gradeAt(N.B, N.k), -CITY_LAND, CITY_LAND);
+    N.gA = clamp(gradeAt(N.A, N.i), -LAND, LAND);
+    N.gB = clamp(gradeAt(N.B, N.k), -LAND, LAND);
     N.dot = tA[0] * tB[0] + tA[1] * tB[1];
     N.nt = -tA[1] * tB[0] + tA[0] * tB[1];
   }
@@ -1147,7 +1152,7 @@ function cityLand() {
   for (const N of nodes) {
     const A = N.A,
       hb = N.B.hw + 2,
-      R = hb + 36, /* (batch 157) eased in over 36 m (14: the street bent hard into each crossing) */
+      R = hb + EASE, /* (batch 157) in San Francisco eased in over 36 m (14: the street bent hard into each crossing) */
       cfN = Math.abs(N.nt) > 0.3 ? clamp((N.gB - N.dot * N.gA) / N.nt, -0.12, 0.12) : 0;
     let o = acc.get(A);
     if (!o) acc.set(A, (o = {w: new Float32Array(A.n), y: new Float32Array(A.n), c: new Float32Array(A.n)}));
@@ -1175,8 +1180,9 @@ function cityLand() {
     }
   /* (batch 157, owner: "the city with downtown and Russian Hill is bumpy") a street that climbs at 25-30 % and levels out at each crossing had humps 25-60 m in radius
      on both sides of the crossing: they threw the car at 35-60 mph. Each street is eased where it bends harder than CITY_CREST (over a crest) or CITY_DIP (in a dip),
-     only outside the crossings (inside them it stays as it is, so crossing streets stay flush) and never at a street's ends. */
-  for (const A of cr) {
+     only outside the crossings (inside them it stays as it is, so crossing streets stay flush) and never at a street's ends. San Francisco only. */
+  if (sf)
+    for (const A of cr) {
     const n = A.n,
       pin = new Uint8Array(n);
     for (const N of nodes) {

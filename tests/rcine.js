@@ -4,6 +4,10 @@
 //  2 the police scene before an escape: the police cars come up behind you with their lights on and stop behind you, not on you.
 //  3 the prologue: Jules pulls in and leaves; the camera goes with the car.
 //  4 the cast is gone after a scene (the Kestrel after the next one), no errors.
+//  (batch 158) 5 a race intro: the camera on the boss on the grid, wheels spinning, the slide across the grid; the race then starts with every racer.
+//  6 a boss's win scene: the boss drives up and stops beside you without touching you, the camera on it.
+//  7 a chapter opening: the crew comes past you on the road. 8 the Vegas police scene: a helicopter flies in over you and stays for the chase.
+//  9 no line was added, taken out or moved: every line keeps its voice.
 //  usage: RFILE=build.html RACER_OUT=dir node tests/rcine.js
 const L=require('./rlib.js');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'FAIL ')+m);if(!c)bad++};const OUT=process.env.RACER_OUT||'.';
 (async()=>{const T=await L.launch({q:'go=1&scale=.6&fixed=1&story=new',w:640,h:360,mobile:false,traffic:true});
@@ -52,5 +56,42 @@ const L=require('./rlib.js');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'
     if(/leaves/.test(s.txt)||/pulls in/.test(s.txt))J.sh=(J.sh||'')+s.sh[0]}
   console.log('     ',JSON.stringify(J));
   ok(J.inMax>25&&J.camJ>0&&J.camJ<14,'3 the prologue: the camera waits down the road as Jules pulls in ('+J.inMax+' m from you), then goes with the car as it leaves ('+J.camJ+' m behind it)');
+  /* ---- 5 a race intro (Deacon's Run) ---- */
+  const R5=await T.ev(()=>{const st=STORY_CH[1].steps.find(s=>s.id=='deacon');STORY.on=true;window.__cs={};storyStartEv(st);return{ev:!!EV.run,dlg:!!STORY.dlg,n:EV.run&&EV.run.racers?EV.run.racers.length:0}});
+  let G={revMax:0,onBoss:0,line:0,camGrid:1e9};for(let k=0;k<60;k++){await run(.5);const s=await T.ev(()=>{const rs=(EV.run&&EV.run.racers||[]).filter(c=>c.alive);let mx=0,mz=0;for(const c of rs){mx+=c.x/rs.length;mz+=c.z/rs.length}
+      const b=cineWho('@DEACON');return{i:STORY.dlg?STORY.dlg.i:-1,sh:STORY.shot,on:CINE.on,revs:CINE.revs.length,boss:!!b,camB:b?Math.round(Math.hypot(CAM.x-b.x,CAM.z-b.z)):-1,camG:rs.length?Math.round(Math.hypot(CAM.x-mx,CAM.z-mz)):-1,hold:EV.run?!!EV.run.hold:null}});
+    if(s.i<0)break;G.revMax=Math.max(G.revMax,s.revs);if(s.i==0&&s.on=='@DEACON'&&s.boss&&s.camB<20){G.onBoss=1;if(!G.s1){G.s1=1;await shot('5_boss')}}if(s.i==1&&s.sh=='line'){G.line=1;G.camGrid=Math.min(G.camGrid,s.camG);if(!G.s2){G.s2=1;await run(1.5);await shot('5_line')}}}
+  const R5b=await T.ev(()=>({hold:EV.run?!!EV.run.hold:null,alive:EV.run&&EV.run.racers?EV.run.racers.filter(c=>c.alive).length:0,dlg:!!STORY.dlg}));
+  console.log('     ',JSON.stringify(R5),JSON.stringify(G),JSON.stringify(R5b));
+  ok(R5.ev&&G.onBoss&&G.revMax>=1&&G.line&&G.camGrid<45,'5 race intro: the camera on Deacon on the grid ('+G.onBoss+'), wheels spinning (up to '+G.revMax+' at once), then across the grid ('+G.camGrid+' m from the middle of it)');
+  ok(R5b.hold===false&&R5b.alive==R5.n&&R5.n==3&&!R5b.dlg,'5 then the race goes on with all '+R5b.alive+' racers (held: '+R5b.hold+')');
+  await T.ev(()=>{if(typeof evQuit=='function')evQuit();else if(EV.run)evEnd(EV.run.ev,false,{});});await run(1);
+  /* ---- 6 a boss's win scene (Saint) ---- */
+  await T.ev(()=>{__place('sh',.6);const st=STORY_CH[4].steps.find(s=>s.id=='saint');__scene(st.winScene)});
+  let B={};for(let k=0;k<70;k++){await run(.5);const s=await T.ev(()=>{const b=cineWho('boss');return{i:STORY.dlg?STORY.dlg.i:-1,on:CINE.on,sh:STORY.shot,d:b?+Math.hypot(b.x-C.x,b.z-C.z).toFixed(1):-1,v:b?+b.v.toFixed(1):-1,camB:b?Math.round(Math.hypot(CAM.x-b.x,CAM.z-b.z)):-1}});if(s.i<0)break;if(s.i==0){B.l0=s;if(s.sh=='push'&&!B.sh){B.sh=1;await run(1);await shot('6_boss')}}}
+  const R6=await T.ev(()=>({S:window.__cs,cast:CINE.cast.length}));
+  console.log('     ',JSON.stringify(B),JSON.stringify(R6.S));
+  ok(B.l0&&B.l0.d>4&&B.l0.d<30&&B.l0.v<3&&B.l0.on=='boss'&&B.sh,'6 win scene: Saint drives up and stops '+(B.l0?B.l0.d:'?')+' m from you (moving '+(B.l0?B.l0.v:'?')+' m/s), the camera pushes in on the car');
+  ok(R6.S.hp>.98&&R6.S.minP>3&&R6.cast==0,'6 nothing hit your car (closest '+(R6.S.minP||0).toFixed(1)+' m), and the car is gone after the scene');
+  /* ---- 7 a chapter opening (the Valley) ---- */
+  await T.ev(()=>{__place('ring',.6);const st=STORY_CH[2].steps.find(s=>s.id=='intro');__scene(st)});
+  let P={};for(let k=0;k<80;k++){await run(.5);const s=await T.ev(()=>({i:STORY.dlg?STORY.dlg.i:-1,c:CINE.cast.map(q=>{const d=(q.c.x-C.x)*Math.sin(C.yaw)-(q.c.z-C.z)*Math.cos(C.yaw);return[q.id,Math.round(d)]})}));if(s.i<0)break;for(const [id,d] of s.c){P[id]=P[id]||{min:1e9,max:-1e9};P[id].min=Math.min(P[id].min,d);P[id].max=Math.max(P[id].max,d)}if(s.i==2&&!P.s){P.s=1;await shot('7_kings')}}
+  const R7=await T.ev(()=>({S:window.__cs,cast:CINE.cast.length}));
+  const passed=['a','b','c'].filter(id=>P[id]&&P[id].min<-20&&P[id].max>20);
+  console.log('     ',JSON.stringify(P),JSON.stringify(R7.S));
+  ok(passed.length==3&&R7.S.hp>.98&&R7.S.minP>3,'7 chapter opening: '+passed.length+' of 3 Valley Kings came past you (closest '+(R7.S.minP||0).toFixed(1)+' m, your health '+(R7.S.hp*100).toFixed(0)+' %)');
+  /* ---- 8 the Vegas police: the helicopter ---- */
+  await T.ev(()=>{__place('ring',.3);copClear(true);const st=STORY_CH[5].steps.find(s=>s.id=='heat');__scene({lines:st.pre,cast:st.preCast})});
+  let H={near:1e9};for(let k=0;k<60;k++){await run(.5);const s=await T.ev(()=>{const h=cineWho('heli');return{i:STORY.dlg?STORY.dlg.i:-1,on:CINE.on,h:h?{d:Math.round(Math.hypot(h.x-C.x,h.z-C.z)),up:Math.round(h.y-C.y)}:null}});if(s.i<0)break;if(s.h){H.seen=1;if(s.h.d<H.near){H.near=s.h.d;H.up=s.h.up}}if(s.on=='heli'){H.shot=1;if(!H.s){H.s=1;await run(.5);await shot('8_heli')}}}
+  const R8=await T.ev(()=>{const h=HELI.list[0];return{n:HELI.list.length,cine:h?h.cine:-1,leave:h?h.leave:-1,grace:h?+(h.grace||0).toFixed(1):-1}});
+  console.log('     ',JSON.stringify(H),JSON.stringify(R8));
+  ok(H.seen&&H.shot&&H.near<70&&H.up>8,'8 the helicopter flies in over you ('+H.near+' m away, '+H.up+' m up) and the camera looks up at it');
+  ok(R8.n==1&&R8.cine==0&&!R8.leave&&R8.grace>0,'8 after the scene it stays on for the chase (one helicopter, waiting '+R8.grace+' s for the countdown)');
+  await T.ev(()=>copClear(true));
+  /* ---- 9 every line keeps its voice ---- */
+  const R9=await T.ev(()=>{const ids=[];for(const ch in STORY_CH)for(const s of STORY_CH[ch].steps)for(const k of ['lines','drive','pre','win','lose'])if(s[k])for(const l of s[k])ids.push(l[2].id+'|'+l[0]+'|'+l[1]);for(const ch in STORY_CH)for(const s of STORY_CH[ch].steps)if(s.winScene)for(const l of s.winScene.lines)ids.push(l[2].id+'|'+l[0]+'|'+l[1]);
+    let h=0;const t=ids.join('\n');for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return{n:ids.length,h,miss:ids.filter(x=>!VOXD[x.split('|')[0]]&&x.split('|')[0].indexOf('_ws_')<0).length}});
+  console.log('     ',JSON.stringify(R9));
+  ok(R9.n==203&&R9.h==981536065,'9 the '+R9.n+' story lines are the same lines with the same voice ids as before batch 158 (hash '+R9.h+')');
   console.log('errs',T.errs.length?T.errs:0);await T.close();process.exit(bad||T.errs.length?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -108,8 +108,8 @@ const STORY_CH = {
           ['STATIC', "Oh, and Jules signed up too. That Kestrel's held together with zip ties. But Jules can drive."]
         ],
         pre: [
-          ['FENNEC', 'Yo Static! Put us on! New kid showed up in a MAILBOX!', {s: 'grid', r: 1}],
-          ['STATIC', "You heard 'em, county. Fennec boys, Jules, and... the Warden. Lights out in three."]
+          ['FENNEC', 'Yo Static! Put us on! New kid showed up in a MAILBOX!', {s: 'push', on: '@TY', r: 1, x: [{at: 0.4, who: '@TY', do: 'rev'}, {at: 1.3, who: '@DUKE', do: 'rev'}]}] /* (batch 158) the rivals on the grid: the camera on the one talking, wheels spinning */,
+          ['STATIC', "You heard 'em, county. Fennec boys, Jules, and... the Warden. Lights out in three.", {s: 'line', x: [{at: 0.5, who: '@SKIP', do: 'rev'}, {at: 1.6, who: '@JULES', do: 'rev'}]}]
         ],
         winScene: {
           lines: [
@@ -188,13 +188,14 @@ const STORY_CH = {
           ['MARGO', 'Lean back.', {r: 1}]
         ],
         pre: [
-          ['DEACON', "You came up the 1 in a Warden? That's not a car, that's a mailbox.", {s: 'grid', r: 1}],
-          ['STATIC', 'Main event, county! Deacon versus Nobody. Winner runs the coast!']
+          ['DEACON', "You came up the 1 in a Warden? That's not a car, that's a mailbox.", {s: 'push', on: '@DEACON', r: 1, x: [{at: 0.6, who: '@DEACON', do: 'rev'}]}],
+          ['STATIC', 'Main event, county! Deacon versus Nobody. Winner runs the coast!', {s: 'line', x: [{at: 0.5, who: '@LOOSE', do: 'rev'}, {at: 1.5, who: '@KAHUNA', do: 'rev'}]}]
         ],
         winScene: {
           actor: {car: 'k1', name: 'JULES', place: 'ahead'},
+          cast: [{id: 'boss', car: 'cc_n_nitro', name: 'DEACON', from: -100, to: 14, v: 24, v0: 20, stop: 1, lat: 4}] /* (batch 158) the boss drives up and stops beside you to hand over the keys */,
           lines: [
-            ['DEACON', '...Take the Surge. Keys are in it.', {s: 'front', r: 1}],
+            ['DEACON', '...Take the Surge. Keys are in it.', {s: 'pass', on: 'boss', d: 30, x: [{slow: 2.5, who: 'boss', do: 'shot', s: 'push', on: 'boss', b: 1.2}], hold: 1.2, r: 1}],
             ['DEACON', 'And tell Margo she still owes me twenty bucks.', {r: 1}],
             ['DEACON', 'Funny. Jules has been trying to take my car for two years. You did it in a week.', {r: 1}],
             ['', 'Up the road, a beat-up Kestrel sits idling. Then it pulls away.', {s: 'actor', a: 'actorLeave'}],
@@ -214,11 +215,17 @@ const STORY_CH = {
       {
         k: 'scene',
         id: 'intro',
+        /* (batch 158) the chapter opens on the crew it is about: three Valley Kings come past you on the road and away */
+        cast: [
+          {id: 'a', car: 'cc_n_magnet', name: 'MOTO', who: 'KINGS', from: -240, to: 900, v: 36, v0: 33, lat: 4},
+          {id: 'b', car: 'cc_rally', name: 'BIRDIE', who: 'KINGS', from: -262, to: 900, v: 36, v0: 33, lat: 7},
+          {id: 'c', car: 'cc_h_outlaw', name: 'LEFTY', who: 'KINGS', from: -288, to: 900, v: 36, v0: 33, lat: 4}
+        ],
         lines: [
           ['STATIC', 'KZRO 88.8, still on the air, still illegal. Big news, county: the coast has a new owner.', {s: 'wide'}],
-          ['STATIC', "Nobody. In Deacon's Surge. I'm framing the scanner log."],
-          ['MARGO', "Valley's next. Strip malls, cul-de-sacs, and the Valley Kings.", {s: 'front', r: 1}],
-          ['MARGO', 'Their boss is Ray. Runs a Kestrel RS and a mouth twice its size.', {r: 1}],
+          ['STATIC', "Nobody. In Deacon's Surge. I'm framing the scanner log.", {s: 'back', on: 'a'}],
+          ['MARGO', "Valley's next. Strip malls, cul-de-sacs, and the Valley Kings.", {s: 'track', on: 'b', r: 1}],
+          ['MARGO', 'Their boss is Ray. Runs a Kestrel RS and a mouth twice its size.', {s: 'chase', on: 'c', r: 1}],
           ['STATIC', 'And word is somebody else wants a piece of you. Somebody in a Kestrel held together with zip ties.', {s: 'high'}]
         ]
       },
@@ -245,8 +252,8 @@ const STORY_CH = {
           ['STATIC', "Pro tip from a man who's never driven: don't hit the strip mall."]
         ],
         pre: [
-          ['KINGS', "Coast kid! Heard you took Deacon's car. Cute. This is the Valley.", {s: 'grid', r: 1}],
-          ['STATIC', 'Lights out, county!']
+          ['KINGS', "Coast kid! Heard you took Deacon's car. Cute. This is the Valley.", {s: 'push', on: '@MOTO', r: 1, x: [{at: 0.4, who: '@MOTO', do: 'rev'}, {at: 1.4, who: '@LEFTY', do: 'rev'}]}],
+          ['STATIC', 'Lights out, county!', {s: 'line', x: [{at: 0.2, who: '@BIRDIE', do: 'rev'}]}]
         ],
         win: [
           ['STATIC', 'The Kings just got dethroned! Somebody tell Ray.'],
@@ -290,13 +297,14 @@ const STORY_CH = {
           ['JULES', 'If I win, you go back to the coast. And stay there.', {r: 1}]
         ],
         pre: [
-          ['JULES', "Three years. Three years I've been doing this.", {s: 'front', r: 1}],
-          ['JULES', 'You show up and everybody acts like you invented driving.', {r: 1}],
-          ['STATIC', 'One on one, county. The tourist and the zip-tie Kestrel. Go!']
+          ['JULES', "Three years. Three years I've been doing this.", {s: 'push', on: '@JULES', r: 1}],
+          ['JULES', 'You show up and everybody acts like you invented driving.', {s: 'orbit', on: '@JULES', b: 1.5, r: 1}],
+          ['STATIC', 'One on one, county. The tourist and the zip-tie Kestrel. Go!', {s: 'line', x: [{at: 0.3, who: '@JULES', do: 'rev'}]}]
         ],
         winScene: {
+          cast: [{id: 'boss', car: 'k1', name: 'JULES', from: -100, to: 16, v: 24, v0: 20, stop: 1, lat: 4}] /* (batch 158) Jules pulls up beside you */,
           lines: [
-            ['JULES', '...', {s: 'front', r: 1}],
+            ['JULES', '...', {s: 'pass', on: 'boss', d: 30, x: [{slow: 2.5, who: 'boss', do: 'shot', s: 'push', on: 'boss', b: 1.2}], hold: 1.2, r: 1}],
             ['JULES', "THREE YEARS. You know what that's like? No. You don't.", {r: 1}],
             ['MARGO', 'Leave it, kid. Jules has been losing a long time. It gets heavy.', {r: 1}],
             ['STATIC', "Oof. The tourist beats the local. That's gonna sting for a while.", {s: 'high'}]
@@ -345,15 +353,16 @@ const STORY_CH = {
         },
         drive: [['MARGO', 'Ray brakes late and drives wide. Let him. Take the inside.', {r: 1}]],
         pre: [
-          ['RAY', "No offense, coast kid. But Deacon's Surge in the Valley? That's a beach toy.", {s: 'grid', r: 1}],
-          ['STATIC', 'Main event! Ray and the Kings versus Nobody. Winner takes the Valley!']
+          ['RAY', "No offense, coast kid. But Deacon's Surge in the Valley? That's a beach toy.", {s: 'push', on: '@RAY', r: 1, x: [{at: 0.7, who: '@RAY', do: 'rev'}]}],
+          ['STATIC', 'Main event! Ray and the Kings versus Nobody. Winner takes the Valley!', {s: 'line', x: [{at: 0.4, who: '@MOTO', do: 'rev'}, {at: 1.4, who: '@LEFTY', do: 'rev'}]}]
         ],
         winScene: {
+          cast: [{id: 'boss', car: 'k3', name: 'RAY', from: -100, to: 16, v: 24, v0: 20, stop: 1, lat: 4}] /* (batch 158) the boss drives up and stops beside you to hand over the keys */,
           lines: [
             [
               'RAY',
               "...Keys are in the Kestrel. Jules has been begging me for that car for three years. Now it's yours.",
-              {s: 'front', r: 1}
+              {s: 'pass', on: 'boss', d: 30, x: [{slow: 2.5, who: 'boss', do: 'shot', s: 'push', on: 'boss', b: 1.2}], hold: 1.2, r: 1}
             ],
             ['STATIC', 'TWO crews down, county! The coast AND the Valley!', {s: 'high'}],
             ['MARGO', "Mountains next. That's Crane's road. Crane doesn't talk much. Crane doesn't need to.", {s: 'front', r: 1}]
@@ -371,11 +380,17 @@ const STORY_CH = {
       {
         k: 'scene',
         id: 'intro',
+        /* (batch 158) two Ridge Runners fly past you; Crane's Nightshade comes after them, unhurried */
+        cast: [
+          {id: 'a', car: 'b1', name: 'PIKE', who: 'RUNNERS', from: -200, to: 900, v: 38, v0: 34, lat: 4},
+          {id: 'b', car: 'cc_h_scorch', name: 'HOLLIS', who: 'RUNNERS', from: -224, to: 900, v: 38, v0: 34, lat: 7},
+          {id: 'crane', car: 'cc_h_widow', name: 'CRANE', who: 'CRANE', from: -330, to: 900, v: 30, v0: 26, lat: 4}
+        ],
         lines: [
           ['STATIC', "KZRO 88.8, coming to you from a tower I definitely don't own. Mountain report, county.", {s: 'wide'}],
-          ['STATIC', "Up north it's the Ridge Runners. Hairpins, cliffs, and their boss: Crane."],
-          ['MARGO', "Crane's been racing that pass for thirty years. Never wrecked once.", {s: 'front', r: 1}],
-          ['MARGO', "Watch the drops, kid. The mountain doesn't care who you beat down south.", {r: 1}]
+          ['STATIC', "Up north it's the Ridge Runners. Hairpins, cliffs, and their boss: Crane.", {s: 'pass', on: 'a', d: 40}],
+          ['MARGO', "Crane's been racing that pass for thirty years. Never wrecked once.", {s: 'lead', on: 'crane', r: 1}],
+          ['MARGO', "Watch the drops, kid. The mountain doesn't care who you beat down south.", {s: 'crane', on: 'crane', r: 1}]
         ]
       },
       {
@@ -407,8 +422,8 @@ const STORY_CH = {
           ]
         },
         pre: [
-          ['RUNNERS', 'Flatlander. You know these roads have edges, right?', {s: 'grid', r: 1}],
-          ['STATIC', 'Up the pass, county! Go!']
+          ['RUNNERS', 'Flatlander. You know these roads have edges, right?', {s: 'push', on: '@PIKE', r: 1, x: [{at: 0.5, who: '@PIKE', do: 'rev'}]}],
+          ['STATIC', 'Up the pass, county! Go!', {s: 'line', x: [{at: 0.1, who: '@HOLLIS', do: 'rev'}, {at: 0.7, who: '@JUNE', do: 'rev'}]}]
         ],
         win: [
           ['STATIC', 'Flatlander beats the Runners on their own road!'],
@@ -437,12 +452,13 @@ const STORY_CH = {
         },
         drive: [['MARGO', "That's Jules behind you. That kid's not racing. That kid's angry. Be careful.", {r: 1}]],
         pre: [
-          ['JULES', "Everybody loves the tourist. Let's see how the tourist likes the guardrail.", {s: 'rear', r: 1}],
-          ['STATIC', 'This is NOT a race anymore, county. Wreck or be wrecked!']
+          ['JULES', "Everybody loves the tourist. Let's see how the tourist likes the guardrail.", {s: 'back', on: '@JULES', r: 1, x: [{at: 0.8, who: '@JULES', do: 'rev'}]}],
+          ['STATIC', 'This is NOT a race anymore, county. Wreck or be wrecked!', {s: 'line', x: [{at: 0.4, who: '@PIKE', do: 'rev'}, {at: 1.3, who: '@HOLLIS', do: 'rev'}]}]
         ],
         winScene: {
+          cast: [{id: 'boss', car: 'cc_h_widow', name: 'CRANE', from: -100, to: 16, v: 24, v0: 20, stop: 1, lat: 4}] /* (batch 158) Crane drives up to have a look at you */,
           lines: [
-            ['CRANE', "That one drives like they've got something to prove to a ghost.", {s: 'front', r: 1}],
+            ['CRANE', "That one drives like they've got something to prove to a ghost.", {s: 'pass', on: 'boss', d: 30, x: [{slow: 2.5, who: 'boss', do: 'shot', s: 'push', on: 'boss', b: 1.2}], hold: 1.2, r: 1}],
             ['CRANE', "You don't. Remember that.", {r: 1}],
             ['STATIC', "Crane spoke! Crane SPOKE! Thirty years, county. That's the third sentence ever."]
           ]
@@ -481,12 +497,13 @@ const STORY_CH = {
         },
         drive: [['MARGO', 'Crane drives a Nightshade. Smooth. Thirty years without a single mistake.', {r: 1}]],
         pre: [
-          ['CRANE', '...', {s: 'grid', r: 1}],
-          ['STATIC', "That's all you get from Crane, county. Lights out!"]
+          ['CRANE', '...', {s: 'push', on: '@CRANE', r: 1}] /* (Crane does not spin his wheels) */,
+          ['STATIC', "That's all you get from Crane, county. Lights out!", {s: 'line', x: [{at: 0.5, who: '@PIKE', do: 'rev'}, {at: 1.4, who: '@JUNE', do: 'rev'}]}]
         ],
         winScene: {
+          cast: [{id: 'boss', car: 'cc_h_widow', name: 'CRANE', from: -100, to: 16, v: 24, v0: 20, stop: 1, lat: 4}] /* (batch 158) the boss drives up and stops beside you to hand over the keys */,
           lines: [
-            ['CRANE', 'Thirty years.', {s: 'front', r: 1}],
+            ['CRANE', 'Thirty years.', {s: 'pass', on: 'boss', d: 30, x: [{slow: 2.5, who: 'boss', do: 'shot', s: 'push', on: 'boss', b: 1.2}], hold: 1.2, r: 1}],
             ['CRANE', "Take the Nightshade. It never let me down. It won't let you down.", {r: 1}],
             ['STATIC', 'THREE crews, county! The coast, the Valley, the mountains! Nobody is SOMEBODY now.', {s: 'high'}],
             ['MARGO', "The desert's next. Saint's crew. They don't race clean, kid.", {s: 'front', r: 1}]
@@ -504,11 +521,16 @@ const STORY_CH = {
       {
         k: 'scene',
         id: 'intro',
+        /* (batch 158) Saint's Disciples come past you on the road, hard */
+        cast: [
+          {id: 'a', car: 'j1', name: 'ABEL', who: 'DISCIPLES', from: -230, to: 900, v: 38, v0: 34, lat: 4},
+          {id: 'b', car: 't1', name: 'SILAS', who: 'DISCIPLES', from: -252, to: 900, v: 38, v0: 34, lat: 7}
+        ],
         lines: [
           ['STATIC', "KZRO 88.8! It's a hundred and nine degrees and the signal's cooking. Desert report.", {s: 'wide'}],
-          ['STATIC', "Out here it's Saint and the Disciples. They don't race for turf. They race for blood."],
-          ['MARGO', 'Saint runs everything from Palm Springs to Barstow. Every race is rigged.', {s: 'front', r: 1}],
-          ['MARGO', 'Win anyway.', {r: 1}]
+          ['STATIC', "Out here it's Saint and the Disciples. They don't race for turf. They race for blood.", {s: 'lead', on: 'a'}],
+          ['MARGO', 'Saint runs everything from Palm Springs to Barstow. Every race is rigged.', {s: 'track', on: 'b', r: 1}],
+          ['MARGO', 'Win anyway.', {s: 'front', r: 1}]
         ]
       },
       {
@@ -530,8 +552,8 @@ const STORY_CH = {
           ]
         },
         pre: [
-          ['DISCIPLES', "Saint says welcome to the desert. Saint says you won't leave it.", {s: 'grid', r: 1}],
-          ['STATIC', 'Go!']
+          ['DISCIPLES', "Saint says welcome to the desert. Saint says you won't leave it.", {s: 'push', on: '@ABEL', r: 1, x: [{at: 0.5, who: '@ABEL', do: 'rev'}, {at: 1.6, who: '@SILAS', do: 'rev'}]}],
+          ['STATIC', 'Go!', {s: 'line', x: [{at: 0.1, who: '@MARA', do: 'rev'}]}]
         ],
         win: [['STATIC', 'Disciples down! Saint is NOT gonna like that.']],
         lose: [['DISCIPLES', 'The desert keeps what it takes.', {r: 1}]]
@@ -568,8 +590,8 @@ const STORY_CH = {
         },
         drive: [['MARGO', "Saint's crew is going after Jules, not just you. Watch your back. Watch Jules's too.", {r: 1}]],
         pre: [
-          ['JULES', "Don't look at me like that. I need the money.", {s: 'front', r: 1}],
-          ['STATIC', 'Death race in the desert, county. Good luck. Seriously.']
+          ['JULES', "Don't look at me like that. I need the money.", {s: 'push', on: '@JULES', r: 1}],
+          ['STATIC', 'Death race in the desert, county. Good luck. Seriously.', {s: 'line', x: [{at: 0.4, who: '@ABEL', do: 'rev'}, {at: 1.1, who: '@MARA', do: 'rev'}, {at: 1.8, who: '@SILAS', do: 'rev'}]}]
         ],
         win: [['STATIC', "You made it through! But... hold on. Jules didn't."]],
         lose: [['STATIC', 'The Disciples got you. Shake it off and run it back.']]
@@ -581,7 +603,7 @@ const STORY_CH = {
         cast: [
           {id: 'kestrel', car: 'k1', name: 'JULES', from: -210, to: 420, v: 29, v0: 27, keep: 1},
           {id: 'abel', car: 'j1', name: 'ABEL', who: 'DISCIPLES', from: -232, to: 420, v: 36, v0: 30},
-          {id: 'silas', car: 't1', name: 'SILAS', who: 'DISCIPLES', from: -262, to: 900, v: 37, v0: 30, lat: 6}
+          {id: 'silas', car: 't1', name: 'SILAS', who: 'DISCIPLES', from: -262, to: 900, v: 37, v0: 30, lat: 7}
         ],
         lines: [
           [
@@ -656,12 +678,13 @@ const STORY_CH = {
         },
         drive: [['SAINT', "So you're the one they call Nobody. I'll make sure that's what you go back to being.", {r: 1}]],
         pre: [
-          ['SAINT', 'Every road out here is mine, Nobody. Every single one.', {s: 'grid', r: 1}],
-          ['STATIC', 'Main event! Saint versus Nobody! Winner takes the desert!']
+          ['SAINT', 'Every road out here is mine, Nobody. Every single one.', {s: 'push', on: '@SAINT', r: 1, x: [{at: 1.0, who: '@SAINT', do: 'rev'}]}],
+          ['STATIC', 'Main event! Saint versus Nobody! Winner takes the desert!', {s: 'line', x: [{at: 0.4, who: '@ABEL', do: 'rev'}, {at: 1.3, who: '@MARA', do: 'rev'}]}]
         ],
         winScene: {
+          cast: [{id: 'boss', car: 's2', name: 'SAINT', from: -100, to: 16, v: 24, v0: 20, stop: 1, lat: 4}] /* (batch 158) the boss drives up and stops beside you to hand over the keys */,
           lines: [
-            ['SAINT', "...Take the Stag. It's cursed anyway.", {s: 'front', r: 1}],
+            ['SAINT', "...Take the Stag. It's cursed anyway.", {s: 'pass', on: 'boss', d: 30, x: [{slow: 2.5, who: 'boss', do: 'shot', s: 'push', on: 'boss', b: 1.2}], hold: 1.2, r: 1}],
             ['STATIC', 'FOUR CREWS, county! The coast, the Valley, the mountains, the desert!', {s: 'high'}],
             ['MARGO', 'That leaves one, kid. Vegas. The House.', {s: 'front', r: 1}],
             ['MARGO', "Nobody's ever beaten the House. Fitting, huh?", {r: 1}]
@@ -679,11 +702,16 @@ const STORY_CH = {
       {
         k: 'scene',
         id: 'intro',
+        /* (batch 158) two of the House's runners cruise past you, on their way to Vegas */
+        cast: [
+          {id: 'a', car: 'c1', name: 'ACE', who: 'HOUSE', from: -220, to: 900, v: 34, v0: 31, lat: 4},
+          {id: 'b', car: 'cc_h_reaper', name: 'QUEEN', who: 'HOUSE', from: -244, to: 900, v: 34, v0: 31, lat: 7}
+        ],
         lines: [
           ['STATIC', 'KZRO 88.8. Final chapter, county. I can feel it in my antenna.', {s: 'wide'}],
-          ['STATIC', 'Four crews down. One left. The House runs Las Vegas, and the House never loses.'],
-          ['DEACON', "Yo, Warden. It's Deacon. Heard you're going to Vegas.", {s: 'front', r: 1}],
-          ['DEACON', "Nobody's ever beaten the House, brah. So, like... be the first. Cool? Cool.", {r: 1}],
+          ['STATIC', 'Four crews down. One left. The House runs Las Vegas, and the House never loses.', {s: 'pass', on: 'a', d: 45}],
+          ['DEACON', "Yo, Warden. It's Deacon. Heard you're going to Vegas.", {s: 'chase', on: 'b', r: 1}],
+          ['DEACON', "Nobody's ever beaten the House, brah. So, like... be the first. Cool? Cool.", {s: 'front', r: 1}],
           ['MARGO', "Even Deacon's rooting for you now. Don't let it go to your head.", {r: 1}]
         ]
       },
@@ -706,8 +734,8 @@ const STORY_CH = {
           ]
         },
         pre: [
-          ['HOUSE', 'The House sends its regards. And its runners.', {s: 'grid', r: 1}],
-          ['STATIC', 'Mojave to Vegas, county! Go!']
+          ['HOUSE', 'The House sends its regards. And its runners.', {s: 'push', on: '@ACE', r: 1, x: [{at: 0.6, who: '@ACE', do: 'rev'}]}],
+          ['STATIC', 'Mojave to Vegas, county! Go!', {s: 'line', x: [{at: 0.2, who: '@KING', do: 'rev'}, {at: 0.9, who: '@QUEEN', do: 'rev'}]}]
         ],
         win: [['STATIC', "You made it to Vegas! The House's runners are walking home!"]],
         lose: [['STATIC', 'The House wins this hand. Deal again.']]
@@ -736,7 +764,23 @@ const STORY_CH = {
         here: 1,
         def: {type: 'escape', name: 'House Rules', stars: 4, secs: 220},
         preCast: [{id: 'cop1', type: 4, col: 12, from: -175, to: -14, v: 40, v0: 34, siren: 1, stop: 1, lat: 'same'}, {id: 'cop2', type: 20, col: 12, from: -205, to: -26, v: 40, v0: 33, siren: 1, stop: 1}, {id: 'cop3', type: 4, col: 12, from: -240, to: -40, v: 40, v0: 32, siren: 1, stop: 1, lat: 'same'}, {id: 'cop4', type: 21, col: 12, from: -270, to: -52, v: 40, v0: 32, siren: 1, stop: 1}] /* (batch 155) the police come up behind you, lights on, and pull in */,
-        pre: [['STATIC', 'FOUR STARS, Nobody! The House owns the cops out here! Helicopter and everything!', {s: 'pass', on: 'cop1', d: 34, x: [{near: 40, who: 'cop1', do: 'shot', s: 'back', on: 'cop1', b: 1.2}], hold: 1.4}]],
+        pre: [
+          [
+            'STATIC',
+            'FOUR STARS, Nobody! The House owns the cops out here! Helicopter and everything!',
+            {
+              s: 'pass',
+              on: 'cop1',
+              d: 34,
+              x: [
+                {near: 40, who: 'cop1', do: 'shot', s: 'back', on: 'cop1', b: 1.2},
+                {at: 0.2, do: 'heli'} /* (batch 158) and the helicopter: it comes in over you as the police pull in, and stays for the chase */,
+                {after: 0, wait: 1.6, do: 'shot', s: 'back', on: 'heli', b: 1.5}
+              ],
+              hold: 3.2
+            }
+          ]
+        ],
         win: [['STATIC', 'You lost them! In VEGAS! The House just put its cards down. It wants to race.']],
         lose: [['STATIC', 'Busted in Vegas. The House always wins. Prove it wrong.']]
       },
@@ -765,15 +809,16 @@ const STORY_CH = {
           ['JULES', "Go. I got your back. Don't make me regret it.", {r: 1}]
         ],
         pre: [
-          ['HOUSE', 'Everyone who came here to beat me came in something fast. What did you bring?', {s: 'grid', r: 1}],
-          ['YOU', 'A friend.'],
-          ['STATIC', 'THE FINAL RACE, county! Nobody and Jules against the House! LIGHTS OUT!']
+          ['HOUSE', 'Everyone who came here to beat me came in something fast. What did you bring?', {s: 'push', on: '@THE HOUSE', r: 1}],
+          ['YOU', 'A friend.', {s: 'back', on: '@JULES', x: [{at: 0.3, who: '@JULES', do: 'rev'}]}],
+          ['STATIC', 'THE FINAL RACE, county! Nobody and Jules against the House! LIGHTS OUT!', {s: 'line', x: [{at: 0.4, who: '@ACE', do: 'rev'}, {at: 1.2, who: '@QUEEN', do: 'rev'}]}]
         ],
         winScene: {
+          cast: [{id: 'boss', car: 'h2', name: 'THE HOUSE', from: -100, to: 16, v: 24, v0: 20, stop: 1, lat: 4}, {id: 'ally', car: 'm1', name: 'JULES', from: -300, to: -12, v: 30, v0: 26, stop: 1, lat: 7}] /* (batch 158) the House drives up to hand over the keys; Jules comes in behind */,
           lines: [
-            ['HOUSE', '...', {s: 'front', r: 1}],
+            ['HOUSE', '...', {s: 'pass', on: 'boss', d: 30, x: [{slow: 2.5, who: 'boss', do: 'shot', s: 'push', on: 'boss', b: 1.2}], hold: 1.2, r: 1}],
             ['HOUSE', 'Take the Veyra. Fastest thing in the county. The House is closed.', {r: 1}],
-            ['JULES', 'WE DID IT! I mean. YOU did it. But I helped.', {r: 1}],
+            ['JULES', 'WE DID IT! I mean. YOU did it. But I helped.', {s: 'push', on: 'ally', r: 1}],
             ['STATIC', 'NOBODY BEAT THE HOUSE! FIVE CREWS, COUNTY! FIVE!', {s: 'high'}]
           ]
         },
@@ -800,12 +845,13 @@ const STORY_CH = {
           ]
         },
         pre: [
-          ['HOUSE', 'Everyone who came here to beat me came in something fast. What did you bring?', {s: 'grid', r: 1}],
-          ['STATIC', 'THE FINAL RACE, county! Nobody against the House! LIGHTS OUT!']
+          ['HOUSE', 'Everyone who came here to beat me came in something fast. What did you bring?', {s: 'push', on: '@THE HOUSE', r: 1}],
+          ['STATIC', 'THE FINAL RACE, county! Nobody against the House! LIGHTS OUT!', {s: 'line', x: [{at: 0.4, who: '@ACE', do: 'rev'}, {at: 1.1, who: '@QUEEN', do: 'rev'}, {at: 1.8, who: '@KING', do: 'rev'}]}]
         ],
         winScene: {
+          cast: [{id: 'boss', car: 'h2', name: 'THE HOUSE', from: -100, to: 16, v: 24, v0: 20, stop: 1, lat: 4}] /* (batch 158) the boss drives up and stops beside you to hand over the keys */,
           lines: [
-            ['HOUSE', '...', {s: 'front', r: 1}],
+            ['HOUSE', '...', {s: 'pass', on: 'boss', d: 30, x: [{slow: 2.5, who: 'boss', do: 'shot', s: 'push', on: 'boss', b: 1.2}], hold: 1.2, r: 1}],
             ['HOUSE', 'Take the Veyra. Fastest thing in the county. The House is closed.', {r: 1}],
             ['STATIC', 'NOBODY BEAT THE HOUSE! FIVE CREWS, COUNTY! FIVE!', {s: 'high'}]
           ]
