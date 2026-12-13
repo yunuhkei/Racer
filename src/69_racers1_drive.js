@@ -518,7 +518,8 @@ function racerStep(c, dt) {
       const sf = slipRacer(c),
         dl0 = typeof DIFF != 'undefined' ? DIFF.lv : 1,
         rb = gap > 25 ? [1, 1.08, 1.18][dl0] : 1,
-        story = !!(EV.run && EV.run.ev && EV.run.ev.lineup);
+        story = !!(EV.run && EV.run.ev && EV.run.ev.lineup),
+        storyEv = !!(EV.run && EV.run.ev && (EV.run.ev.lineup || EV.run.ev.story)); /* (batch 146) any story race, lineup or not */
       let cap = vLim * sf * rb;
       /* KEEPING UP WITH YOU: in a free-roam race on Normal or Hard, with you 20 m+ ahead, it may go as fast as you are going (Hard: 5 % faster), your nitro included - whatever your car, upgrades and nitro, the field stays on you on the straights. Story races do not do this: there your car and its upgrades decide it. */
       /* and alongside you too (from 40 m behind you to 25 m ahead): it races you wheel to wheel at your pace instead of dropping back the moment it reaches you. Story races too now (a little under free roam), so a 200 mph car does not leave a story field standing */
@@ -526,6 +527,15 @@ function racerStep(c, dt) {
         const near = gap <= 20,
           k = story ? (dl0 == 2 ? (near ? 1 : 1.02) : near ? 0.97 : 0.98) : dl0 == 2 ? (near ? 1.02 : 1.05) : near ? 1 : 1;
         cap = Math.max(cap, C.speed * k * (R.nzT > 0 ? RACER_NZ : 1)); /* its nitro lifts this pace too: a burn beside you is +26 % on top, like yours (it used to give nothing here) */
+      }
+      /* (batch 146) DEFENDING THE LEAD as hard as it chases: ahead of you (25 m up to 150 m on Normal, 250 m on Hard) it keeps its chase pace instead of driving its own
+         and letting you by: the same higher top speed, and it goes as fast as you are going (Normal 2 % under your speed, so a quicker car still gets by on a straight;
+         Hard as fast as you: it holds the lead, you pass it in the corners, with nitro or a better line). Not in a death race (there it waits for the fight), and not in the first 500 m (off the grid the field would pile into the first corner). */
+      else if (R.s > 500 && (storyEv ? dl0 == 2 : dl0 > 0) && gap >= -(storyEv ? 100 : [0, 150, 250][dl0]) && !(EV.run && EV.run.ev && EV.run.ev.type == 'death')) {
+        /* (a story race is balanced by your car and its upgrades: on Normal it keeps that balance (stock you mostly lose, upgraded you win, tests/rstorydiff.js); on Hard it defends
+           gently: no higher top speed, within 100 m 6 % under your pace) */
+        const k = storyEv ? 0.94 : dl0 == 2 ? 1 : 0.98;
+        cap = Math.max(vLim * sf * (storyEv ? 1 : [1, 1.08, 1.18][dl0]), C.speed * k * (R.nzT > 0 ? RACER_NZ : 1));
       }
       /* the cap moves smoothly: up quickly, down slowly */
       {
@@ -819,7 +829,8 @@ function racerStep(c, dt) {
       if (R.amb > 0) {
         R.amb -= dt;
         if (fy < -5) {
-          /* still ahead of you: into your lane, easing off a little so you catch it */ vt = Math.min(vt, Math.max(12, C.speed * 0.9));
+          /* still ahead of you: into your lane (batch 145b: in a race it holds its pace there and blocks you; only in a death race does it ease off so you catch it) */
+          if (EV.run.ev && EV.run.ev.type == 'death') vt = Math.min(vt, Math.max(12, C.speed * 0.9));
           R.offT = Math.max(-4.5, Math.min(4.5, R.off + Math.max(-1.6, Math.min(1.6, -ly * 0.5))));
         } else R.ramCd = Math.min(R.ramCd, 0);
         if (C.t - (C.hitByT || -99) < 0.2 && C.hitBy === R.name) R.ambHit = 1;
@@ -989,7 +1000,10 @@ function racerStep(c, dt) {
         (1 - 0.8 * Math.pow(Math.min(1, v / vCapA), 1.6)) *
         (R.nzT > 0 ? 1.9 : 1) *
         (c.recT > 0 ? 0.5 : 1) *
-        ((EV.run && EV.run.ps != null ? EV.run.ps - R.s : 0) > 25 ? [1, 1.15, 1.3][typeof DIFF != 'undefined' ? DIFF.lv : 1] : 1),
+        (Math.abs(EV.run && EV.run.ps != null ? EV.run.ps - R.s : 0) > 25 &&
+        (EV.run.ps - R.s > 0 || (R.s > 500 && EV.run.ps - R.s > -[0, 150, 250][typeof DIFF != 'undefined' ? DIFF.lv : 1] && !(EV.run.ev && (EV.run.ev.type == 'death' || EV.run.ev.lineup || EV.run.ev.story))))
+          ? [1, 1.15, 1.3][typeof DIFF != 'undefined' ? DIFF.lv : 1]
+          : 1) /* (batch 146) the same pull away when it defends a lead as when it chases */,
       a = vt < v ? Math.max(-(sk.brk || 11), (vt - v) * 5) : Math.min(accNow, (vt - v) * 1.6);
     /* it brakes as hard as its plan counts on */ if (!(c.spinT > 0) && !sEnd && !c.air)
       c.v = Math.max(

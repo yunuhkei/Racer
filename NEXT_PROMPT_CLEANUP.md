@@ -44,7 +44,7 @@ The site is https://yunuhkei.github.io/Racer/ and redeploys on every push.
   - The harder the victim crashes, the more boost and health you get.
 - [x] **E. Damage looks.** Light damage is barely visible. Medium is maybe one door open. Heavy is both doors open, and that is all: no broken-up body. (batch 144)
 - [x] **F. Crash physics.** After a hit the car sometimes bounces back and drifts backwards the other way: make crashes settle believably. The car gets stuck too easily on side rails, houses and other racers: it should slide off and get free. (batch 145)
-- [ ] **G. Racer AI.** On every difficulty racers defend first place as hard as they chase it.
+- [x] **G. Racer AI.** On every difficulty racers defend first place as hard as they chase it. (batch 146)
   - They must not wait for a slow player, let them pass, and then fight back.
   - On Hard they must hold the lead, not just catch up.
   - Check with `tests/rstorydiff.js` and `tests/rlong.js` that difficulty does not swing too far.
