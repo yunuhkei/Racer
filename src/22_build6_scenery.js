@@ -619,6 +619,8 @@ function buildScenery() {
           fz = -sd;
         const Wd = (lx, lz) => [px + lx * cs - lz * sn, pz + lx * sn + lz * cs];
         let ok = !inUrban(px, pz, 60);
+        /* (batch 149) never within 600 m of another gas station (a roadside stop's or one of these) */
+        if (ok && (RSTOPS.some(p => p.kind == 0 && Math.hypot(p.x - px, p.z - pz) < 600) || St.at.gas.some(g => Math.hypot(g[0] - px, g[1] - pz) < 600))) ok = false;
         for (const c of [
           [-17, -13],
           [17, -13],

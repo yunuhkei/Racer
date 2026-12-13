@@ -13,7 +13,8 @@ const L=require('./rlib.js');
   ok(c.poles>150&&c.delin>400&&c.gantry>10&&c.bill>20&&c.sign>50,'1 roadside furniture: '+c.poles+' telegraph poles, '+c.delin+' reflector posts, '+c.gantry+' gantry signs, '+c.bill+' billboards, '+c.sign+' speed signs, '+c.chev+' curve boards, '+c.fence+' fences');
   ok(c.tuft>3000,'2b roadside grass tufts: '+c.tuft);
   ok(c.groves>500&&c.trees>2000&&c.bush>1000,'2 vegetation: '+c.groves+' tree belts with '+c.trees+' trees, '+c.bush+' bushes, '+c.rock+' rocks, '+c.cactus+' cacti (plus '+S.stats.t+' forest trees)');
-  ok(c.turb>20&&c.gas>=3&&c.hv>10,'3 landmarks: '+c.turb+' wind turbines, '+c.gas+' gas stations, '+c.farm+' farmsteads, '+c.hv+' high-voltage pylons');
+  const gasAll=c.gas+await T.ev(()=>RSTOPS.filter(p=>p.kind==0).length);   /* (batch 149) the gas stations are spread out: most are now the roadside stops' (tests/rgas.js) */
+  ok(c.turb>20&&gasAll>=12&&c.hv>10,'3 landmarks: '+c.turb+' wind turbines, '+gasAll+' gas stations ('+c.gas+' of them scenery), '+c.farm+' farmsteads, '+c.hv+' high-voltage pylons');
   ok(S.onRoad<=21,'4 the new scenery puts nothing solid on the asphalt: '+S.onRoad+' of '+S.colliders+' colliders sit on a road (21 is the old count, lamp posts and palms at junctions, before any scenery was added)'+(S.onRoad>21?' e.g. '+JSON.stringify(S.lim):''));
   /* furniture was under 200k before the guard rails (16,000 pieces of W-beam and their posts), the traffic lights (1,500 poles, 3,000 heads) and the bus shelters; what is DRAWN per frame is held by rbudget.js */
   ok(S.tris[2]<1900000&&S.tris[0]<600000&&S.tris[1]<120000,'5 prop triangles (batch 97: trees up to 1.9M, the country was filled in because it felt empty; batch 76 was 1.65M; all of the map, only what is near is drawn): furniture '+(S.tris[0]/1000).toFixed(0)+'k, buildings '+(S.tris[1]/1000).toFixed(0)+'k, trees '+(S.tris[2]/1000).toFixed(0)+'k');

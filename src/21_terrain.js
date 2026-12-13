@@ -423,10 +423,69 @@ function pickStops() {
           for (const b of [-1, 0, 1])
             if (otherAsphalt(cx + t[0] * a * hl + nx * sd * b * hw, cz + t[1] * a * hl + nz * sd * b * hw, r, y, 3)) okk = false;
         if (!okk) continue;
-        RSTOPS.push({x: cx, z: cz, cs: t[0], sn: t[1], side: sd, kind: [0, 1, 2, 3, 0, 2, 1, 0][k % 8], seed: k, y, hl, hw, road: r.id});
+        RSTOPS.push({x: cx, z: cz, cs: t[0], sn: t[1], side: sd, kind: [0, 1, 2, 3, 0, 2, 1, 0][k % 8], seed: k, y, hl, hw, road: r.id, ri: i});
         break;
       }
     }
+  }
+  /* (batch 149) GAS STATIONS SPREAD OUT: the stops stay where they were; which of them sells gas is chosen again so that no two gas stations are within 600 m
+     (three pairs were 150-225 m apart) and every stretch of road without one gets one: 20 in all (there were 18). Margo's on the coast (the story's) stays a gas station. */
+  {
+    let mg = null;
+    for (const p of RSTOPS) if (p.kind == 0 && (!mg || Math.hypot(p.x + 1794, p.z - 2027) < Math.hypot(mg.x + 1794, mg.z - 2027))) mg = p;
+    const gas = mg ? [mg] : [];
+    for (const p of RSTOPS) {
+      if (p === mg) continue;
+      if (gas.every(g => Math.hypot(g.x - p.x, g.z - p.z) > 600)) {
+        p.kind = 0;
+        gas.push(p);
+      } else if (p.kind == 0) p.kind = [1, 2, 3][p.seed % 3];
+    }
+  }
+}
+/* (batch 149) every roadside stop's lot and the strip of asphalt to it are levelled to the road's height (the lot and its sign followed the bare ground, up to 4.5 m above
+   or below the road, so the road ran into a bank); beyond, the ground banks away as beside a road. Never raised into another road. */
+function carveStops() {
+  const N = W.N,
+    T = W.T,
+    half = W.half,
+    hm = W.hm,
+    D = new Map();
+  for (const p of RSTOPS) {
+    const ax = -p.sn * p.side,
+      az = p.cs * p.side,
+      c = p.y - 0.06,
+      rd = ROADS.find(q => q.id == p.road),
+      vr = -(rd ? rd.hw + RSH : p.hw + 9),
+      R = Math.max(p.hl, p.hw) + 30,
+      i0 = Math.max(0, Math.floor((p.x - R + half) / T)),
+      i1 = Math.min(N - 1, Math.ceil((p.x + R + half) / T)),
+      j0 = Math.max(0, Math.floor((p.z - R + half) / T)),
+      j1 = Math.min(N - 1, Math.ceil((p.z + R + half) / T));
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const dx = -half + i * T - p.x,
+          dz = -half + j * T - p.z,
+          u = dx * p.cs + dz * p.sn,
+          v = dx * ax + dz * az;
+        /* distance outside the lot box, which reaches from the road's edge (v = vr) to the far side of the lot */
+        const du = Math.max(0, Math.abs(u) - p.hl - 2),
+          dv = Math.max(0, vr - v, v - p.hw - 2),
+          d = Math.hypot(du, dv),
+          q = j * N + i,
+          o = D.get(q);
+        if (!o || d < o[0]) D.set(q, [d, c]);
+      }
+  }
+  for (const [q, [d, c]] of D) {
+    const lo = c - CUT_SLOPE * d,
+      hi = c + CUT_SLOPE * d,
+      h = hm[q],
+      x = -half + (q % N) * T,
+      z = -half + Math.floor(q / N) * T;
+    let v = h < lo ? lo : h > hi ? hi : h;
+    if (v > h && roadAt(x, z, c + 1)) v = h;
+    hm[q] = v;
   }
 }
 /* (batch 112) the ground along each repair shop's slip road: level just under its surface (the road's height beside it) for 3.4 m each side, banks beyond as a road's,
@@ -475,6 +534,7 @@ function railPass() {
   pickRepairs();
   carveRepairs();
   pickStops();
+  carveStops();
   if (!RAILS) {
     for (const r of ROADS) r.rail.fill(0);
     return;
