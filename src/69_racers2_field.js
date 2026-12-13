@@ -195,6 +195,8 @@ function racerRecover(c, dt) {
     c.recT = 0;
     R.catchT = c.byP ? 8 : 12;
     /* taken down: out 3.5 s and then it chases you back */ c.byP = 0;
+    c.tdPaid = 0;
+    c.kickE = 0;
     c.state = 3;
     c.kind = 2;
     c.dmg = Math.min(c.dmg || 0, 0.45);

@@ -149,6 +149,8 @@ function trPlace(e, u, type, col, v, seed) {
   c.alive = 1;
   c.state = 0;
   c.byP = 0;
+  c.tdPaid = 0; /* (batch 143) takedown reward paid / crash energy */
+  c.kickE = 0;
   c.spinT = 0;
   c.loose = 0;
   c.air = 0;

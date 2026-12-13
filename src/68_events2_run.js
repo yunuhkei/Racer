@@ -1009,7 +1009,8 @@ function evTick(dt) {
     if (r.t > Math.max(ev.bronze * 2.2, ev.bronze + 120)) evFinishFail('TOO SLOW');
   } else if (ev.type == 'rage') {
     /* waves of three: over when the clock runs out, you reach the end of the route, or you have the gold number of takedowns; when none of the wave is left ahead of you (wrecked or passed) the next three appear 190 m further on */
-    if (r.t >= ev.secs + r.bonus || r.ps >= ev.R.len - 45 || r.wrecks >= ev.goals[2]) {
+    /* (batch 143) owner: a takedown runs until its clock runs out and counts every takedown: it no longer ends at the gold number (or when no wave fits) */
+    if (r.t >= ev.secs + r.bonus || r.ps >= ev.R.len - 45) {
       evFinish(true);
       return;
     }
@@ -1028,11 +1029,7 @@ function evTick(dt) {
           c.race.go = true;
           c.v = Math.max(20, C.speed * 0.8);
         }
-        r.racers = r.racers.filter(c => c.alive).concat(nw);
-        if (!nw.length) {
-          evFinish(true);
-          return;
-        }
+        r.racers = r.racers.filter(c => c.alive).concat(nw); /* (none fit before the end of the road: the clock still runs) */
       }
     }
   } else {
@@ -1248,7 +1245,7 @@ function evResultCard(ev, ok, why, o) {
     if (ev.type == 'death')
       lines.push([o.w + ' RACERS WRECKED  ·  ' + o.score + ' POINTS  ·  ' + (o.medal ? EV_MEDAL[o.medal] : 'NO MEDAL'), EV_MCOL[o.medal]]);
   } else if (ok && ev.type == 'rage') {
-    lines.push([o.w + ' OF ' + ev.n + ' RACERS TAKEN DOWN' + (o.best ? '   NEW BEST' : ''), '#fff']);
+    lines.push([o.w + (o.w == 1 ? ' TAKEDOWN' : ' TAKEDOWNS') + (o.best ? '   NEW BEST' : ''), '#fff']);
     lines.push([o.medal ? EV_MEDAL[o.medal] + ' MEDAL' : 'NO MEDAL  (bronze ' + ev.goals[0] + ')', EV_MCOL[o.medal]]);
   } else if (ok) {
     lines.push(['LOST THEM IN ' + evFmt(o.t), '#fff']);

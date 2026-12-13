@@ -492,6 +492,7 @@ function tumbleTrip(sideSpeed, why) {
 }
 /* ---- traffic cars: thrown, rolled and pitched by a big hit (from trBack), landing on wheels, side or roof (from trWreck) ---- */
 function trFlipKick(c, E) {
+  c.kickE = Math.max(c.kickE || 0, E || 0); /* (batch 143) how hard it crashed: the takedown reward grows with it */
   if (E < 120e3 || c.state !== 1) return;
   const k = Math.min(1, (E - 120e3) / 260e3),
     lat = HIT.nx * Math.cos(c.yaw) + HIT.nz * Math.sin(c.yaw),

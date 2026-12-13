@@ -75,7 +75,7 @@ const L=require('./rlib.js');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'
   ok(H.tgt<H.tgt0*.75,'7 light traffic while racers race: '+H.tgt+' cars wanted round you, '+H.tgt0+' before');
   ok(H.civ==0&&H.wrecks==1&&H.bonus==5&&H.tgState==1,'7 a wrecked traffic car does not count; ramming a racer takes it down: '+H.wrecks+' (+'+H.bonus+' s)');
   ok(H.respot>=2.3&&H.respot<3.6&&H.respotGain>=20,'7 a racer stuck for '+H.respot+' s is put back on the route '+H.respotGain+' m further on');
-  ok(H.card=='TAKEDOWN OVER'&&H.copsAfter&&/1 OF 6/.test((H.lines||[]).join()),'7 when the rest get away: '+(H.lines||[]).join(', ')+', the police are back');
+  ok(H.card=='TAKEDOWN OVER'&&H.copsAfter&&/1 TAKEDOWN\b/.test((H.lines||[]).join()),'7 when the rest get away: '+(H.lines||[]).join(', ')+', the police are back');
   /* 8 speed trap, jump spot */
   const K=await T.ev(()=>{const o={};EV.card=null;for(const sp of SPOTS.list)delete EV.rec[sp.id];const m0=ECON.money;
     const tr=SPOTS.list.find(s=>s.type=='trap');const yaw=Math.atan2(tr.t[0],-tr.t[1]);RACER.carPlace(tr.x-tr.t[0]*120,tr.z-tr.t[1]*120,yaw,tr.y+.5);C.vx=tr.t[0]*50;C.vz=tr.t[1]*50;

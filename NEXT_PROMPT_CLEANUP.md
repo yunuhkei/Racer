@@ -38,7 +38,7 @@ The site is https://yunuhkei.github.io/Racer/ and redeploys on every push.
 
 **Gameplay**
 - [x] **C. Respawns.** (batch 142) In free roam or a police chase, a crash (wrecked or stuck) puts you back on the road close to where it happened, facing the road's direction. Not at the last event or garage. Events keep their own rules.
-- [ ] **D. Rewards.**
+- [x] **D. Rewards.** (batch 143)
   - Takedown Mode runs until the timer ends and counts takedowns. It does not end at the first one or at the target.
   - In ALL modes (free roam, every race and event type, police chases, story, Takedown Mode), a takedown gives a little health.
   - The harder the victim crashes, the more boost and health you get.

@@ -87,10 +87,31 @@ function boostTick(dt) {
   }
 }
 /* a racer or a cop wrecked by you (from trPlayerCollide) */
+/* (batch 143) owner: IN EVERY MODE (free roam, races, events, chases, story, takedowns) a takedown also gives a little health, and the harder the victim
+   crashed the more boost and health: sev 0 for a 160 kJ crash (the least that wrecks a car) up to 1 at about 5 MJ (a 150 mph head-on). Health +5 % to +15 %,
+   boost +25 % to +45 % of a tank (a racer in a race: +35 % to +60 % more on top, as before plus the hard-crash share). */
+function takedownSev(c) {
+  const E = Math.max(c.kickE || 0, c.pHitE || 0, 1.6e5);
+  return Math.max(0, Math.min(1, Math.log(E / 1.6e5) / Math.log(30)));
+}
+function takedownHeal(sev) {
+  if (typeof DMG == 'undefined' || DMG.wrecked || (typeof GAME != 'undefined' && GAME.state)) return 0;
+  const h = 0.05 + 0.1 * sev,
+    pool = (typeof DMG_POOL != 'undefined' ? DMG_POOL : 2.2e6) * (typeof UPG != 'undefined' ? UPG.arm : 1),
+    before = DMG.hp;
+  DMG.total = Math.max(0, (DMG.total || 0) - h * pool);
+  if (typeof dmgEffects == 'function') dmgEffects();
+  return DMG.hp - before;
+}
 function boostTakedown(c) {
-  if (c.kind == 1 || c.kind == 2) boostAdd(0.25, c.kind == 1 ? 'COP TAKEDOWN' : 'TAKEDOWN', 'take');
+  if (!(c.kind == 1 || c.kind == 2)) return;
+  if (c.tdPaid) return; /* (one reward per car) */
+  c.tdPaid = 1;
+  const sev = takedownSev(c),
+    got = takedownHeal(sev);
+  boostAdd(0.25 + 0.2 * sev, (c.kind == 1 ? 'COP TAKEDOWN' : 'TAKEDOWN') + (got > 0.005 ? '  +' + Math.round(got * 100) + '% HEALTH' : ''), 'take');
   if (c.kind == 2 && c.race) {
-    C.nos = Math.min(1, C.nos + 0.35);
+    C.nos = Math.min(1, C.nos + 0.35 + 0.25 * sev);
     killCamStart(c);
   }
 } /* a racer: a third of a tank at once, and the kill cam */
