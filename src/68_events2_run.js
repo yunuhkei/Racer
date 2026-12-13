@@ -691,6 +691,7 @@ function evStart(ev) {
   EV.run.bonus = 0;
   EV.run.wrecks = 0;
   EV.run.pop = 0;
+  if (typeof copRacePlan == 'function') copRacePlan(EV.run); /* (batch 138) will the police turn up in this race, and where */
   evBeep(440, 0.12);
 }
 function navSetPt(p) {
@@ -898,6 +899,7 @@ function evTick(dt) {
     if (r.ev.story && typeof storyEvDone == 'function') storyEvDone(r.ev, false, {why: GAME.state == 2 ? 'BUSTED' : 'WRECKED'});
     return;
   }
+  if (typeof copRaceTick == 'function') copRaceTick(r);
   const ev = r.ev;
   if (r.t < 0) {
     if (!r.hold) r.t += dt;

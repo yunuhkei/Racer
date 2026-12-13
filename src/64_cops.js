@@ -118,6 +118,8 @@ const STARS = [
 ]; /* the helicopter is back at four stars (two at five), and it drops spike strips ahead of you */
 /* police per star (the difficulty picks within it): 1 star 1-2 cars, 2 stars 2-4, 3 stars 4-5, 4 stars 5, a SWAT truck and the helicopter, 5 stars 5-6, two SWAT trucks and two helicopters */
 const COP_SWAT = [0, 0, 0, 0, 1, 2];
+/* (batch 138) patrols at a time per difficulty: [in or near a town, on the open road] */
+const COP_PATROL = {forgiving: [2, 1], medium: [2, 1], hard: [3, 1], brutal: [3, 2]};
 /* LOCK-ON: cops have to be close to see you (a crime counts only with a cop within 60 m, or 120 m in clear sight; a patrol notices you the same way), but once they
    are after you they always know where you are while any police car (chasing, wrecked or in a roadblock) is within a mile (COP_LOCK); reinforcements come only while one is within
    600 m. Put a mile between you and the nearest one and within about 5 s the heat is gone. */
@@ -173,7 +175,7 @@ function copLevelOf() {
   const t = COP.D.thr;
   let L = 0;
   for (let i = 1; i < 6; i++) if (COP.w >= t[i] * (i <= COP.heat ? 0.7 : 1)) L = i;
-  return L;
+  return COP.cap > 0 ? Math.min(L, COP.cap) : L; /* (batch 138) a chase that starts in a race stops at COP.cap stars until the race is over */
 }
 /* what gets you chased (and nothing else does): you hit a cop car, you blow past a cop at 120 mph or more, you crash into another car. level = the number of stars it is worth at least */
 function copTrigger(level, why, keep) {
@@ -218,6 +220,8 @@ function heatAdd(p) {
 function copClear(full) {
   COP.w = 0;
   COP.heat = 0;
+  COP.cap = 0;
+  COP.was = 0; /* (batch 138) cleared, not escaped */
   COP.kills = 0;
   COP.bust = 0;
   COP.sightT = 99;
@@ -1041,7 +1045,19 @@ function copTick(dt) {
     if (c.cm == 0 && ps >= D.passV && d < 55 && COP.t - (c.clk || -99) > 14) {
       c.clk = COP.t;
       copTrigger(1, 'speeding past a cop');
-    } /* you blow past a cop at 120 mph or more */
+    } /* you blow past a cop at 120 mph or more */ else if (c.cm == 0 && !EV.run && d < 48 && c.los && COP.t - (c.clk || -99) > 14) {
+      /* (batch 138) SPEEDING: a patrol that sees you go by fast may come after you: 75 mph in town, 50 mph over the limit on the open road (117 on a 67 mph
+         highway); the faster the likelier (35 % just over, 80 % at 40 mph more); each car judges you once every 14 s (the seeded traffic dice, never Math.random) */
+      const lim = copLimHere(),
+        over = ps - Math.max(lim + (lim > 20 ? 22.4 : 17.9), 33.5);
+      if (over > 0) {
+        c.clk = COP.t;
+        if (TR.rng() < Math.min(0.8, 0.35 + over / 40)) {
+          copTrigger(1, 'speeding');
+          if (COP.heat > 0) safeToast('SPEEDING  ·  A COP SAW YOU', 2.2);
+        }
+      }
+    }
     if (c.cm >= 1 && d < 10) nNear++;
     if (c.state == 3) nFree++;
     /* alert: a patrol within earshot joins the chase once the heat has been on for a moment */
@@ -1104,6 +1120,23 @@ function copTick(dt) {
   } /* (when you last turned onto another road) */ /* where you are on the road network, for the chasers' routes and spawns */
   if (seen) COP.sightT = 0;
   else COP.sightT += dt;
+  /* (batch 138) A CHASE THAT GOES ON GETS WORSE: while they can see you the heat creeps up, a star every 65 s at one star, 85 s at two, 105 s at three
+     (time alone never takes it past four; only crimes do); not in an event, whose stars are set by the event */
+  if (COP.heat > 0 && COP.heat < 4 && seen && !EV.run) {
+    const t = D.thr,
+      h = COP.heat;
+    COP.w += (dt * (t[h + 1] - t[h])) / (45 + 20 * h);
+    const L = copLevelOf();
+    if (L > COP.heat) {
+      COP.heat = L;
+      COP.heatT = 0;
+      safeToast('HEAT RISING  ·  ' + L + ' STARS', 2);
+    }
+  }
+  if (COP.cap > 0) {
+    if (!EV.run) COP.cap = 0; /* the race is over: the chase is a normal one now */
+    else COP.w = Math.min(COP.w, D.thr[Math.min(5, COP.cap + 1)] - 1);
+  }
   if (COP.sightT < 1 || COP.lkx === undefined) {
     COP.lkx = C.x;
     COP.lkz = C.z;
@@ -1119,6 +1152,13 @@ function copTick(dt) {
     if (COP.w < 1) COP.w = 0;
     COP.heat = copLevelOf();
   } /* out of their sight for 7-9 s, then the heat fades over several seconds */
+  /* (batch 138) you got away (not busted, not cleared by a garage or an event) */
+  if (COP.heat > 0) COP.was = 1;
+  else if (COP.was) {
+    COP.was = 0;
+    if (typeof statAdd == 'function') statAdd('escapes');
+    safeToast('YOU LOST THEM', 2.2);
+  }
   if (COP.heat == 0 && (COP.kills || COP.gone)) {
     COP.kills = 0;
     COP.gone = 0;
@@ -1148,18 +1188,27 @@ function copTick(dt) {
         else if (COP.sightT < D.loseT && inZone) c = copSpawnSearch(type);
         COP.spawnT = c ? (nC == 0 ? 4 : 9 + 4 * TR.rng()) : 1;
       }
-    } /* the cap is a cap: a car you left behind is not replaced (only a wrecked one is); a new car comes from ahead only while one can see you, every 9-13 s; once they have lost you new cars turn up only inside the search area, and only while you are still in it */ else if (
-      nP < D.patrol &&
-      TR.nAlive < TRN - 8 &&
-      COP.t - (COP.lastPatrol || -99) > 110 &&
-      DISTRICT_BOXES.some(B => inBox(C.x, C.z, B, 350))
-    ) {
-      if (trSpawnCop(false)) {
-        COP.spawnT = 1.6;
-        COP.lastPatrol = COP.t;
-      } else COP.spawnT = 1;
+    } /* the cap is a cap: a car you left behind is not replaced (only a wrecked one is); a new car comes from ahead only while one can see you, every 9-13 s; once they have lost you new cars turn up only inside the search area, and only while you are still in it */ else {
+      /* (batch 138) PATROLS everywhere: in and near towns 2 at a time (3 on Hard), on the open highways 1; a new one every 16-42 s in town, 35-70 s on the open road (the seeded dice), never during a
+         story scene. They were rare (one at a time, every 110 s, towns only: "I barely encountered any police") */
+      const inTown = DISTRICT_BOXES.some(B => inBox(C.x, C.z, B, 350)),
+        PN = COP_PATROL[COP.diff] || COP_PATROL.medium,
+        want = inTown ? PN[0] : PN[1];
+      if (
+        nP < want &&
+        TR.nAlive < TRN - 8 &&
+        COP.t - (COP.lastPatrol ?? -99) > (COP.patGap || 20) &&
+        !(typeof STORY != 'undefined' && STORY.dlg) &&
+        !(EV.run && !EV.run.copGo)
+      ) {
+        if (trSpawnCop(false)) {
+          COP.spawnT = 1.6;
+          COP.lastPatrol = COP.t;
+          COP.patGap = inTown ? 16 + 26 * TR.rng() : 35 + 35 * TR.rng(); /* on the open road one every 35-70 s */
+        } else COP.spawnT = 1;
+      }
     }
-  } /* patrols are rare: one at a time (two on Hard), a new one at most every 110 s, and only in or near a town or city: none on the country highways */
+  }
   /* roadblock */
   if (COP.heat >= D.blockLevel && COP.t - COP.lastBlock > 75 && COP.t - (COP.roadT || -99) > 12 && COP.sightT < 1.5 && ps > 16) {
     let nb = 0;
@@ -1378,4 +1427,49 @@ function copHud(c, W_, H_, u) {
   if (COP.warnT > 0) {
     sideMsg('ROADBLOCK AHEAD', '#ffd24a', 1.2, 1, 0, 'rgba(255,200,40,.5)');
   }
+}
+
+/* ===== (batch 138) THE POLICE AND EVENTS =====
+   - WANTED, NO EVENT: while the police are after you an event cannot be started (an event card's START, a story job, a street racer's challenge, a race invite from a
+     friend online): "LOSE THE COPS FIRST". RESTART and RETRY of the event you are in are not new events: they start the attempt again with no police.
+   - THE POLICE IN RACES: about one race in three (less right after one that had them; never online, never in the story's first chapter, never a street race) a patrol
+     spots the race at a random point 25-65 % of the way round: a chase of up to 2 stars for the rest of the race (busted = the race is lost). Finish and the chase goes on
+     as a normal one: lose them before the next event. RESTART / RETRY clears it with the attempt. */
+function copWanted() {
+  return !!(COP.on && COP.heat > 0 && !GAME.state);
+}
+function copEventBlock() {
+  if (!copWanted()) return false;
+  safeToast('LOSE THE COPS FIRST', 2.4);
+  if (typeof evBeep == 'function') evBeep(220, 0.12);
+  return true;
+}
+/* the speed limit where you are (m/s), from the road you are on */
+function copLimHere() {
+  const pl = NAV.pl,
+    r = pl && ROADS[pl.ri];
+  return r ? lgLimit(r)[0] : 30;
+}
+function copRacePlan(r) {
+  r.copAt = 0;
+  const ev = r.ev;
+  if (!(ev.type == 'race' || ev.type == 'death') || ev.street || !ev.R || !r.copsWas || !TR.on) return;
+  if (typeof NET != 'undefined' && (NET.on || NET.race)) return; /* online the two phones' police could never agree */
+  if (ev.story && typeof STORY != 'undefined' && STORY.ch <= 1) return;
+  const lv = typeof DIFF != 'undefined' ? DIFF.lv | 0 : 1,
+    p = (COP.raceLast ? 0.15 : 0.33) * [0.75, 1, 1.25][lv];
+  const len = ev.R.S[ev.R.n - 1] || 0;
+  if (len < 600) return;
+  if (TR.rng() < p) r.copAt = len * (0.25 + 0.4 * TR.rng());
+  COP.raceLast = r.copAt > 0;
+}
+function copRaceTick(r) {
+  if (!r.copAt || r.copGo || r.t < 0 || !((r.ps || 0) >= r.copAt) || GAME.state) return;
+  r.copGo = 1;
+  COP.on = true;
+  COP.cap = 2;
+  COP.spawnT = 0;
+  copTrigger(1, 'event');
+  COP.was = 0;
+  safeToast('COPS!  THEY SPOTTED THE RACE', 2.6);
 }

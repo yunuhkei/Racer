@@ -114,14 +114,14 @@ const L=require('./rlib.js');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'
   ok(B.samples>2000&&B.ins==0&&B.nan==0&&B.maxC>=3,'7 a minute of police converging on a car parked downtown: '+B.maxC+' cars, '+B.samples+' position samples, '+B.ins+' inside a building');
   /* ---- 8 a real chance to lose them (batch 5): patrols never pop up in view and drive with their lights off; at one star, driving away fast on the ring and out of sight, the heat goes back to 0 ---- */
   const E=await T.ev(()=>{const o={};
-    /* country highway: no patrol at all in two minutes */P3.reset(.3,0);let country=0;const sc=new Set();for(let s=0;s<120*120;s++){RACER.worldStep(1/120);C.vx=C.vz=0;if(s%60==0)for(const c of TR.cars)if(c.alive&&c.kind==1&&!sc.has(c.seed)){sc.add(c.seed);country++}}o.country=country;
+    /* country highway: no patrol at all in two minutes */P3.reset(.3,0);let country=0;const sc=new Set();for(let s=0;s<120*120;s++){RACER.worldStep(1/120);C.vx=C.vz=0;if(s%60==0){let k=0;for(const c of TR.cars)if(c.alive&&c.kind==1){k++;if(!sc.has(c.seed)){sc.add(c.seed);country++}}o.cMax=Math.max(o.cMax||0,k)}}o.country=country;
     P3.reset(.5,0,'sfnu3');let inView=0,spawned=0,lightsOn=0;const seen0=new Set();
     for(let s=0;s<120*120;s++){RACER.worldStep(1/120);C.vx=C.vz=0;if(s%30==0)for(const c of TR.cars){if(!c.alive||c.kind!==1)continue;if(c.siren)lightsOn++;if(!seen0.has(c.seed)){seen0.add(c.seed);spawned++;if(Math.hypot(c.x-C.x,c.z-C.z)<TR.visMin*.7)inView++}}}
     o.spawned=spawned;o.inView=inView;o.lightsOn=lightsOn;
     const trig=copTrigger;P3.reset(.3,62);P3.spd=72;copTrigger(1,'event');window.copTrigger=function(){};let t0=-1,tLost=-1,maxC=0,lostAt=-1;
     for(let s=0;s<120*150;s++){P3.drive();if(!(s%30))P3.noCivs();RACER.worldStep(1/120);const t=s/120;let n=0;for(const c of TR.cars)if(c.alive&&c.kind==1&&c.cm>0)n++;maxC=Math.max(maxC,n);if(COP.heat==0&&tLost<0){tLost=t;break}}
     window.copTrigger=trig;o.tLost=+tLost.toFixed(1);o.maxC=maxC;o.loseT=COP.D.loseT;P3.clear();return o});
-  ok(E.country==0,'8 two minutes parked on the ring (country): no patrol at all ('+E.country+')');
+  ok(E.country>=1&&E.country<=4&&E.cMax<=1,'8 two minutes parked on the ring (country, batch 138): patrols come by ('+E.country+' different cars), never more than '+E.cMax+' at once');
   ok(E.spawned>=1&&E.spawned<=2&&E.inView==0,'8 '+E.spawned+' patrol car(s) in 2 minutes parked downtown (one every 110 s at most), none appeared within sight distance');
   ok(E.lightsOn==0,'8 patrols drive with their light bar off (no siren or flashing samples: '+E.lightsOn+')');
   ok(E.tLost>6&&E.tLost<150,'8 one star, driving away flat out (72 m/s) round the ring: the police lose you after '+E.tLost+' s ('+E.maxC+' chasers at most; out of their sight is enough, batch 67)');

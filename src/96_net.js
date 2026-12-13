@@ -532,6 +532,7 @@ function netGotInvite(m) {
     lines: [[NET.them.name + ' wants to race you.', '#fff'], ['You both start at the same time.', '#9cc8ff']],
     btns: [
       {label: 'JOIN', col: '#ff7a1a', act: () => {
+        if (typeof copEventBlock == 'function' && copEventBlock()) return; /* (batch 138) lose the police first */
         EV.card = {net: 1, title: 'GET READY', titleCol: NET_COL, sub: ev.name, lines: [['Starting with ' + NET.them.name + '…', '#fff']], btns: []};
         netTx({t: 'acc', id: ev.id});
       }},

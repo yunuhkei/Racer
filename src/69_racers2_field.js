@@ -289,7 +289,7 @@ function racerTick(dt) {
     RACE.sr = null;
     return;
   }
-  if (d < 16 && C.speed > 10 && !EV.card) {
+  if (d < 16 && C.speed > 10 && !EV.card && !(typeof copWanted == 'function' && copWanted())) {
     c.chal = (c.chal || 0) + dt;
     if (c.chal > 1.5) {
       c.chal = 0;

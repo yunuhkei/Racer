@@ -423,6 +423,7 @@ function voxStop() {
 }
 /* ---- events ---- */
 function storyStartEv(step, retry) {
+  if (!retry && typeof copEventBlock == 'function' && copEventBlock()) return; /* (batch 138) lose the police first */
   const d = Object.assign({id: 'story_c' + STORY.ch + '_' + step.id, story: 1, minLen: 300}, step.def);
   if (step.here) d.at = {x: C.x, z: C.z, y: C.y, yaw: C.yaw};
   if (typeof DIFF != 'undefined' && d.type == 'escape') d.stars = Math.min(5, d.stars + (DIFF.lv == 2 ? 1 : 0));
