@@ -333,6 +333,7 @@ function gameWrecked() {
 function gameBusted() {
   if (typeof sfxJingle == 'function' && AU.ready) sfxJingle(false);
   gameEnd(2, 'BUSTED');
+  if (typeof statAdd == 'function') statAdd('busts');
 }
 function gameStep(dt) {
   if (!GAME.state) {

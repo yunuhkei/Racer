@@ -1045,6 +1045,7 @@ function evTick(dt) {
 function evTakedown(c) {
   const r = EV.run;
   if (!r || r.t < 0 || c.kind !== 2) return;
+  if (typeof statAdd == 'function') statAdd('tds');
   if (typeof sfxTakedown == 'function' && AU.ready && (r.ev.type == 'death' || r.ev.type == 'rage')) sfxTakedown(c);
   if (r.ev.type == 'death') {
     r.wrecks++;
@@ -1157,6 +1158,7 @@ function evFinish(ok) {
   navClear();
   EV.run = null;
   const place = r.racers && r.racers.length ? evPlace(r) : 0;
+  if (typeof statAdd == 'function' && place <= 1) statAdd('wins'); /* (batch 137) the save slot's statistics */
   racerClear();
   const rec = EV.rec[ev.id] || (EV.rec[ev.id] = {});
   let pay = 0,

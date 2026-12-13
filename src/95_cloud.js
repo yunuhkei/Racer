@@ -43,7 +43,7 @@ function cloudSnap() {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const n = localStorage.key(i);
-      if (n && n.indexOf('racer.') == 0 && n !== CLOUD.key) k[n] = localStorage.getItem(n);
+      if (n && n.indexOf('racer.') == 0 && n !== CLOUD.key && n.indexOf('racer.slot') != 0) k[n] = localStorage.getItem(n); /* (batch 137) the other save slots stay in this browser */
     }
   } catch (e) {
     CLOUD.lsOK = false;
@@ -224,6 +224,7 @@ async function cloudSync() {
 }
 async function cloudStart() {
   if (typeof window == 'undefined' || !window.claude || typeof window.claude.use != 'function') return;
+  if (typeof SLOT != 'undefined' && SLOT.cur != 1) return; /* (batch 137) the account copy is save slot 1's: another slot is never sent there, nor overwritten from it */
   let db = null,
     user = null;
   try {

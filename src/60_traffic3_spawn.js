@@ -417,6 +417,7 @@ function worldStep(dt) {
   partsStep(dt);
   safeStep(dt);
   gameStep(dt);
+  if (!GAME.state && typeof statTick == 'function') statTick(dt, C.speed); /* (batch 137) time played, distance, top speed for the save slot */
   evTick(dt);
   if (typeof storyTick == 'function') storyTick(dt);
   spotTick(dt);

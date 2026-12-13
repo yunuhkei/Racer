@@ -123,6 +123,14 @@ async function boot() {
       /* STORY (continue where you left off) or FREE ROAM */ const go = $('go');
       go.textContent = storyLabel();
       go.style.display = 'block';
+      {
+        /* (batch 137) which save you are on, and the SAVES panel */ const sb = $('slotsb');
+        if (sb && typeof slotUiOpen == 'function') {
+          sb.textContent = 'SAVE ' + SLOT.cur;
+          sb.style.display = 'block';
+          sb.onclick = () => slotUiOpen();
+        }
+      }
       go.onclick = () => {
         audioStart();
         storyBegin(false);
