@@ -1279,7 +1279,7 @@ for (const k of ['coupe', 'n_cruiser', 'n_magnet', 'n_courier', 'n_bruiser', 'n_
     hl: S.L / 2 - 0.05,
     hw: S.W / 2 - 0.04,
     m: ty == 'suv' ? 2100 : ty == 'hatch' ? 1150 : 1450,
-    far: ty == 'suv' ? 2 : ty == 'hatch' || ty == 'rally' ? 1 : 0,
+    far: -1 /* (batch 151) its own far body (it shared the plain sedan, hatch or SUV, so it changed into another car at 46 m) */,
     v0: ty == 'muscle' || ty == 'gt' ? 1.05 : 1,
     civ: 1
   });
@@ -1289,8 +1289,8 @@ for (const k of ['coupe', 'n_cruiser', 'n_magnet', 'n_courier', 'n_bruiser', 'n_
   const S1 = ccBuild('n_nitro', {lo: 1}).S,
     S2 = ccBuild('n_bruiser', {lo: 1}).S;
   TTYPES.push(
-    {n: 'interceptor', cc: 'n_nitro', cop: 1, hl: S1.L / 2 - 0.05, hw: S1.W / 2 - 0.04, m: 1700, far: 0},
-    {n: 'police SUV', cc: 'n_bruiser', cop: 1, hl: S2.L / 2 - 0.05, hw: S2.W / 2 - 0.04, m: 2600, far: 2},
+    {n: 'interceptor', cc: 'n_nitro', cop: 1, hl: S1.L / 2 - 0.05, hw: S1.W / 2 - 0.04, m: 1700, far: -1},
+    {n: 'police SUV', cc: 'n_bruiser', cop: 1, hl: S2.L / 2 - 0.05, hw: S2.W / 2 - 0.04, m: 2600, far: -1},
     {n: 'SWAT truck', box: 'swat', cop: 1, hl: 3.2, hw: 1.2, m: 9000, far: -1}
   );
 }

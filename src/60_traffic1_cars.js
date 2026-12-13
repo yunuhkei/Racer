@@ -14,12 +14,12 @@ const TTYPES = [
   {n: 'suv', hl: 2.4, hw: 0.95, m: 1900},
   {n: 'van', hl: 2.7, hw: 1.0, m: 2300},
   {n: 'cop', hl: 2.25, hw: 0.9, m: 1600},
-  /* working vehicles with their own behaviour (beh), a taxi and a pickup; col forces a livery colour; far: whose far body they share (saves draw calls) */
+  /* working vehicles with their own behaviour (beh), a taxi and a pickup; col forces a livery colour; far: whose far body they share (saves draw calls; batch 151: -1 for all, each its own far body, so a car no longer turns into a different car as it comes near) */
   {n: 'bus', cc: 't_bus', hl: 5.3, hw: 1.16, m: 12000, beh: 'bus', col: 15, v0: 0.8, far: -1},
   {n: 'garbage', box: 'garbage', hl: 4.0, hw: 1.25, m: 14000, beh: 'garbage', col: 14, v0: 0.6, far: -1},
-  {n: 'delivery', box: 'boxvan', hl: 3.1, hw: 1.08, m: 3500, beh: 'delivery', col: 16, v0: 0.97, far: 3},
-  {n: 'taxi', cc: 'n_cruiser', hl: 2.33, hw: 0.96, m: 1600, beh: 'taxi', col: 13, v0: 1.1, far: 0, sign: 1},
-  {n: 'pickup', box: 'pickup', hl: 2.7, hw: 1.0, m: 2200, v0: 0.95, far: 2}
+  {n: 'delivery', box: 'boxvan', hl: 3.1, hw: 1.08, m: 3500, beh: 'delivery', col: 16, v0: 0.97, far: -1},
+  {n: 'taxi', cc: 'n_cruiser', hl: 2.33, hw: 0.96, m: 1600, beh: 'taxi', col: 13, v0: 1.1, far: -1, sign: 1},
+  {n: 'pickup', box: 'pickup', hl: 2.7, hw: 1.0, m: 2200, v0: 0.95, far: -1}
 ];
 /* (TTYPES 10-19: the Close Call civilians, then 20-22 the police vehicles of batch 3, added by 73_ccars.js once the car generator is loaded) */
 /* (the civilian cars ported from Close Call are added to TTYPES by 73_ccars.js, which loads after the car generator) */

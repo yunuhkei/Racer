@@ -204,7 +204,7 @@ function trBuildType(S, hw) {
   /* wheels */
   const R = S.wheel,
     seg = 8;
-  for (const zc of [zf - 0.78, zr + 0.78])
+  for (const zc of S.wz || [zf - 0.78, zr + 0.78]) /* (batch 151) a far body cut from a near one has its own axles */
     for (const sd of [-1, 1]) {
       const x0 = sd * (hw - 0.3),
         x1 = sd * (hw + 0.02),
@@ -623,11 +623,97 @@ function trBodyOf(i) {
   if (i == 4) spec.lowerDark = 0.66;
   return cgBuild(spec, {lo: 1, mid: 1});
 }
+/* (batch 151) A FAR BODY CUT FROM THE NEAR ONE: the same ~200-triangle kind of body as TRSHAPE, but its cross sections measured off this type's own near mesh (length, the
+   height of the roof and of the beltline, the widths below and above it, where the glass is, the wheel size), so a car far off is the same car as up close, at the old cost */
+function trFarFrom(i) {
+  const T = TTYPES[i],
+    G0 = trGenType(i),
+    P = G0.P,
+    Mt = G0.M,
+    nv = P.length / 3;
+  const WZ = [];
+  let z0 = 1e9,
+    z1 = -1e9,
+    wr = 0,
+    hf = 0,
+    nf = 0;
+  for (let v = 0; v < nv; v++) {
+    const z = P[v * 3 + 2];
+    if (Mt[v] >= 80) {
+      wr = Math.max(wr, P[v * 3 + 1]);
+      WZ.push(z);
+      continue;
+    }
+    z0 = Math.min(z0, z);
+    z1 = Math.max(z1, z);
+    if (Mt[v] % 16 == 3) {
+      hf += z;
+      nf++;
+    }
+  }
+  const fs = nf && hf / nf < (z0 + z1) / 2 ? -1 : 1 /* the head lamps' end is the front (+z in TRSHAPE) */,
+    K = 9,
+    L = z1 - z0,
+    sec = [];
+  let g0 = 1e9,
+    g1 = -1e9;
+  for (let k = 0; k < K; k++) {
+    const zc = fs > 0 ? z1 - (L * (k + 0.5)) / K : z0 + (L * (k + 0.5)) / K,
+      win = (L / K) * 0.75;
+    let y0 = 1e9,
+      y3 = -1e9,
+      gl = 1e9,
+      ng = 0;
+    for (let v = 0; v < nv; v++) {
+      if (Mt[v] >= 80 || Math.abs(P[v * 3 + 2] - zc) > win) continue;
+      const y = P[v * 3 + 1];
+      y0 = Math.min(y0, y);
+      y3 = Math.max(y3, y);
+      if (Mt[v] % 16 == 1) {
+        gl = Math.min(gl, y);
+        ng++;
+      }
+    }
+    if (y3 < 0) continue;
+    const y2 = ng > 2 && gl < y3 - 0.2 ? gl : y3;
+    let w4 = 0.3,
+      w5 = 0.25;
+    for (let v = 0; v < nv; v++) {
+      if (Mt[v] >= 80 || Math.abs(P[v * 3 + 2] - zc) > win) continue;
+      const y = P[v * 3 + 1],
+        ax = Math.abs(P[v * 3]);
+      if (y <= y2 + 0.02) w4 = Math.max(w4, ax);
+      if (y >= y3 - 0.12) w5 = Math.max(w5, ax);
+    }
+    const z = fs * zc;
+    if (y2 < y3) {
+      g0 = Math.min(g0, z);
+      g1 = Math.max(g1, z);
+    }
+    sec.push([z, Math.max(0.18, y0), y2, y3, w4, Math.min(w4, y2 < y3 ? w5 : w4 * 0.95)]);
+  }
+  /* the ends at the body's own length */
+  const zf = fs > 0 ? z1 : -z0,
+    zr = fs > 0 ? z0 : -z1;
+  sec.unshift([zf].concat(sec[0].slice(1).map((q, j) => (j == 1 || j == 2 ? Math.min(q, sec[0][2]) : j >= 3 ? q * 0.94 : q))));
+  sec.push([zr].concat(sec[sec.length - 1].slice(1).map((q, j) => (j == 1 || j == 2 ? Math.min(q, sec[sec.length - 1][2]) : j >= 3 ? q * 0.94 : q))));
+  /* the axles: the middle of the wheel vertices in each half (the frontmost and the rearmost axle of a truck) */
+  let wz = null;
+  if (WZ.length) {
+    const zm = (z0 + z1) / 2,
+      fr = WZ.filter(z => z > zm),
+      rr = WZ.filter(z => z <= zm),
+      mid = a => (Math.min(...a) + Math.max(...a)) / 2;
+    if (fr.length && rr.length) wz = fs > 0 ? [mid(fr), mid(rr)] : [-mid(rr), -mid(fr)];
+  }
+  return trBuildType({gz: g0 < g1 ? [g0 - L / K / 2, g1 + L / K / 2] : [0, 0], wheel: wr > 0.1 ? wr / 2 : 0.34, sec, wz, cop: T.cop && !T.box ? 1 : 0}, T.hw);
+}
 /* the far body: TRSHAPE for the first five, a Close Call body's own low-poly loft, or boxes for the trucks */
 function trFarOf(i) {
   const T = TTYPES[i];
   if (i < 5) return trBuildType(TRSHAPE[i], T.hw);
   if (T.rc) return trGenType(i, 1);
+  if (T.n != 'bus' && T.box != 'garbage') return trFarFrom(i); /* (batch 151) */
   if (T.cc)
     return CC_ARCH[CC_DES[T.cc].ty]
       ? trGenType(i, 1)

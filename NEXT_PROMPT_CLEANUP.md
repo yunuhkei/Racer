@@ -61,7 +61,7 @@ The site is https://yunuhkei.github.io/Racer/ and redeploys on every push.
 - [x] **L. North-east of the map is empty.** Add places, roads and things to do there. Check how this affects frame cost. (batch 150)
 
 **Rendering**
-- [ ] **M. Pop-in and draw distance** (probably 2 sessions).
+- [ ] **M. Pop-in and draw distance** (probably 2 sessions). (batch 151: traffic cars far off are now the same car; the world's pop-in is still to do)
   - Things appear late.
   - Traffic cars change into different cars as you get close: the far model or impostor must be the same car as the near one.
   - Fix it within the phone's frame and heat budget, and measure before and after.
