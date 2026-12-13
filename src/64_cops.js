@@ -445,6 +445,7 @@ function copFree(c, dt) {
   if (c.ramCd > 0) c.ramCd -= dt;
   copTarget(c);
   copAvoid(c);
+  copAvoidStatic(c);
   /* stuck against something: back off for a moment, turning away, then go again */
   if (c.rev > 0) {
     c.rev -= dt;
@@ -551,6 +552,34 @@ function copAvoid(c) {
   } else {
     const ov = ob.state == 1 ? 0 : Math.max(0, (ob.v || 0) * Math.cos(angd(ob.yaw, c.yaw)));
     _ct.v = Math.min(_ct.v, ov + Math.max(0, bf - 8) * 0.7);
+  }
+}
+/* across the grass: a tree, pole or wall on the line ahead is steered round (the side nearer the target), instead of hit head-on */
+function copAvoidStatic(c) {
+  const v = c.v;
+  if (v < 4) return;
+  const sy = Math.sin(c.yaw),
+    cy = -Math.cos(c.yaw),
+    r = (c.hw || 1) + 0.4,
+    y = c.y + 0.5,
+    look = Math.min(40, Math.max(10, v * 0.9)),
+    dT = Math.hypot(_ct.x - c.x, _ct.z - c.z);
+  for (let f = 4; f <= look; f += 3) {
+    if (f > dT) return; /* the target is before the obstacle */
+    if (!trStatic(c.x + sy * f, c.z + cy * f, r, y)) continue;
+    const tl = (_ct.x - c.x) * -cy + (_ct.z - c.z) * sy,
+      s0 = tl >= 0 ? 1 : -1;
+    for (const off of [3, 5, 8, 12])
+      for (const sd of [s0, -s0]) {
+        const px = c.x + sy * f + -cy * off * sd,
+          pz = c.z + cy * f + sy * off * sd;
+        if (!trStatic(px, pz, r, y) && !trStatic(c.x + sy * f * 0.5 + -cy * off * sd * 0.5, c.z + cy * f * 0.5 + sy * off * sd * 0.5, r, y)) {
+          _ct.x = px;
+          _ct.z = pz;
+          return;
+        }
+      }
+    return; /* a wall too wide to steer round: leave it to the back-off below */
   }
 }
 /* between the two worlds: lane graph <-> free driving */
