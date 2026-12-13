@@ -1664,6 +1664,26 @@ function buildCity() {
     kpoleEnd(kid, px, pz, y, 0.5, y + 13);
     s.gy = gy;
   }
+  /* (batch 152) a sloped slab from (x0,z0) at height y0 to (x1,z1) at y1, hw wide each side, its sides reaching dep down: the top and the two long sides */
+  const pslope = (cat, x0, z0, y0, x1, z1, y1, hw, dep, r, g, b) => {
+    const m = pmb((x0 + x1) / 2, (z0 + z1) / 2, cat, 12),
+      l = Math.hypot(x1 - x0, z1 - z0) || 1,
+      ax = (-(z1 - z0) / l) * hw,
+      az = ((x1 - x0) / l) * hw,
+      S = [x0 - ax, z0 - az, x0 + ax, z0 + az],
+      E = [x1 - ax, z1 - az, x1 + ax, z1 + az],
+      ny = l / Math.hypot(l, y1 - y0),
+      nl = (y0 - y1) / Math.hypot(l, y1 - y0),
+      tx = ((x1 - x0) / l) * nl,
+      tz = ((z1 - z0) / l) * nl;
+    m.q(m.v(S[0], y0, S[1], tx, ny, tz, r * 0.82, g * 0.82, b * 0.82, 0.03, 0.03, 0), m.v(S[2], y0, S[3], tx, ny, tz, r * 0.82, g * 0.82, b * 0.82, 0.03, 0.03, 0), m.v(E[2], y1, E[3], tx, ny, tz, r * 0.82, g * 0.82, b * 0.82, 0.03, 0.03, 0), m.v(E[0], y1, E[1], tx, ny, tz, r * 0.82, g * 0.82, b * 0.82, 0.03, 0.03, 0));
+    for (const sd of [1, -1]) {
+      const a = sd > 0 ? [S[2], S[3], y0, E[2], E[3], y1] : [E[0], E[1], y1, S[0], S[1], y0],
+        nx = (ax / hw) * sd,
+        nz = (az / hw) * sd;
+      m.q(m.v(a[0], a[2] - dep, a[1], nx, 0, nz, r, g, b, 0, 0, 0), m.v(a[3], a[5] - dep, a[4], nx, 0, nz, r, g, b, 0, 0, 0), m.v(a[3], a[5], a[4], nx, 0, nz, r, g, b, 0, 0, 0), m.v(a[0], a[2], a[1], nx, 0, nz, r, g, b, 0, 0, 0));
+    }
+  };
   /* drive-through repair shops: two long walls and a roof over a bay you drive straight through, a blue and white striped front, a big glowing white cross on a blue sign, a dark floor */
   for (const p of REPAIRS) {
     const cs = p.cs,
@@ -1730,9 +1750,10 @@ function buildCity() {
           s2 = (z1 - z0) / l,
           mx = (x0 + x1) / 2,
           mz = (z0 + z1) / 2,
-          y = (p.py[k] + p.py[k2]) / 2 - 0.03; /* (batch 112) at the road's height (the car drives on it: slipAt), a slab down into the ground */
-        pboxR(1, mx, mz, l / 2 + 0.35, 2.9, c2, s2, y - 0.6, y + 0.045, 62, 63, 66, false, 1);
-        for (const sd of [-1, 1]) pboxR(1, mx - s2 * sd * 2.7, mz + c2 * sd * 2.7, l / 2 + 0.3, 0.09, c2, s2, y + 0.045, y + 0.06, 225, 225, 215, false, 1);
+          y0 = p.py[k] - 0.03,
+          y1 = p.py[k2] - 0.03; /* (batch 112) at the road's height (the car drives on it: slipAt), a slab down into the ground. (batch 152) sloped with the road: flat slabs stepped on a hill */
+        pslope(1, x0 - c2 * 0.35, z0 - s2 * 0.35, y0 + 0.045, x1 + c2 * 0.35, z1 + s2 * 0.35, y1 + 0.045, 2.9, 0.65, 62, 63, 66);
+        for (const sd of [-1, 1]) pslope(1, x0 - s2 * sd * 2.7 - c2 * 0.3, z0 + c2 * sd * 2.7 - s2 * 0.3, y0 + 0.06, x1 - s2 * sd * 2.7 + c2 * 0.3, z1 + c2 * sd * 2.7 + s2 * 0.3, y1 + 0.06, 0.09, 0.015, 225, 225, 215);
       }
     }
     /* the sign: a blue board on a post by the road with a white cross that glows */

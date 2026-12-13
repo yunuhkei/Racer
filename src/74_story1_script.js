@@ -173,6 +173,7 @@ const STORY_CH = {
           name: "Deacon's Run",
           diff: 1,
           from: ['cr', 0.5],
+          s0: 0.57 /* (batch 152) where it has always started: a repair shop beside 0.5 slid the start along the road (evBuild0) to 0.57; that shop has moved, the start stays */,
           to: ['sh', 0.15],
           prize: 8000,
           lineup: [

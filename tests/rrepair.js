@@ -35,7 +35,7 @@ const L=require('./rlib.js');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'
   for(const o of AS)console.log('   A '+JSON.stringify(o));
   ok(AS.every(o=>o.fixed>0&&o.hits==0&&o.lockT>1),'with lane assist, a nudge towards the shop and hands off: the assist takes the slip road through the bay (repaired) without touching a wall, at every shop at 45 mph, some at 60 mph, and every other shop at 200 and 300 mph (batch 112: the slip roads are 280 m bends) ('+AS.filter(o=>o.v>80).map(o=>o.mphIn).join(' ')+' mph in the bay)');
   ok(AS.every(o=>o.past>0&&o.onRoad&&o.fromRoad<o.hw),'and back onto the road past the shop');
-  ok(R.n>=10,R.n+' repair shops on the map (at least '+Math.round(R.minD)+' m apart)');
+  ok(R.n>=24&&R.minD>=600,R.n+' repair shops on the map (at least '+Math.round(R.minD)+' m apart; batch 152: at least 24, 600 m apart)');
   ok(R.out.every(o=>o.blocked==0),'the bay and its approaches are clear of posts, trees and buildings');
   ok(R.out.every(o=>o.slipBlocked==0),'nothing solid stands on any slip road ('+R.out.map(o=>o.slipBlocked).join(' ')+')');
   ok(R.out.every(o=>o.rail==0),'no guard rail between the road and any shop');

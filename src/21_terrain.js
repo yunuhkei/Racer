@@ -228,18 +228,39 @@ function flattenGarages() {
 /* guardrails: continuous on the divided highways (except around junctions), wherever the ground falls away steeply beside a road, and always on bridges */
 /* DRIVE-THROUGH REPAIR SHOPS: a roofed bay open at both ends, beside a main road out of town, parallel to it: leave the road, drive through, and the car is fixed.
    Picked here (the terrain and the roads are known): every 600 m along the wide roads outside the towns, on whichever side the ground is level with the road for the whole bay and its two
-   approaches, away from junctions (120 m), garages (150 m), water, bridges and other asphalt; at least 1.1 km apart. */
+   approaches, away from junctions (120 m), garages (150 m), water, bridges and other asphalt; at least RP_GAP apart. */
 const RP_TAPER = 280; /* (batch 112) the length of each bend of a repair shop's slip road (m): long and gentle so you can take it at 300 mph (it was 44 m, fine to about 60 mph) */
 const RP_BLEND = 40; /* past each opening the slip road turns from the bay's straight line to a line beside the road, which may curve */
+/* (batch 152) HEALTH STATIONS EVERYWHERE: about 30 on the map, spread evenly over it. Every spot along the wide roads that passes the checks below is a candidate;
+   then the stations are picked one at a time, each time the candidate farthest from every station so far, until none is left RP_GAP away (so no two are ever close
+   and no part of the map is left without one). The ground may be up to RP_FLAT above or below the road: carveRepairs levels it to the road. */
+const RP_GAP = 600,
+  RP_FLAT = 12;
 function pickRepairs() {
   REPAIRS.length = 0;
   if (!QH.st) buildRoadHash(); /* (batch 112) otherAsphalt and roadAt need it: before, they answered "no road here" at this stage, so a shop was never kept off other roads */
   const L = 17,
     W2 = 8.6; /* 8.6 m wide: coming off a bend you can enter a little crooked without scraping the wall */
-  const far = (x, z, d) =>
-    REPAIRS.every(p => Math.hypot(p.x - x, p.z - z) > d) &&
+  /* (batch 152) and 90 m from where any race or story event starts: a start beside a shop slides along the road (evBuild0), which changed a story race's route */
+  const evS = [],
+    addS = d => {
+      const r = d && d.from && !d.at && ROADS.find(q => q.id == d.from[0]);
+      if (r)
+        for (const f of [d.from[1], d.s0 || d.from[1]]) {
+          const i = Math.max(2, Math.min(r.n - 3, Math.round(f * (r.closed ? r.n : r.n - 1))));
+          evS.push([r.X[i], r.Z[i]]);
+        }
+    };
+  for (const d of EV_DEF) addS(d);
+  for (const ch in STORY_CH) {
+    const c = STORY_CH[ch],
+      steps = c.steps || c;
+    if (Array.isArray(steps)) for (const st of steps) addS(st.def);
+  }
+  const clear = (x, z, r) =>
+    evS.every(q => Math.hypot(q[0] - x, q[1] - z) > 90) &&
     SAFEHOUSES.every(s => Math.hypot(s.x - x, s.z - z) > 150) &&
-    JUNC.every(J => Math.hypot(J.x - x, J.z - z) > 120);
+    JUNC.every(J => Math.hypot(J.x - x, J.z - z) > (J.par === r || J.r === r ? 40 : 120)); /* (batch 152) a junction on the shop's own road only has to stay out of the bay: a side road joining on the shop's side is caught by the slip-road check, one on the far side is no trouble (it was 120 m either way) */
   const built = (x, z) =>
     inBox(x, z, CITY, 80) ||
     inBox(x, z, VALLEY, 80) ||
@@ -248,9 +269,33 @@ function pickRepairs() {
     ZONES.some(zn => inZone(x, z, zn, 80)) ||
     FIELDS.some(f => inBox(x, z, f.b, 20));
   const span = Math.ceil((L / 2 + 2 + RP_TAPER) / 4) * 4;
+  /* the slip road: level enough with the road beside it (carveRepairs evens it out), off other roads, clear of junctions, towns and farms; no crest or dip sharper than
+     900 m radius along it (at 300 mph a hump throws the car; a dip only presses it down); on a fairly straight stretch (no bend under 200 m radius: you come in at 200-300 mph) */
+  const pathOk = (p, r) => {
+    repairPath(p);
+    for (let k = 0; k < p.pn; k += 3) {
+      if (p.sep[k] < 0.5) continue;
+      const px = p.path[k * 2],
+        pz = p.path[k * 2 + 1],
+        ry = p.py[k];
+      if (Math.abs(terrainH(px, pz) - ry) > RP_FLAT || built(px, pz) || JUNC.some(J => J.par !== r && J.r !== r && Math.hypot(J.x - px, J.z - pz) < J.rad + 12)) return false;
+      if (p.sep[k] > 6 && otherAsphalt(px, pz, r, ry, 4)) return false; /* (batch 152) where it is still within 6 m of the lane it is the road's own shoulder: a side road may cross it there */
+    }
+    for (let k = 5; k < p.pn - 5; k += 2) {
+      const cv = (p.py[k + 5] - 2 * p.py[k] + p.py[k - 5]) / 100;
+      if (cv < -1 / 900 || cv > 1 / 270) return false; /* a dip only presses the car down: 270 m will do */
+    }
+    for (let k = 6; k < p.pn - 6; k += 3) {
+      const t0 = _tan(r, p.pj[k - 6]),
+        t2 = _tan(r, p.pj[k + 6]);
+      if (Math.abs(Math.atan2(t0[0] * t2[1] - t0[1] * t2[0], t0[0] * t2[0] + t0[1] * t2[1])) > 24 / 200) return false;
+    }
+    return true;
+  };
+  const C = [];
   for (const r of ROADS) {
     if (r.city || r.hw < 7 || r.n * r.ds < 2 * span + 160) continue;
-    const st = Math.round(100 / r.ds),
+    const st = Math.round(50 / r.ds) /* (batch 152) a spot every 50 m (it was 100): more chances to miss a hump or a side road */,
       m = Math.round((span + 40) / r.ds),
       sm = Math.round(span / r.ds);
     for (let i = r.closed ? 0 : m; i < (r.closed ? r.n : r.n - m); i += st) {
@@ -265,48 +310,38 @@ function pickRepairs() {
         const off = r.hw + RSH + 6.5,
           cx = r.X[i] + nx * sd * off,
           cz = r.Z[i] + nz * sd * off;
-        if (built(cx, cz) || !far(cx, cz, 650)) continue; /* (batch 111) one every ~720 m of open road, not every 1100 m: about twice as many */
+        if (built(cx, cz) || !clear(cx, cz, r)) continue;
         let okk = true;
         for (let a = -1.6; a <= 1.6 && okk; a += 0.4)
           for (const b of [-1, -0.3, 0.3, 1]) {
-            const px = cx + t[0] * a * L + nx * sd * b * W2 * 0.5,
-              pz = cz + t[1] * a * L + nz * sd * b * W2 * 0.5,
-              h = terrainH(px, pz);
-            if (h < 2 || Math.abs(h - y) > 1.3) {
+            const h = terrainH(cx + t[0] * a * L + nx * sd * b * W2 * 0.5, cz + t[1] * a * L + nz * sd * b * W2 * 0.5);
+            if (h < 2 || Math.abs(h - y) > RP_FLAT) {
               okk = false;
               break;
             }
           }
-        if (!okk) continue;
         for (let a = -1; a <= 1 && okk; a += 0.25) if (otherAsphalt(cx + t[0] * a * L, cz + t[1] * a * L, r, y, 4)) okk = false;
         if (!okk) continue;
-        const p = {id: 'rp' + REPAIRS.length, x: cx, z: cz, cs: t[0], sn: t[1], side: sd, road: r.id, ri: i, y, L, W: W2};
-        repairPath(p);
-        /* (batch 112) the whole slip road: level with the road beside it (no drop off an embankment), off other roads, clear of junctions, towns and farms */
-        for (let k = 0; k < p.pn && okk; k += 3) {
-          if (p.sep[k] < 0.5) continue;
-          const px = p.path[k * 2],
-            pz = p.path[k * 2 + 1],
-            ry = p.py[k];
-          const why = Math.abs(terrainH(px, pz) - ry) > 2.5 ? 'flat' : built(px, pz) ? 'built' : JUNC.some(J => J.par !== r && J.r !== r && Math.hypot(J.x - px, J.z - pz) < J.rad + 12) ? 'junc' : otherAsphalt(px, pz, r, ry, 4) ? 'asph' : '';
-          if (why) okk = false;
-        }
-        /* (batch 112) and level: no crest or dip sharper than 900 m radius along it (at 300 mph a hump throws the car) */
-        for (let k = 5; k < p.pn - 5 && okk; k += 2) if (Math.abs(p.py[k + 5] - 2 * p.py[k] + p.py[k - 5]) / 100 > 1 / 900) okk = false;
-        /* (batch 112) and on a fairly straight stretch (no bend under 300 m radius along it): you come in at 200-300 mph */
-        for (let k = 6; k < p.pn - 6 && okk; k += 3) {
-          const t0 = _tan(r, p.pj[k - 6]),
-            t2 = _tan(r, p.pj[k + 6]);
-          if (Math.abs(Math.atan2(t0[0] * t2[1] - t0[1] * t2[0], t0[0] * t2[0] + t0[1] * t2[1])) > 24 / 300) okk = false;
-        }
-        if (!okk) {
-          p.path = null;
-          continue;
-        }
-        REPAIRS.push(p);
-        break;
+        C.push({x: cx, z: cz, cs: t[0], sn: t[1], side: sd, road: r.id, ri: i, y, L, W: W2, r, d: 1e9}); /* (batch 152) both sides: a side road joining on one side often blocks the slip road there */
       }
     }
+  }
+  /* the first is the candidate nearest the middle of the map; the slip road is checked only for the ones picked (checking all of them made the map slower to build) */
+  let pick = C.reduce((b, c) => (!b || Math.hypot(c.x, c.z) < Math.hypot(b.x, b.z) ? c : b), null);
+  while (pick) {
+    const r = pick.r;
+    delete pick.r;
+    pick.id = 'rp' + REPAIRS.length;
+    if (pathOk(pick, r)) {
+      delete pick.d;
+      REPAIRS.push(pick);
+      for (const c of C) if (c.d) c.d = Math.min(c.d, Math.hypot(c.x - pick.x, c.z - pick.z));
+    } else {
+      pick.path = null;
+      pick.d = 0;
+    }
+    pick = null;
+    for (const c of C) if (c.d > RP_GAP && (!pick || c.d > pick.d)) pick = c;
   }
 }
 /* (batch 111) THE SLIP ROAD through a repair shop: it leaves the road's lane nearest the shop, bends out to the bay, runs straight through it and bends back into the same lane.
@@ -432,11 +467,14 @@ function pickStops() {
      (three pairs were 150-225 m apart) and every stretch of road without one gets one: 20 in all (there were 18). Margo's on the coast (the story's) stays a gas station. */
   {
     let mg = null;
-    for (const p of RSTOPS) if (p.kind == 0 && (!mg || Math.hypot(p.x + 1794, p.z - 2027) < Math.hypot(mg.x + 1794, mg.z - 2027))) mg = p;
-    const gas = mg ? [mg] : [];
+    /* (batch 152) Margo's is the stop where it has always been (the story finds the gas station nearest its point, 758 m off), and no other stop nearer that point sells gas:
+       with the health stations moved, a new stop came up right on the point and became Margo's, which would have moved the story's start */
+    for (const p of RSTOPS) if (p.kind == 0 && (!mg || Math.hypot(p.x + 1152, p.z - 2429) < Math.hypot(mg.x + 1152, mg.z - 2429))) mg = p;
+    const gas = mg ? [mg] : [],
+      md = mg ? Math.hypot(mg.x + 1794, mg.z - 2027) : 0;
     for (const p of RSTOPS) {
       if (p === mg) continue;
-      if (gas.every(g => Math.hypot(g.x - p.x, g.z - p.z) > 600)) {
+      if (gas.every(g => Math.hypot(g.x - p.x, g.z - p.z) > 600) && Math.hypot(p.x + 1794, p.z - 2027) > md) {
         p.kind = 0;
         gas.push(p);
       } else if (p.kind == 0) p.kind = [1, 2, 3][p.seed % 3];
@@ -490,31 +528,45 @@ function carveStops() {
 }
 /* (batch 112) the ground along each repair shop's slip road: level just under its surface (the road's height beside it) for 3.4 m each side, banks beyond as a road's,
    never raised under a road's asphalt or shoulder */
+/* (batch 152) the ground at a health station is level with the road: the whole strip from the road's lane out to the far side of the slip road, and around the bay 6 m beyond
+   each wall (the ground grid is 5 m: every triangle under the paving is level), then banked (CUT_SLOPE) back to the land around (the banks reach far enough for the RP_FLAT allowed: before, ground over 4 m off was left as a step) */
 function carveRepairs() {
   const N = W.N,
     T = W.T,
     half = W.half,
     hm = W.hm,
-    D = new Map();
+    D = new Map(),
+    BANK = RP_FLAT / CUT_SLOPE + 4;
   for (const p of REPAIRS) {
     repairPath(p);
-    const r = ROADS.find(q => q.id == p.road);
     for (let k = 0; k < p.pn; k++) {
       if (p.sep[k] < 0.3) continue;
       const px = p.path[k * 2],
         pz = p.path[k * 2 + 1],
+        lx = p.lane[k * 2],
+        lz = p.lane[k * 2 + 1],
+        a = -(p.rA - 4) + 2 * k,
+        rr = Math.abs(a) <= p.L / 2 + 3 ? p.W / 2 + 6 : 8, /* wide enough that every ground triangle under the paving is level (the ground grid is 5 m) */
         c = p.py[k] - 0.04,
-        R = 16,
-        i0 = Math.max(0, Math.floor((px - R + half) / T)),
-        i1 = Math.min(N - 1, Math.ceil((px + R + half) / T)),
-        j0 = Math.max(0, Math.floor((pz - R + half) / T)),
-        j1 = Math.min(N - 1, Math.ceil((pz + R + half) / T));
+        R = rr + BANK,
+        sx = px - lx,
+        sz = pz - lz,
+        sl = sx * sx + sz * sz || 1,
+        i0 = Math.max(0, Math.floor((Math.min(px, lx) - R + half) / T)),
+        i1 = Math.min(N - 1, Math.ceil((Math.max(px, lx) + R + half) / T)),
+        j0 = Math.max(0, Math.floor((Math.min(pz, lz) - R + half) / T)),
+        j1 = Math.min(N - 1, Math.ceil((Math.max(pz, lz) + R + half) / T));
       for (let j = j0; j <= j1; j++)
         for (let i = i0; i <= i1; i++) {
-          const d = Math.hypot(-half + i * T - px, -half + j * T - pz) - 3.4,
-            q = j * N + i,
+          const x = -half + i * T,
+            z = -half + j * T,
+            u = clamp(((x - lx) * sx + (z - lz) * sz) / sl, 0, 1),
+            e = Math.hypot(x - lx - sx * u, z - lz - sz * u),
+            d = e - rr;
+          if (d > BANK) continue;
+          const q = j * N + i,
             o = D.get(q);
-          if (!o || d < o[0]) D.set(q, [d, c]);
+          if (!o || (d <= 0 && o[0] <= 0 ? e < o[2] : d < o[0])) D.set(q, [d, c, e]); /* inside the level strip the nearest slip-road point sets the height (on a hill the strip of a point 8 m on was higher) */
         }
     }
   }
@@ -526,7 +578,8 @@ function carveRepairs() {
       x = -half + (q % N) * T,
       z = -half + Math.floor(q / N) * T;
     let v = h < lo ? lo : h > hi ? hi : h;
-    if (v > h && roadAt(x, z, c + 1)) v = h; /* never raised into a road */
+    if (v > h && roadAt(x, z, c + 1)) v = Math.max(h, Math.min(v, RQ.y - 0.35)); /* never raised into a road ((batch 152) but up to just under it: the strip between the road and the slip road sagged) */
+    if (v < h && d > 0 && roadAt(x, z, h + 1)) v = h; /* (batch 152) nor dug out from under another road by the wider banks */
     hm[q] = v;
   }
 }

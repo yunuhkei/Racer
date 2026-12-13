@@ -460,7 +460,7 @@ function evBuild(d) {
   }
 }
 function evBuild0(d) {
-  let s = d.at ? Object.assign({}, d.at) : evAt(d.from[0], d.from[1]);
+  let s = d.at ? Object.assign({}, d.at) : evAt(d.from[0], d.s0 || d.from[1]); /* (batch 152) s0: a start pinned along the road (the rest still counts from 'from') */
   if (!d.at) {
     /* never on top of a garage pad or a repair shop: slide along the street */ const busy = q =>
       q &&

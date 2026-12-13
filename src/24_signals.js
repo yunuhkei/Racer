@@ -112,8 +112,8 @@ function sigProps() {
         }
         if (plazaAt(px, pz, 1.5)) continue;
       } else if (otherAsphalt(px, pz, r, r.Y[ix], 0.2)) continue;
-      if (SAFEHOUSES.some(h => Math.hypot(h.x - px, h.z - pz) < 24))
-        continue; /* never a pole in a garage's driveway (the light still works, it just has no head there) */
+      if (SAFEHOUSES.some(h => Math.hypot(h.x - px, h.z - pz) < 24) || (REPAIRS.length && nearRepair(px, pz, 2)))
+        continue; /* never a pole in a garage's driveway (the light still works, it just has no head there); (batch 152) nor on a health station's slip road */
       const fx = -p.tx,
         fz = -p.tz,
         arm = clamp(off - hw * 0.45, 2, 8),
