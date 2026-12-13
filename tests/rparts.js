@@ -23,7 +23,7 @@ const L=require('./rlib.js');
   const RD=await T.ev(()=>{dmgReset();RACER.carPlace(4000,-3000,0,100);CC.on=0;for(let k=0;k<6;k++){impactAdd(0,24,0,0,C.x,C.z,0,1);dmgConsume();dmgDents(1);for(let i=0;i<90;i++)partsStep(1/60)}
     const B=CARM.body;let md=0;for(let v=0;v<B.nv;v++){const o=v*8;md=Math.max(md,Math.hypot(B.f16[o]-DMG.pf16[o],B.f16[o+1]-DMG.pf16[o+1],B.f16[o+2]-DMG.pf16[o+2])/8192)}
     const o={hood:PP[1].off,fb:PP[5].off,hoodA:+PP[1].a.toFixed(2),md:+md.toFixed(3)};dmgReset();return o});
-  ok(!RD.hood&&!RD.fb&&RD.hoodA>.05&&RD.hoodA<=.29&&RD.md<=.421,'3 on the road six hard front hits leave the bonnet up ('+RD.hoodA+' rad) and the bumper hanging, both still on; the deepest dent '+RD.md+' m');
+  ok(!RD.hood&&!RD.fb&&Math.abs(RD.hoodA)<.02&&RD.md<=.121,'3 (batch 144) on the road six hard front hits leave the bonnet shut ('+RD.hoodA+' rad) and the bumper on; the deepest dent only '+RD.md+' m');
   const F=await T.ev(()=>{const out={};CC.on=1;   /* (in the crash cam parts may come off) */const hit=(vn,nx,nz)=>{CC.on=1;impactAdd(0,vn,0,0,C.x,C.z,nx,nz);dmgConsume();dmgDents(1);for(let i=0;i<90;i++)partsStep(1/60)};
     RACER.carPlace(4000,-3000,0,100);dmgReset();hit(18,0,1);out.hit1={z:DMG.z[0],hood:PP[1].a,hoodOff:PP[1].off,fb:PP[5].a,fbOff:PP[5].off,cr:PDM.cr[0],head:PDM.head.slice()};
     hit(22,0,1);out.hit2={z:DMG.z[0],hood:PP[1].a,hoodOff:PP[1].off,fbOff:PP[5].off,cr:PDM.cr[0],head:PDM.head.slice(),deb:DEB.length};
@@ -43,11 +43,15 @@ const L=require('./rlib.js');
     RACER.carPlace(4000,-3000,0,100);dmgReset();hit(20,-1,0);                                    /* pushed towards -x: a hit on the RIGHT side */
     out.right={zone:DMG.z.map(v=>+v.toFixed(2)),dR:PP[3].a,dL:PP[4].a,dRoff:PP[3].off,mRoff:PP[7].off,crR:PDM.cr[3],crL:PDM.cr[2]};
     for(let k=0;k<3;k++)hit(24,-1,0);out.right4={dRoff:PP[3].off,dL:PP[4].a,deb:DEB.length};
-    RACER.carPlace(4000,-3000,0,100);dmgReset();impactAdd(0,20,0,0,C.x,C.z,1,0);dmgConsume();for(let i=0;i<90;i++)partsStep(1/60);out.left={dL:PP[4].a,dR:PP[3].a,crL:PDM.cr[2]};CC.on=0;return out});   /* (on the road: no crash cam) */
+    RACER.carPlace(4000,-3000,0,100);dmgReset();impactAdd(0,20,0,0,C.x,C.z,1,0);dmgConsume();for(let i=0;i<90;i++)partsStep(1/60);out.left={dL:PP[4].a,dR:PP[3].a,crL:PDM.cr[2]};CC.on=0;
+    /* (batch 144) the road looks by stage: light all shut, medium the hit side's door open, heavy both */
+    const st=(hp)=>{DMG.total=(1-hp)*DMG_POOL*(typeof UPG!='undefined'?UPG.arm:1);dmgEffects();C.speed=0;for(let i=0;i<120;i++)partsStep(1/60);return [+PP[3].a.toFixed(2),+PP[4].a.toFixed(2),dmgStage(),PDM.cr.some(c=>c>0)?1:0]};
+    out.st=[st(.8),st(.5),st(.2)];return out});   /* (on the road: no crash cam) */
   ok(S.right.zone[3]>S.right.zone[2]&&(S.right.dR>.2||S.right.dRoff),'5 a hit on the right side: the right door hangs open ('+(S.right.dR*57.3).toFixed(0)+' deg'+(S.right.dRoff?', off':'')+'), left door '+(S.right.dL*57.3).toFixed(0)+' deg');
   ok(S.right4.dRoff,'5 in the crash cam, after four more hard side hits the right door has come off');
-  ok(S.left.dL<-.14&&Math.abs(S.left.dR)<Math.abs(S.left.dL),'5 a hit on the left (light damage, batch 89: panels only a little loose): the left door opens (angle '+(S.left.dL*57.3).toFixed(0)+' deg) before the right one');
-  ok(S.right.crR>0&&S.left.crL>0,'5 the side windows crack on the side that was hit (right '+S.right.crR.toFixed(2)+', left '+S.left.crL.toFixed(2)+')');
+  ok(S.left.dL==0&&S.left.dR==0&&S.left.crL==0,'5 (batch 144) a light hit on the left on the road: nothing opens, no cracks (doors '+S.left.dR+' / '+S.left.dL+')');
+  ok(S.st[0][0]==0&&S.st[0][1]==0&&S.st[1][1]<-.3&&S.st[1][0]==0&&S.st[2][0]>.3&&S.st[2][1]<-.3&&S.st.every(q=>!q[3]),'5 (batch 144) on the road light = doors shut, medium = the left (hit) door open, heavy = both open, glass whole ('+JSON.stringify(S.st)+')');
+  ok(S.right.crR>0,'5 in the crash cam the side windows crack on the side that was hit (right '+S.right.crR.toFixed(2)+')');
   /* 6. repair puts everything back */
   const R=await T.ev(()=>{dmgReset();for(let i=0;i<30;i++)partsStep(1/60);return{angs:PP.slice(1).map(p=>p.a),off:PP.slice(1).map(p=>p.off),deb:DEB.length,cr:PDM.cr.slice(),head:PDM.head.slice()}});
   ok(R.angs.every(a=>a===0)&&R.off.every(o=>!o)&&R.deb===0&&R.cr.every(c=>c===0)&&!R.head[0]&&!R.head[1],'6 repair: every part back on and shut, pieces gone, glass clear, lights on');

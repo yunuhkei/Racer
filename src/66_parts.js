@@ -104,6 +104,11 @@ function partTarget(k) {
     r = P.r,
     sp = Math.min(1, C.speed / 45);
   let t = 0;
+  if (!(typeof CC != 'undefined' && CC.on)) {
+    /* (batch 144) on the road: everything shut but the doors the stage opens */
+    const o = dmgDoors();
+    return k == 3 ? o[0] * (1 - 0.35 * sp) : k == 4 ? -o[1] * (1 - 0.35 * sp) : 0;
+  }
   switch (k) {
     case 1:
       t = sstep(0.2 + 0.12 * r[0], 0.85, z[0]) * 0.95 * (1 - 0.1 * sp);
@@ -137,6 +142,7 @@ function partTarget(k) {
 /* an impact: kick the parts nearest the hit, and tear some off */
 function partsHit(zone, E, src) {
   if (!PP.length || src == 2 || zone < 0) return;
+  if (!(typeof CC != 'undefined' && CC.on)) return; /* (batch 144) on the road the panels do not hang or fly off: the doors follow the damage stage (dmgDoors) */
   if (typeof CC != 'undefined' && CC.on) E *= 1.8;
   const z = DMG.z,
     kj = Math.min(1, E / 200e3),
@@ -339,9 +345,11 @@ function partsStep(dt) {
   cr[2] = sstep(0.1, 1, z[2] + z[4] * 0.3);
   cr[3] = sstep(0.1, 1, z[3] + z[4] * 0.3);
   if (!(typeof CC != 'undefined' && CC.on)) {
-    const cm = dmgStage() >= 3 ? 0.75 : 0.45;
-    for (let i = 0; i < 4; i++) cr[i] = Math.min(cr[i], cm);
-  } /* (on the road the glass is cracked, never shattered) */
+    /* (batch 144) on the road the glass is whole and the lights work: the doors are the only look */
+    cr.fill(0);
+    PDM.head[0] = PDM.head[1] = PDM.tail[0] = PDM.tail[1] = 0;
+    return;
+  }
   /* lights go out one side at a time; they are in the bumper, so they leave with it */
   PDM.head[0] = z[0] > 0.38 + 0.25 * PP[1].r[1] || PP[5].off ? 1 : 0;
   PDM.head[1] = z[0] > 0.5 + 0.25 * PP[1].r[2] || PP[5].off ? 1 : 0;

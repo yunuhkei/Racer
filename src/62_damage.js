@@ -346,7 +346,7 @@ function dentApply(cx, cy, cz, dx, dy, dz, E) {
     f[o + 2] = Math.max(-32767, Math.min(32767, Math.round(z * 8192)));
     /* crumple: the normal is shaken (so the dent catches the light), the paint scuffs */
     const ccOn = typeof CC != 'undefined' && CC.on,
-      cr = ccOn ? 0.8 : 0.28,
+      cr = ccOn ? 0.8 : 0.07, /* (batch 144) on the road barely a crease */
       a = trHash(v, hit * 3 + 1) - 0.5,
       b = trHash(v, hit * 3 + 2) - 0.5,
       c = trHash(v, hit * 3 + 3) - 0.5,
@@ -358,7 +358,7 @@ function dentApply(cx, cy, cz, dx, dy, dz, E) {
     i8[nb] = Math.round((qx / ql) * 127);
     i8[nb + 1] = Math.round((qy / ql) * 127);
     i8[nb + 2] = Math.round((qz / ql) * 127);
-    const sc = Math.min(ccOn ? 0.7 : 0.3, w * (ccOn ? 0.8 : 0.4)),
+    const sc = Math.min(ccOn ? 0.7 : 0.12, w * (ccOn ? 0.8 : 0.2)),
       cb = v * 16 + 12;
     u8[cb] = u8[cb] * (1 - sc) + 52 * sc;
     u8[cb + 1] = u8[cb + 1] * (1 - sc) + 46 * sc;
@@ -374,8 +374,8 @@ const DENT_CAP_F = 0.42,
 /* (batch 122) on the road (no crash cam) dents still add up within these caps; the crash cam goes 1.65x deeper and the car then takes its stage model (dmgStageModel) */
 function dmgCap(pz) {
   /* (batch 122) in the crash itself the car may crush much further (owner: more damage during the crash); back on the road it takes its stage model */
-  const k = typeof CC != 'undefined' && CC.on ? 1.65 : 1;
-  return (pz < -(CARM.hl || 2.2) * 0.35 ? DENT_CAP_F : DENT_CAP) * k;
+  if (!(typeof CC != 'undefined' && CC.on)) return pz < -(CARM.hl || 2.2) * 0.35 ? 0.12 : 0.08; /* (batch 144) on the road: shallow, never a broken-up body */
+  return (pz < -(CARM.hl || 2.2) * 0.35 ? DENT_CAP_F : DENT_CAP) * 1.65;
 }
 /* (batch 122) THREE DAMAGE MODELS. Owner: the car gets wrecked as much as the crash makes it, but when it comes back on the road it shows one of three set looks,
    by the health bar: LIGHT (first crash: a couple of dents on the side that took most), MEDIUM (second: that side properly caved in, a dent on the next side),
@@ -409,18 +409,15 @@ function dmgStageModel() {
       else dentApply(u * hw * 0.4, 1.25, u * hl * 0.2, 0, -1, 0, E);
     };
     /* [stage, face, u, y, energy]: a model is every dent of its stage and the stages below */
+    /* (batch 144) owner: light is barely visible, medium is one door open, heavy is both doors open, and that is all: no broken-up body. So the dents are small
+       (and on the road capped shallow by dmgCap), the roof is never pushed in, and the doors are the look (dmgDoors) */
     const DL = [
-      [1, w, -0.35, 0.6, 70e3],
-      [1, w, 0.45, 0.5, 50e3],
-      [2, w, -0.4, 0.6, 150e3],
-      [2, w, 0.35, 0.55, 130e3],
-      [2, w, 0, 0.75, 90e3],
-      [2, w2, 0.2, 0.55, 70e3],
-      [3, w, -0.45, 0.6, 250e3],
-      [3, w, 0.4, 0.55, 220e3],
-      [3, w2, -0.3, 0.55, 160e3],
-      [3, w2, 0.4, 0.6, 120e3],
-      [3, 4, 0, 1.25, 45e3]
+      [1, w, -0.35, 0.6, 8e3],
+      [1, w, 0.45, 0.5, 6e3],
+      [2, w, -0.4, 0.6, 40e3],
+      [2, w, 0.35, 0.55, 30e3],
+      [3, w, 0, 0.7, 60e3],
+      [3, w2, 0.2, 0.55, 35e3]
     ];
     const d0 = DMG.dentN;
     DL.forEach((q, k) => {
@@ -435,22 +432,22 @@ function dmgStageModel() {
   dmgLamps();
   dentUpload();
   /* the parts: a light model has everything on and shut; medium and heavy keep what the crash left (hanging, cracked, lights out), torn-off panels hung back on */
-  if (typeof partsKeep === 'function' && CARM.parts) {
-    if (st <= 1) partsInit();
-    else partsKeep();
-  }
+  /* (batch 144) every model has all its panels on and shut, glass whole and lights on; only the doors hang open (dmgDoors) */
+  if (typeof partsInit === 'function' && CARM.parts) partsInit();
 }
-/* after the crash cam (batch 117): THE CAR KEEPS THE SHAPE THE CRASH GAVE IT. The dents, creases and scuffed paint stay exactly as they are (only a repair takes
-   them out); the bonnet, boot lid and doors that tore off in the crash are hung back on (latched ajar, so no hole shows), bumpers and mirrors that came off stay
-   off, cracked windows stay cracked and dead lights stay dark; the health stays as it was */
+/* (batch 144) the doors on the road: [right door, left door] open angles. Medium: the door on the side that was hit; heavy: both */
+function dmgDoors() {
+  const st = dmgStage(),
+    z = DMG.z;
+  if (st < 2) return [0, 0];
+  if (st >= 3) return [0.5, 0.5];
+  let s = DMG.mW;
+  if (s == null || s < 2) s = DMG.mW2 != null && DMG.mW2 >= 2 ? DMG.mW2 : z[3] >= z[2] ? 3 : 2;
+  return s == 3 ? [0.45, 0] : [0, 0.45];
+}
+/* after the crash cam: the car takes its stage model (batch 144: small dents, panels on, doors open by the stage) */
 function dmgSoften() {
   dmgStageModel();
-  if (typeof partsKeep === 'function' && CARM.parts) {
-    const big = DMG.total > 250e3;
-    if (PP[3] && PP[3].d) PP[3].min = big ? 0.2 : 0.12;
-    if (PP[4] && PP[4].d) PP[4].min = big ? -0.2 : -0.12;
-    if (PP[1] && PP[1].d) PP[1].min = Math.max(PP[1].min || 0, 0.03);
-  }
 }
 function dentUpload() {
   const B = CARM.body;

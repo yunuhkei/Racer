@@ -29,7 +29,7 @@ const L=require('./rlib.js');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'
   console.log(JSON.stringify(r));
   ok(r.roll.tOn>=0&&r.roll.tOn<.8&&r.roll.minScale<=.31&&r.roll.camFixed,'1 a hard roll at 143 mph starts the cinematic after '+r.roll.tOn+' s: slow motion x'+r.roll.minScale+', the camera stays at its spot');
   ok(!r.roll.on&&!r.roll.tum&&r.roll.onRoad&&r.roll.speed>=8&&r.roll.shield>2.5&&r.roll.back>15&&r.roll.back<160,'1 when the car has stopped, it is back on the road '+r.roll.back+' m back, upright, at '+r.roll.speed+' m/s, shield '+r.roll.shield+' s ('+r.roll.realSec+' s of world time)');
-  ok(Math.max(r.after.mdF,r.after.md)>.05&&r.after.mdF<=.421&&r.after.md<=.261&&r.after.off==0,'1 (batch 117) it comes back with the crash still in its body (front dents '+r.after.mdF+' m, elsewhere '+r.after.md+' m: kept, within the caps 0.42 / 0.26), no bonnet, lid or door missing, doors ajar '+r.after.doors.join(' / '));
+  ok(r.after.mdF<=.121&&r.after.md<=.081&&r.after.off==0,'1 (batch 144) it comes back with its stage model (front dents '+r.after.mdF+' m, elsewhere '+r.after.md+' m: small), no panel missing, doors '+r.after.doors.join(' / '));
   ok(r.shield.imp==0&&!r.shield.tum&&r.shield.blinks>20&&r.shield.after==0,'2 the shield: no damage, no tumble, the car blinks ('+r.shield.blinks+' hidden steps), gone after 3 s');
   ok(r.wall,'3 a head-on hit flat out starts the cinematic');
   ok(!r.slow.wild,'4 a slow roll onto the side does not (it rights itself as before)');

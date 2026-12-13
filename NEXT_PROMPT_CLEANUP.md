@@ -42,7 +42,7 @@ The site is https://yunuhkei.github.io/Racer/ and redeploys on every push.
   - Takedown Mode runs until the timer ends and counts takedowns. It does not end at the first one or at the target.
   - In ALL modes (free roam, every race and event type, police chases, story, Takedown Mode), a takedown gives a little health.
   - The harder the victim crashes, the more boost and health you get.
-- [ ] **E. Damage looks.** Light damage is barely visible. Medium is maybe one door open. Heavy is both doors open, and that is all: no broken-up body.
+- [x] **E. Damage looks.** Light damage is barely visible. Medium is maybe one door open. Heavy is both doors open, and that is all: no broken-up body. (batch 144)
 - [ ] **F. Crash physics.** After a hit the car sometimes bounces back and drifts backwards the other way: make crashes settle believably. The car gets stuck too easily on side rails, houses and other racers: it should slide off and get free.
 - [ ] **G. Racer AI.** On every difficulty racers defend first place as hard as they chase it.
   - They must not wait for a slow player, let them pass, and then fight back.
