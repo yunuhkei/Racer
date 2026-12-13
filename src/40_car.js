@@ -272,6 +272,11 @@ function physSetClassic(v) {
 /* a hit on something long and solid (wall, bank, rail) with unit normal (nx,nz) pointing AWAY from it, the car closing at vn>0: bounce (restitution e), scrape (friction mu) and, when the hit is glancing,
    turn the car along the surface the way it is travelling, so it slides on instead of driving its nose into it. Returns the speed lost into the surface (for the impact record). */
 function deflect(nx, nz, vn, e, mu) {
+  /* (batch 145) a crash is mostly plastic: the straighter the hit, the less it bounces back */
+  {
+    const v0 = Math.hypot(C.vx, C.vz) || 1;
+    e *= 1 - 0.75 * sstep(0.55, 0.95, vn / v0);
+  }
   C.vx += (1 + e) * vn * nx;
   C.vz += (1 + e) * vn * nz;
   const vt = Math.hypot(C.vx, C.vz) || 1,
@@ -301,7 +306,33 @@ function deflect(nx, nz, vn, e, mu) {
       C.vz -= out * nz * 0.6 * k;
     }
   }
+  carPinFree(nx, nz);
   return vn;
+}
+
+/* (batch 145) pinned nose-first against a wall, a rail, a house or a car at an angle with the gas on: the nose is turned along it (the way it already points), so the car scrapes along and gets free
+     instead of sticking. Straight into it (within about 12 degrees) it stays put: back out. */
+function carPinFree(nx, nz) {
+  C.settleT = 0.8;
+  {
+    const nf = -(Math.sin(C.yaw) * nx - Math.cos(C.yaw) * nz);
+    if (nf > 0.26 && nf < 0.98 && IN.thr > 0.2 && C.speed < 15) {
+      let ux = -nz,
+        uz = nx;
+      if (Math.sin(C.yaw) * ux - Math.cos(C.yaw) * uz < 0) {
+        ux = -ux;
+        uz = -uz;
+      }
+      const d = angd(Math.atan2(ux, -uz), C.yaw);
+      if (C.steer * d < -0.1) return; /* (the driver is steering the other way: leave it to them) */
+      C.yaw += d * 0.035;
+      const va = C.vx * ux + C.vz * uz;
+      if (va < 3) {
+        C.vx += ux * 0.06;
+        C.vz += uz * 0.06;
+      }
+    }
+  }
 }
 
 /* handling tuning (arcade, grip first: understeer by design; the handbrake starts a controlled drift) */
@@ -989,6 +1020,18 @@ function carStep(dt) {
   }
   C.spin += (f * dt) / 0.34;
   C.steerVis += (-steer * 0.5 * (1 - sp * 0.55) - C.steerVis) * Math.min(1, dt * 14);
+  /* (batch 145) after a hit the car settles: a slow roll backwards (the bounce) is stopped by the tyres within a fraction of a second, unless you are reversing */
+  if (C.settleT > 0) {
+    C.settleT -= dt;
+    const fs = Math.sin(C.yaw),
+      fc = -Math.cos(C.yaw),
+      fv = C.vx * fs + C.vz * fc;
+    if (fv < 0 && fv > -9 && !(IN.brk > 0.1)) {
+      const kk2 = 1 - Math.exp(-5 * dt);
+      C.vx -= fs * fv * kk2;
+      C.vz -= fc * fv * kk2;
+    }
+  }
   C.speed = Math.hypot(C.vx, C.vz);
   C.ke = 0.5 * (C.speed * C.speed + C.vy * C.vy);
   C.E = C.ke + GRAV * C.y;

@@ -857,6 +857,7 @@ function trPlayerCollide(shielded) {
           C.shake = Math.min(1, C.shake + vn * 0.04);
           C.flash = Math.max(C.flash, Math.min(0.25, vn * 0.01));
           /* RAMMING a racer or a cop (you drive into it) costs you nothing, at any speed: no damage, no roll, no crash movie; their rams on you still hurt */
+          if (c.kind == 2 || c.kind == 1) carPinFree(HIT.nx, HIT.nz); /* (batch 145) nose-in against a racer or a cop: slide off it, do not stick */
           const ram = (c.kind == 1 || c.kind == 2) && -(C.vx * HIT.nx + C.vz * HIT.nz) > 2.5;
           if (!ram) impactAdd(3, vn, e, c.m, HIT.cx, HIT.cz, HIT.nx, HIT.nz);
           if (C.t - c.hitT > 0.5) TR.stat.hits++;

@@ -19,7 +19,7 @@ const L=require('./rlib.js');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'
     place('ring',.7);drive(120);const p3={x:C.x,z:C.z};o.stuckToast='';for(let k=0;k<120*6;k++){IN.thr=1;C.vx=C.vz=0;RACER.worldStep(1/120);if(/STUCK/.test(SAFE.msg||''))o.stuckToast=SAFE.msg}IN.thr=0;
     o.stuck={toast:o.stuckToast,dist:Math.round(Math.hypot(C.x-p3.x,C.z-p3.z)),road:roadDir()};
     /* 4 wrecked while wanted: still wanted, on the road */
-    COP.on=true;place('ring',.2);drive(240);const p4={x:C.x,z:C.z};COP.heat=200;DMG.wrecked=1;step(120*5);DMG.wrecked=0;for(let k=0;k<120*8&&GAME.state;k++)RACER.worldStep(1/120);
+    COP.on=true;place('ring',.2);drive(240);const p4={x:C.x,z:C.z};COP.w=COP.D.thr[4];COP.heat=copLevelOf();COP.sightT=0;DMG.wrecked=1;const hh=[];for(let k=0;k<5;k++){step(120);hh.push(Math.round(COP.heat))}DMG.wrecked=0;for(let k=0;k<120*8&&GAME.state;k++)RACER.worldStep(1/120);hh.push(Math.round(COP.heat));o.hh=hh;
     o.wanted={dist:Math.round(Math.hypot(C.x-p4.x,C.z-p4.z)),road:roadDir(),heat:COP.heat>0,state:GAME.state};
     return o});
   console.log(JSON.stringify(r));
