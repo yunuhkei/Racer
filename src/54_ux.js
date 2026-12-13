@@ -354,7 +354,25 @@ function arrowsSet(on) {
     localStorage.setItem('racer.arrows', on ? '1' : '0');
   } catch (e) {}
 }
+/* (batch 140+1) THE SECOND CONTROL SCHEME (a setting, CONTROLS page: STICK / HALVES). HALVES: hold the left half of the screen to steer left, the right half to
+   steer right; holding either half (or both: straight on) also means go; BRAKE and DRIFT stay on screen; a double tap anywhere is nitro. No GAS pedal, no stick. */
+function ctlSet(v) {
+  IN.ctl = v ? 1 : 0;
+  try {
+    localStorage.setItem('racer.ctl', IN.ctl ? '1' : '0');
+  } catch (e) {}
+  if (typeof uiLayout == 'function') uiLayout();
+  if (IN.ctl && typeof safeToast == 'function') safeToast('HOLD LEFT / RIGHT HALF TO STEER AND GO  ·  BOTH = STRAIGHT  ·  DOUBLE TAP = NITRO', 4);
+}
+function ctlLoad() {
+  let v = null;
+  try {
+    v = localStorage.getItem('racer.ctl');
+  } catch (e) {}
+  IN.ctl = v === '1' ? 1 : 0;
+}
 function arrowsLoad() {
+  ctlLoad();
   let v = null;
   try {
     v = localStorage.getItem('racer.arrows');

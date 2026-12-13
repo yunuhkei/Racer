@@ -30,7 +30,7 @@ The site is https://yunuhkei.github.io/Racer/ and redeploys on every push.
 
 **UI**
 - [x] **A. Menus.** (batch 140) On every result and offer card, OK/CONTINUE sits on the LEFT and is the gold button. After a WIN, RESTART must not be where OK was: the owner restarted a race they had won by accident. DRIVE ON closes the garage menu. The big map pauses the game when not online. The pause menu is grouped into sections with a page for each: game / controls / sound / graphics / saves / online.
-- [ ] **B. Second control scheme** (a setting).
+- [x] **B. Second control scheme** (batch 141) (a setting).
   - Hold anywhere on the screen to go.
   - On-screen BRAKE and DRIFT buttons.
   - Double tap for nitro.

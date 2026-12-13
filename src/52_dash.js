@@ -57,7 +57,7 @@ function dashLayout(add, w, h, u, m) {
     gy = h - m - gh,
     bx = gx - u * 0.24 - bw,
     by = h - m - bh;
-  add('gas', 'GAS', gx, gy, gw, gh, v => {}, '#e9e6dc', {pedal: 1});
+  add('gas', 'GAS', gx, gy, gw, gh, v => {}, '#e9e6dc', {pedal: 1, hide: IN.ctl == 1}); /* (HALVES controls: no gas pedal, holding the screen is the gas) */
   add(
     'brake',
     'BRAKE',
@@ -506,6 +506,7 @@ function dashDraw(c, W_, H_, u) {
     c.restore();
   } /* (bright while lane assist is steering) */
   for (const b of UI.btn) {
+    if (b.hide) continue;
     if (b.arrow) {
       if (IN.arrows) dashArrow(c, b, u);
     } else if (b.pedal) dashPedal(c, b, u);
@@ -591,6 +592,7 @@ function pauseLayout(W_, H_, u) {
           else if (id == 'units') unitsSet(!UNITS.imp);
           else if (id == 'lane') laneSet((IN.laneLv + 1) % 4);
           else if (id == 'arrows') arrowsSet(!IN.arrows);
+          else if (id == 'ctl') ctlSet(!IN.ctl);
           else IN.auto = !IN.auto;
         },
         {rocker: 1, lw: rw}
@@ -605,7 +607,7 @@ function pauseLayout(W_, H_, u) {
     rockers(['units', 'diff']);
     /* RESTART only in an event or a story mission (not a street race: that one starts rolling, next to a racer met on the road) */
     keys(EV.run ? (EV.run.ev.street ? ['quit', 'map', 'reset'] : ['quit', 'restart', 'map', 'reset']) : ['garage', 'map', 'reset'], bot - u * 0.62);
-  } else if (pg == 'controls') rockers(['assist', 'lane', 'arrows']);
+  } else if (pg == 'controls') rockers(['ctl', 'assist', 'lane', 'arrows']);
   else if (pg == 'sound') rockers(['sound', 'music']);
   else if (pg == 'saves') {
     L.note = 'Five save slots: each one a whole game of its own.';
@@ -782,6 +784,8 @@ function pauseDraw(c, W_, H_, u) {
                 ? SND.on
               : b.id == 'units'
                 ? UNITS.imp
+                : b.id == 'ctl'
+                  ? IN.ctl == 1
                 : b.id == 'lane'
                   ? IN.lane
                   : b.id == 'arrows'
@@ -825,6 +829,10 @@ function pauseDraw(c, W_, H_, u) {
                 ? UNITS.imp
                   ? 'MPH'
                   : 'KM/H'
+                : b.id == 'ctl'
+                  ? IN.ctl == 1
+                    ? 'HALVES'
+                    : 'STICK'
                 : b.id == 'lane'
                   ? 'LANE ' + LANE_LBL[IN.laneLv]
                   : b.id == 'arrows'

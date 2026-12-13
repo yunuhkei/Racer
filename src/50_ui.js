@@ -90,7 +90,7 @@ function uiInit() {
       return;
     }
     for (const b of UI.btn) {
-      if (b.arrow && !IN.arrows) continue;
+      if (b.hide || (b.arrow && (!IN.arrows || IN.ctl == 1))) continue;
       const hit = b.circle
         ? Math.hypot(x - b.cx, y - b.cy) <= b.circle
         : x >= b.x - 8 && x <= b.x + b.w + 8 && y >= b.y - 8 && y <= b.y + b.h + 8;
@@ -100,6 +100,16 @@ function uiInit() {
         b.act && b.act(1);
         return;
       }
+    }
+    if (IN.ctl == 1) {
+      /* (HALVES controls) a hold on either half: steer that way and go; a second tap within 0.3 s of a short tap is nitro */
+      const now = performance.now();
+      if (now - (UI.zTapEnd || -1e9) < 260) {
+        nitroTap();
+        UI.zTapEnd = -1e9;
+      }
+      UI.touches.set(id, {type: 'zone', side: x < UI.w / 2 ? -1 : 1, t0: now, lx: x, ly: y});
+      return;
     }
     if (x < UI.w * 0.55 && !IN.arrows) {
       const t = {type: 'stick', x0: x, y0: y, x: x, y: y, lx: x, ly: y};
@@ -132,6 +142,7 @@ function uiInit() {
   };
   const up = id => {
     const t = UI.touches.get(id);
+    if (t && t.type == 'zone') UI.zTapEnd = performance.now() - t.t0 < 200 ? performance.now() : -1e9;
     if (t && t.type == 'map') mapUp(id);
     if (t && t.type == 'btn') {
       t.b.on = 0;
@@ -340,6 +351,13 @@ function uiInputs(dt) {
     if (UI.bn.arL.on) st -= 1;
     if (UI.bn.arR.on) st += 1;
   }
+  let zone = 0;
+  if (IN.ctl == 1)
+    for (const t of UI.touches.values())
+      if (t.type == 'zone') {
+        st += t.side;
+        zone = 1;
+      }
   let tstick = UI.stickT;
   if (tstick) {
     const R2 = Math.max(46, UI.w * 0.075);
@@ -363,7 +381,7 @@ function uiInputs(dt) {
   else if (!UI.bn.drift.on) IN.hand = 0;
   if (brk) IN.brk = 1;
   else if (!UI.bn.brake.on) IN.brk = 0;
-  IN.thr = gas || UI.bn.gas.on ? 1 : 0;
+  IN.thr = gas || zone || (UI.bn.gas.on && !UI.bn.gas.hide) ? 1 : 0;
   /* LOOK AROUND: with the car stopped, a drag (the steering thumb or anywhere free on the right) turns the camera round the car and up and down; it stays where you leave it and
      swings back behind the car once you drive off */
   const parked = C.speed < 2.5 && !IN.thr,
