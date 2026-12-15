@@ -64,7 +64,11 @@ const ECON = {
     }
   },
   onWrecked() {
-    GAME.fine = 0;
+    /* (batch 159) owner: losing all your health in free roam has a price: towed to your nearest garage and repaired, the tow costs 4 % of your money
+       (at most 5,000). In an event the event is lost, which is its price */
+    const f = typeof EV != 'undefined' && EV.run ? 0 : Math.min(5000, Math.round(this.money * 0.04));
+    if (f > 0) this.add(-f, 1);
+    GAME.fine = f;
   },
   onRepair(cost) {},
   onUnlock(id) {}
@@ -326,8 +330,8 @@ function gameEnd(state, msg) {
   else ECON.onBusted();
 }
 function gameWrecked() {
-  /* wrecked with the police after you is not a getaway: you are put back on the road where you crashed, still wanted (gameRespawn) */
-  GAME.wanted = !EV.run && typeof COP != 'undefined' && COP.heat > 0;
+  /* (batch 159) owner: losing all your health takes you to a garage, police or not (it used to put you back on the road, still wanted) */
+  GAME.wanted = false;
   gameEnd(1, EV.run && (C.t - (C.hitByT ?? -9) < 2.5 || (CC.tdn && C.t - (CC.crashT ?? -99) < 12)) ? 'TAKEN DOWN' : 'WRECKED');
 } /* a racer put you out: say so */
 function gameBusted() {
@@ -366,26 +370,12 @@ function gameRespawnWanted() {
   C.flash = 1;
   safeToast('Back on the road  ·  still wanted', 3);
 }
-/* back to the nearest garage you own: repaired, no heat, no cops. (batch 142) Not in free roam: there a wreck puts you back on the road where it happened
-   (respawnOnRoad), repaired; only a wreck during an event (its own rules) or a BUST still goes to the garage */
+/* back to the nearest garage you own: repaired, no heat, no cops. (batch 159) owner: losing all your health (WRECKED) in free roam goes here again, with
+   a tow fee (ECON.onWrecked); ordinary crashes, RESET CAR and STUCK still put you back on the road where it happened (respawn). After a free-roam wreck a card
+   offers RESTART LAST EVENT */
 function gameRespawn() {
-  if (GAME.state == 1 && !EV.run) {
-    GAME.wanted = false;
-    respawn();
-    C.vx = Math.sin(C.yaw) * 6;
-    C.vz = -Math.cos(C.yaw) * 6;
-    C.speed = 6;
-    C.camYaw = C.yaw;
-    camStep(0, true);
-    IN.thr = IN.brk = IN.hand = IN.nitro = 0;
-    dmgReset();
-    C.shield = 2;
-    GAME.state = 0;
-    GAME.lock = 0;
-    C.flash = 1;
-    safeToast('Back on the road', 2.5);
-    return;
-  }
+  const towed = GAME.state == 1 && !EV.run,
+    fee = GAME.fine || 0;
   GAME.wanted = false;
   const s = safeNear(C.x, C.z, true) || SAFE.pads[0];
   if (s) {
@@ -407,6 +397,7 @@ function gameRespawn() {
   SAFE.visit = s ? s.id : null;
   if (s) SAFE.last = s.id;
   safeToast('Back at ' + (s ? s.name : 'the garage'), 3);
+  if (towed && typeof evTowCard == 'function') evTowCard(s, fee);
 }
 /* inputs are taken away while the end screen runs */
 function gameLockInputs() {
@@ -508,10 +499,10 @@ function safeHud(c, W_, H_, u) {
       'center',
       GAME.state == 2 ? 'rgba(90,150,255,.7)' : 'rgba(255,80,40,.7)'
     );
-    if (GAME.state == 2 && GAME.fine > 0) {
+    if (GAME.fine > 0) {
       c.font = '800 ' + Math.round(u * 0.32) + 'px ' + UIF;
       c.fillStyle = '#ffb0a0';
-      c.fillText('FINE  -' + evMoney(GAME.fine), W_ * 0.5, H_ * 0.5 + u * 0.6);
+      c.fillText((GAME.state == 2 ? 'FINE  -' : 'TOW TO THE GARAGE  -') + evMoney(GAME.fine), W_ * 0.5, H_ * 0.5 + u * 1.05);
     }
     c.font = '700 ' + Math.round(u * 0.3) + 'px ' + UIF;
     c.fillStyle = 'rgba(255,255,255,.85)';

@@ -644,6 +644,7 @@ const evMedal = (ev, t) => {
 };
 /* ---- start, run, finish ---- */
 function evStart(ev) {
+  if (!ev.street) EV.last = ev; /* (batch 159) for RESTART LAST EVENT after a wreck */
   if (typeof railReset == 'function') railReset();
   IN.nitro = 0;
   C.boostK = 0;
@@ -888,6 +889,29 @@ function evRestart() {
   GAME.state = 0;
   evStart(r.ev);
   safeToast('RESTART', 1.4);
+}
+/* (batch 159) owner: after losing all your health in free roam you are towed to a garage; this card says so and offers the last event you started again
+   (a story job that is still the story's current one starts as the story's job, so a win moves the story on) */
+function evTowCard(s, fee) {
+  const last = EV.last,
+    btns = [{label: 'OK', col: '#ff7a1a', act: () => (EV.card = null)}];
+  if (last)
+    btns.push({
+      label: 'RESTART LAST EVENT',
+      col: '#8a94a6',
+      act: () => {
+        EV.card = null;
+        const st = typeof storyStep == 'function' && STORY.on ? storyStep() : null;
+        if (last.story && st && st.k == 'ev' && typeof storyStartEv == 'function') storyStartEv(st, true);
+        else evStart(last);
+      }
+    });
+  EV.card = {
+    title: 'WRECKED',
+    sub: 'Towed to ' + (s ? s.name : 'the garage') + ' and repaired',
+    lines: [[fee > 0 ? 'TOW  -' + evMoney(fee) : 'TOW  FREE', '#ffb0a0']].concat(last ? [['Last event: ' + last.name, '#fff']] : []),
+    btns
+  };
 }
 function evTick(dt) {
   EV.t += dt;
