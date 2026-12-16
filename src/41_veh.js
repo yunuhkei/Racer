@@ -96,12 +96,12 @@ function vehSpecType(t) {
   if (t.vp) return t.vp;
   const fig = vehFigOf(t),
     H = vehHandOf(fig),
-    P = vehSpec(fig, H);
+    P = vehSpec(fig, H, {fo: t.hl * 0.6, ro: t.hl * 0.58, hw: t.hw * 0.76}) /* (batch 162) its own wheel positions, from its size */;
   P.H = H;
   return (t.vp = P);
 }
 /* the car's physical figures from its real ones (mass, wheelbase, drive layout, height) and its handling (grip, aero) */
-function vehSpec(def, H) {
+function vehSpec(def, H, dims) {
   const r = def.real || {},
     S = def.spec || {},
     d = r.drive || 'FR',
@@ -112,10 +112,13 @@ function vehSpec(def, H) {
     d0 = GRAV / (w0 * w0); /* spring rate: a supercar ~1.85 Hz, an SUV ~1.35 Hz; d0 = how far the springs sit compressed at rest */
   const h = clamp((S.H || 1.3) * 0.36, 0.36, 0.8),
     zeta = 0.34;
-  const fo = CD.fo,
-    ro = CD.ro,
-    hw = CD.hw;
+  const fo = dims ? dims.fo : CD.fo,
+    ro = dims ? dims.ro : CD.ro,
+    hw = dims ? dims.hw : CD.hw;
   const P = {
+    fo: dims && fo,
+    ro: dims && ro,
+    hw: dims && hw /* (none for your car: it reads CD, which follows the car you drive) */,
     m: r.kg || 1500,
     L,
     wf,
@@ -156,9 +159,9 @@ const VLX = [-1, 1, -1, 1];
    g[4] = the ground under the wheels (front left, front right, rear left, rear right); aLon, aLat = the car's acceleration along and across (for the
    weight they throw onto the springs); dfB = the part of the aero load the body carries. */
 function vehSusp(V, P, g, dt, aLon, aLat, spd, dfB) {
-  const fo = CD.fo,
-    ro = CD.ro,
-    hw = CD.hw,
+  const fo = P.fo || CD.fo,
+    ro = P.ro || CD.ro,
+    hw = P.hw || CD.hw,
     vm = 0.25 * spd + 2;
   /* the tyre and the wheel's own weight soften a sharp step (a kerb, a seam): the dampers see the ground's rise through a 15 ms filter */
   const kg = 1 - Math.exp(-dt / 0.015);
@@ -483,4 +486,124 @@ function vehPlayerPlanar(dt, f, s, w, mu, camber) {
   NP.f = f;
   NP.s = s;
   NP.w = w;
+}
+/* ---- (batch 162) THE OTHER DRIVERS' CARS: racers and police cars drive on the same tyres, springs, traction control and stability control as yours, each with its own
+   car's figures (weight, layout, wheelbase, height). The driver (racerStep, copFree) works out the turn rate it wants (wt) and how hard it presses the gas or the
+   brakes (aCmd, m/s2, + gas, - brakes), as you do with the stick and the pedals; the tyres decide what the car really does: asked for more than they grip, it runs
+   wide, slides or stops later than it meant to. c.nv holds its springs and slide (s: sideways speed, w: turn rate). ---- */
+function vehAIV(c) {
+  return c.nv || (c.nv = {y: 0, vy: 0, pi: 0, pv: 0, ro: 0, rv: 0, gp: [0, 0, 0, 0], gd: [0, 0, 0, 0], F: [0, 0, 0, 0], x: [0, 0, 0, 0], xd: [0, 0, 0, 0], nc: 4, uF: 0, uR: 0, s: 0, w: 0, ax: 0, ay: 0});
+}
+const _vg0 = [0, 0, 0, 0],
+  VA = {f: 0, s: 0, w: 0};
+/* mu: the car's grip (g); aero: its extra grip per (m/s)^2. Out: VA.f (speed along the nose), VA.s, VA.w; c.nv.pi, c.nv.ro: the body's pitch and roll on its springs */
+function vehAIStep(c, dt, wt, aCmd, mu, aero) {
+  const P = vehSpecType(TTYPES[c.type]),
+    V = vehAIV(c),
+    L = P.L,
+    n = 2,
+    h = dt / n;
+  let f = c.v,
+    s = V.s,
+    w = V.w;
+  if (!V.F[0] && !V.F[2]) {
+    V.F[0] = V.F[1] = P.zf;
+    V.F[2] = V.F[3] = P.zr;
+  }
+  const f0 = f,
+    dfa = (aero / Math.max(0.2, mu)) * (f * f + s * s),
+    aD = aCmd > 0 ? aCmd : 0,
+    aB = aCmd < 0 ? -aCmd : 0;
+  let esc = 0;
+  for (let it = 0; it < n; it++) {
+    const v = Math.hypot(f, s),
+      vv = Math.max(Math.abs(f), 3) * (f < 0 ? -1 : 1);
+    let del = Math.atan((L * wt) / vv) + ((0.85 * (wt - w) * L) / Math.max(v, 4)) * (f < 0 ? -1 : 1);
+    const dm = lerp(0.62, 0.16, sstep(4, 55, v));
+    del = del > dm ? dm : del < -dm ? -dm : del;
+    const e = w - wt,
+      tol = 0.04 + 0.08 * Math.abs(wt),
+      ex = e * w > 0 || Math.abs(wt) < 0.05 ? Math.max(0, Math.abs(e) - tol) : 0;
+    esc = Math.min(1, ex * 2) * sstep(5, 12, v);
+    vehTyres(V, P, f, s, w, del, aD * (1 - 0.6 * esc), aB, mu, dfa * 0.1875);
+    const kd = sstep(3, 9, v);
+    let fN = f + (VT.fx - 3 * esc * (f > 0 ? 1 : -1)) * h,
+      sN = s + VT.fy * h,
+      wN = w + (VT.mz - Math.sign(e) * ex * 22 * sstep(5, 12, v)) * h;
+    if (kd < 1) {
+      const wK = (f * Math.tan(del)) / L,
+        mx = (VT.cF + VT.cR) * h,
+        sK = clamp(wK * P.b, s - mx, s + mx);
+      wN = lerp(wK, wN, kd);
+      sN = lerp(sK, sN, kd);
+    }
+    /* (no reversing on the tyres: the drivers' own reverse handles that) */
+    if (fN < 0 && f >= 0 && aD <= 0) fN = 0;
+    f = fN;
+    s = sN;
+    w = wN;
+  }
+  /* the body on its springs, thrown about by what the tyres just did */
+  V.ax += ((f - f0) / dt - V.ax) * Math.min(1, dt * 6);
+  V.ay += (w * f - V.ay) * Math.min(1, dt * 12);
+  vehSusp(V, P, _vg0, dt, clamp(V.ax, -40, 30), clamp(V.ay, -60, 60), Math.abs(f), dfa * 0.25);
+  V.y = clamp(V.y, -0.3, 0.3);
+  V.pi = clamp(V.pi, -0.12, 0.12);
+  V.ro = clamp(V.ro, -0.14, 0.14);
+  V.s = s;
+  V.w = w;
+  V.esc = esc;
+  VA.f = f;
+  VA.s = s;
+  VA.w = w;
+}
+/* back to the world: its velocity is along its nose plus the slide across it (a car on the limit travels a little outside where it points) */
+function vehAIMove(c, dt) {
+  const V = c.nv,
+    sy = Math.sin(c.yaw),
+    cy = Math.cos(c.yaw);
+  c.vx = sy * c.v + cy * V.s;
+  c.vz = -cy * c.v + sy * V.s;
+  c.x += c.vx * dt;
+  c.z += c.vz * dt;
+}
+/* the body's pitch and roll on its springs, drawn on top of the ground's (c.nvP, c.nvR: added where the car is drawn) */
+function vehAIBody(c) {
+  const V = c.nv,
+    on = V && VEH.on && c.state == 3 && !c.air && !(c.spinT > 0);
+  c.nvP = on ? V.pi : 0;
+  c.nvR = on ? V.ro : 0; /* (+ nose up, + right side up: as yours) */
+}
+/* a car leaving the tyre model (a spin, a jump, reversing, a reset): nothing carried over */
+function vehAIReset(c) {
+  const V = c.nv;
+  if (!V) return;
+  V.s = V.w = V.pv = V.rv = V.vy = V.ax = V.ay = 0;
+}
+/* (batch 162) a traffic car near you (within 80 m): its body rides its springs too (it dips when it brakes, squats when it pulls away, leans in a bend), from
+   the speed and turn its lane gives it; further away it keeps the plain look (cheaper) */
+function vehTrafficBody(c, dt, v, om) {
+  if (!VEH.on || (c.x - C.x) * (c.x - C.x) + (c.z - C.z) * (c.z - C.z) > 6400) {
+    if (c.nv) {
+      c.nv = null;
+      c.nvP = c.nvR = 0;
+    }
+    return 0;
+  }
+  const P = vehSpecType(TTYPES[c.type]),
+    nw = !c.nv,
+    V = vehAIV(c);
+  if (nw) {
+    V.F[0] = V.F[1] = P.zf;
+    V.F[2] = V.F[3] = P.zr;
+    V.lv = v;
+  }
+  V.ax += ((v - V.lv) / dt - V.ax) * Math.min(1, dt * 6);
+  V.lv = v;
+  V.ay += (om * v - V.ay) * Math.min(1, dt * 12);
+  vehSusp(V, P, _vg0, dt, clamp(V.ax, -40, 30), clamp(V.ay, -60, 60), v, 0);
+  V.y = clamp(V.y, -0.3, 0.3);
+  c.nvP = V.pi = clamp(V.pi, -0.12, 0.12);
+  c.nvR = V.ro = clamp(V.ro, -0.14, 0.14);
+  return 1;
 }

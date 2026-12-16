@@ -1023,8 +1023,9 @@ function trPrep() {
     I[o + 1] = lerp(c.py, c.y, a);
     I[o + 2] = lerp(c.pz, c.z, a);
     I[o + 3] = c.pyaw + angd(c.yaw, c.pyaw) * a;
-    I[o + 4] = c.pitch;
-    I[o + 5] = c.roll;
+    const nb = c.state == 0 || c.state == 3;
+    I[o + 4] = c.pitch + (nb ? c.nvP || 0 : 0);
+    I[o + 5] = c.roll + (nb ? c.nvR || 0 : 0); /* (batch 162) + the body on its springs (REAL PHYS) */
     I[o + 6] = c.col;
     I[o + 7] =
       (c.brake ? 1 : 0) +

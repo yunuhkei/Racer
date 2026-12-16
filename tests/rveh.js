@@ -65,6 +65,35 @@ const L=require('./rlib.js');
   ck(r.top>=r.topOff*.97&&r.top<=r.topOff*1.03,'top speed '+r.top+' m/s (switch off '+r.topOff+')');
   ck(r.cars.tallRoll>r.cars.lowRoll,'the tallest car ('+r.cars.tall+') leans more than the lowest ('+r.cars.low+'): '+r.cars.tallRoll+' / '+r.cars.lowRoll+' deg');
   ck(r.types.bad==0&&r.types.bus.m>r.types.sedan.m*5&&r.types.bus.vmax<r.types.sedan.vmax&&r.types.bus.fs>r.types.sedan.fs&&r.types.icpt>r.types.sedan.vmax&&r.types.racerReal==r.types.racers,'all '+r.types.n+' traffic, police and racer types have their own figures (a bus '+r.types.bus.m+' kg, top '+r.types.bus.vmax+' against a sedan '+r.types.sedan.m+' kg, '+r.types.sedan.vmax+'; softer springs; the '+r.types.racers+' racer cars use their roster figures)');
-  console.log(fails?fails+' FAILED':'all passed');
   await T.close();
+  /* (batch 162) the other drivers on the same physics: racers, police and the traffic near you */
+  const T2=await L.launch({file:process.env.RFILE||L.DEFAULT_FILE,q:'go=1&scale=.3&fixed=1&np=1',w:300,h:200,mobile:false,traffic:true});
+  await T2.page.waitForFunction(()=>window.RACER&&window.RACER.BOOT.genMs,null,{timeout:120000});
+  const a=await T2.ev(()=>{const {C,UI,IN}=RACER;UI.paused=true;IN.assist=true;COP.on=false;for(let i=0;i<60;i++)RACER.worldStep(1/120);const o={};
+    /* a race: the racers drive it on the tyres */
+    const ev=EV.list.find(e=>e.id=='x_desert');EV.card=null;evStart(ev);let bad=0,slide=0,body=0,s0=null;const Rt=ev.R;
+    for(let s=0;s<120*24&&EV.run;s++){C.shield=1;C.vx=C.vz=0;IN.thr=0;if(s%60==0)for(const c of TR.cars)if(c.alive&&c.kind==0&&EV.run.racers.some(q=>Math.hypot(c.x-q.x,c.z-q.z)<80))trKill(c,0);RACER.worldStep(1/120);
+      if(EV.run.t>0){if(!s0)s0=EV.run.racers.map(c=>c.race.s);for(const c of EV.run.racers){const V=c.nv;if(!V)continue;if(![V.s,V.w,V.pi,V.ro,c.x,c.z,c.v].every(Number.isFinite))bad++;else{slide=Math.max(slide,Math.abs(V.s));body=Math.max(body,Math.abs(V.ro),Math.abs(V.pi))}}}}
+    o.race={bad:bad+(EV.run?EV.run.racers.filter(c=>!c.nv).length:9),slide:+slide.toFixed(2),bodyDeg:+(body*57.3).toFixed(1),prog:EV.run?EV.run.racers.map((c,i)=>Math.round(c.race.s-s0[i])):[],upg:EV.run?EV.run.racers.map(c=>c.race.skill.upg):[]};
+    if(EV.run)evQuit&&evQuit();EV.run=null;
+    /* each racer's upgrades: the story bosses maxed out, a nitro level gives a bigger tank and push, the pace is kept */
+    const pc=RACER_POOL.find(p=>p.id=='k3')||RACER_POOL[0],b=racerSkillFor(pc,.9,1,RACER_UPG.RAY),z=racerSkillFor(pc,.9,1,[0,0,0,0]),m=racerSkillFor(pc,.9,1,[3,0,0,0]);
+    o.upg={ray:RACER_UPG.RAY.join(''),house:RACER_UPG['THE HOUSE'].join(''),nz:[+b.nz.toFixed(3),+z.nz.toFixed(3)],nzD:+b.nzD.toFixed(2),sameV:+(b.vmax/z.vmax).toFixed(3),engV:+(m.vmax/z.vmax).toFixed(3),engG:+(m.a0/z.a0).toFixed(3),seed:JSON.stringify(racerUpgSeed('k1',.95))==JSON.stringify(racerUpgSeed('k1',.95))};
+    /* a police car on the tyres: it drives off after you, turns and keeps its body on its springs */
+    const sh=ROADS.find(q=>q.id=='sh'),i0=Math.round(.5*sh.n),a0=Math.atan2(sh.X[i0+1]-sh.X[i0],-(sh.Z[i0+1]-sh.Z[i0]));RACER.carPlace(sh.X[i0],sh.Z[i0],a0,sh.Y[i0]+.5);
+    COP.on=true;copSetDiff('forgiving');for(let i=0;i<120;i++)RACER.worldStep(1/120);heatAdd(400);let cb=0,cv=0,cn=0,cs=0;
+    for(let s=0;s<120*20;s++){C.shield=1;RACER.worldStep(1/120);for(const c of TR.cars)if(c.alive&&c.kind==1&&c.state==3){cn=Math.max(cn,1);if(!c.nv)continue;if(![c.nv.s,c.nv.w,c.x,c.v].every(Number.isFinite))cb++;else{cv=Math.max(cv,c.v);cs=Math.max(cs,Math.abs(c.nv.s))}}}
+    o.cop={cn:cn&&TR.cars.some(c=>c.alive&&c.kind==1&&c.state==3&&c.nv)?1:cn,cb,v:+cv.toFixed(1),slide:+cs.toFixed(2)};COP.on=false;
+    /* the traffic near you leans and dips; far away it does not */
+    let nr=0,far=0,near=0;for(let s=0;s<120*10;s++){RACER.worldStep(1/120);for(const c of TR.cars){if(!c.alive||c.state!=0)continue;const d=Math.hypot(c.x-C.x,c.z-C.z);if(d<75){near++;nr=Math.max(nr,Math.abs(c.nvR||0),Math.abs(c.nvP||0))}else if(d>90&&(c.nvR||c.nvP))far++}}
+    o.traffic={near,bodyDeg:+(nr*57.3).toFixed(2),far};return o});
+  console.log('     '+JSON.stringify(a));
+  ck(a.race.bad==0&&a.race.prog.length==4&&a.race.prog.every(x=>x>250),'racers drive on the tyres: 4 racers, '+a.race.prog.join('/')+' m in 20 s, no bad numbers');
+  ck(a.race.slide>.3&&a.race.bodyDeg>.3,'a racer slides on its tyres (up to '+a.race.slide+' m/s sideways) and its body moves on its springs (up to '+a.race.bodyDeg+' deg)');
+  ck(a.upg.ray=='3333'&&a.upg.house=='3333'&&a.upg.nz[0]>a.upg.nz[1]&&a.upg.nzD<1&&Math.abs(a.upg.sameV-1)<.001&&a.upg.engV>1.04&&a.upg.engG<1&&a.upg.seed,'racers have their own upgrades: bosses maxed, nitro '+a.upg.nz.join(' vs ')+', all-equal levels keep the pace ('+a.upg.sameV+'), engine-heavy: +'+((a.upg.engV-1)*100).toFixed(1)+' % top, '+((a.upg.engG-1)*100).toFixed(1)+' % grip; free-roam racers the same each time ('+a.race.upg.map(u=>u.join('')).join(' ')+')');
+  ck(a.cop.cn>0&&a.cop.cb==0&&a.cop.v>15,'police cars drive on the tyres (top '+a.cop.v+' m/s, slide up to '+a.cop.slide+' m/s, no bad numbers)');
+  ck(a.traffic.near>0&&a.traffic.bodyDeg>.05&&a.traffic.far==0,'traffic near you rides its springs (up to '+a.traffic.bodyDeg+' deg), none further than 80 m');
+  if(T2.errs&&T2.errs.length)ck(false,'page errors: '+T2.errs.slice(0,3).join(' | '));
+  console.log(fails?fails+' FAILED':'all passed');
+  await T2.close();
 })();

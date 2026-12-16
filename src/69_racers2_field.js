@@ -40,7 +40,60 @@ function racerStorySk(s) {
     ((typeof window != 'undefined' && window.__storySkTest) || 1)
   );
 } /* __storySkTest: the story FLOW test (tests/rstory.js) turns the rivals down so its slow bot can get through; how hard the races really are is measured by tests/rstorydiff.js */
-function racerSkillFor(pc, sk, nitro) {
+/* (batch 162) EACH RACER'S UPGRADES (REAL PHYS): engine, tyres, brakes and nitro, 0 to 3 like yours, doing to its car what they do to yours. Story rivals have
+   their own (engine, tyres, brakes, nitro); the bosses are maxed out. Its overall pace stays where the balance was set: the levels move it about (an engine
+   above its own average buys top speed and pull, tyres below it cost grip). The nitro levels are real: a bigger tank and a stronger push, as yours. */
+const RACER_UPG = {
+  TY: [1, 0, 1, 0],
+  DUKE: [0, 1, 1, 0],
+  SKIP: [1, 1, 0, 0],
+  JULES: [2, 3, 2, 1],
+  DEACON: [3, 3, 3, 3],
+  LOOSE: [3, 0, 1, 1],
+  KAHUNA: [1, 2, 1, 0],
+  MOTO: [3, 1, 0, 2],
+  BIRDIE: [1, 3, 2, 0],
+  LEFTY: [2, 1, 2, 1],
+  RAY: [3, 3, 3, 3],
+  PIKE: [2, 2, 1, 1],
+  HOLLIS: [1, 2, 2, 1],
+  JUNE: [2, 3, 1, 0],
+  CRANE: [3, 3, 3, 3],
+  ABEL: [3, 2, 2, 2],
+  MARA: [3, 1, 1, 2],
+  SILAS: [2, 2, 2, 1],
+  SAINT: [3, 3, 3, 3],
+  ACE: [3, 2, 2, 2],
+  KING: [2, 3, 2, 1],
+  QUEEN: [2, 2, 3, 1],
+  'THE HOUSE': [3, 3, 3, 3]
+};
+/* a racer without a name: its levels from its car and its place in the field (the same every time) */
+function racerUpgSeed(id, sk) {
+  let h = Math.round(sk * 1000) * 2654435761;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 2246822519) >>> 0;
+  return [h & 3, (h >>> 2) & 3, (h >>> 4) & 3, (h >>> 6) & 3];
+}
+function racerUpg(S, U) {
+  S.upg = U;
+  if (!VEH.on || !U) return S;
+  const e = U[0],
+    t = U[1],
+    b = U[2],
+    n = U[3],
+    m = (e + t + b) / 3,
+    ft = (1 + 0.04 * t) / (1 + 0.04 * m);
+  S.vmax *= (1 + 0.04 * e) / (1 + 0.04 * m);
+  S.acc *= (1 + 0.07 * e) / (1 + 0.07 * m);
+  S.a0 *= ft;
+  S.a1 *= ft;
+  S.grip *= ft;
+  S.brk *= (1 + 0.09 * b) / (1 + 0.09 * m);
+  S.nz = 1 + 0.26 * (1 + 0.12 * n) /* its boost: +26 % top speed stock, as yours, more with nitro levels */;
+  S.nzD = 1 / (1 + 0.25 * n); /* and its tank lasts longer */
+  return S;
+}
+function racerSkillFor(pc, sk, nitro, U) {
   const r = pc.def.real,
     vm = 1 + (r.top / 308 - 1) * 0.75,
     gr = Math.pow(r.lat / 1.05, 0.9),
@@ -51,7 +104,7 @@ function racerSkillFor(pc, sk, nitro) {
       [0.8, 1.05, 1.12][typeof DIFF != 'undefined' ? DIFF.lv : 1] ||
       1.05; /* (batch 124: was 0.7 / 0.97 / 1.04) */ /* Easy racers take a bend ~16 % slower than you can, Normal ~1.5 %, Hard 2 % past your limit */
   /* (batch 123) owner: racers drive like you, flat out into the bends: RACER_RISK more grip than a careful driver uses (~10 % more corner speed), 5 % more top speed, 12 % more pull */
-  return {
+  return racerUpg({
     grip: 15 * gr * sk,
     a0: 22 * gr * sk * gk * RACER_RISK,
     a1: 0.0042 * ak * sk * gk * RACER_RISK,
@@ -63,7 +116,7 @@ function racerSkillFor(pc, sk, nitro) {
     col: pc.col,
     car: pc.id,
     nitro: nitro ? 1 : 0
-  };
+  }, U || racerUpgSeed(pc.id, sk));
 }
 const racerMyTop = () => {
   const d = CAR_ROSTER[CARSEL.cur];
@@ -136,7 +189,8 @@ function racerGrid(Rt, n, aggr) {
           ? racerSkillFor(
               pc,
               Math.min(1.04, racerStorySk(lu.sk) * (typeof DIFF != 'undefined' ? DIFF.story[DIFF.lv] : 1)),
-              lu.nitro != null ? lu.nitro : 1
+              lu.nitro != null ? lu.nitro : 1,
+              RACER_UPG[lu.name]
             )
           : racerSkill(k, n, aggr),
         lu && lu.aggr != null ? lu.aggr : aggr ? 2 : 1
@@ -198,6 +252,7 @@ function racerRecover(c, dt) {
     c.tdPaid = 0;
     c.kickE = 0;
     c.state = 3;
+    vehAIReset(c);
     c.kind = 2;
     c.dmg = Math.min(c.dmg || 0, 0.45);
     c.rev = 0;
@@ -394,6 +449,7 @@ function racerStreetStart(c, Rp, Rr, name, prize) {
     ev.cps.push({x, y, z, nx: -dz / l, nz: dx / l, S: Rp.S[j]});
   }
   c.state = 3;
+  vehAIReset(c);
   c.kind = 2;
   c.L = null;
   c.sr = 0;

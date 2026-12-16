@@ -190,6 +190,8 @@ function trPlace(e, u, type, col, v, seed) {
   c.vz = -Math.cos(c.yaw) * v;
   c.om = 0;
   c.pitch = c.roll = 0;
+  c.nvP = c.nvR = 0;
+  c.nv = null; /* (batch 162) no springs or slide carried over from the car this slot held before */
   c.acc = 0;
   c.v0f = (0.86 + trHash(seed, 7) * 0.22) * (T.v0 || 1);
   c.A = (1.9 + trHash(seed, 11) * 0.9) * (T.m > 5000 ? 0.6 : 1);

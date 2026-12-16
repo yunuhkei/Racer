@@ -55,6 +55,7 @@ function racerSpawn(Rt, S, lat, k, skill, aggr) {
   c.v = 0;
   c.vx = c.vz = c.om = 0;
   c.state = 3;
+  vehAIReset(c);
   c.kind = 2;
   c.cm = 0;
   c.siren = 0;
@@ -100,6 +101,7 @@ function aiDrive(c, dt) {
   if (d0) c.pyaw += d0;
   if (Math.hypot(c.x - x0, c.z - z0) > 15) {
     c.dA = 0;
+    vehAIReset(c);
     return;
   } /* put back on the route: a fresh start */
   if (!c.alive || c.state !== 3 || c.spinT > 0 || c.air || c.rev > 0) {
@@ -112,8 +114,9 @@ function aiDrive(c, dt) {
     r = (v * Math.abs(c.om || 0)) / Math.max(1, A),
     sty = c.kind == 2 ? 0.75 + 0.55 * (((c.seed | 0) % 5) / 4) : 0.85;
   /* (batch 123) racers slide like you do: from 40 % of the grip, up to ~30 degrees (cops as before, up to ~15) */
-  const tA =
-    c.kind == 2
+  const tA = VEH.on
+    ? 0 /* (batch 162) REAL PHYS: the slide is the tyres' own (c.nv.s), not drawn on */
+    : c.kind == 2
       ? v > 12 && r > 0.4
         ? Math.sign(c.om) * Math.min(0.52, (r - 0.4) * 1.6 * sty)
         : 0
@@ -399,7 +402,7 @@ function racerStep(c, dt) {
           left = Rt.len - R.s,
           straight = cornerV > v + 12;
         if (R.nzT > 0) {
-          R.nos -= dt * 0.3;
+          R.nos -= dt * 0.3 * (sk.nzD || 1);
           R.burnT = (R.burnT || 0) - dt;
           R.burnFor = (R.burnFor || 0) + dt;
           if (
@@ -465,8 +468,8 @@ function racerStep(c, dt) {
     }
     const vLim =
       (sk.vtop || sk.vmax) *
-      (R.nzT > 0 ? RACER_NZ : 1); /* the car's real top speed, +26 % while its nitro burns: exactly what your boost gives you */
-    let vt = sk.vmax * (R.nzT > 0 ? RACER_NZ : 1);
+      (R.nzT > 0 ? (sk.nz || RACER_NZ) : 1); /* the car's real top speed, +26 % while its nitro burns: exactly what your boost gives you */
+    let vt = sk.vmax * (R.nzT > 0 ? (sk.nz || RACER_NZ) : 1);
     for (const L of [Math.max(40, v * 1.4), Math.max(80, v * 2.6)]) {
       const A = _ra(Rt, bi, R.s + 10),
         B = _ra(Rt, bi, R.s + 10 + L / 2),
@@ -526,7 +529,7 @@ function racerStep(c, dt) {
       if (dl0 > 0 && gap > -25) {
         const near = gap <= 20,
           k = story ? (dl0 == 2 ? (near ? 1 : 1.02) : near ? 0.97 : 0.98) : dl0 == 2 ? (near ? 1.02 : 1.05) : near ? 1 : 1;
-        cap = Math.max(cap, C.speed * k * (R.nzT > 0 ? RACER_NZ : 1)); /* its nitro lifts this pace too: a burn beside you is +26 % on top, like yours (it used to give nothing here) */
+        cap = Math.max(cap, C.speed * k * (R.nzT > 0 ? (sk.nz || RACER_NZ) : 1)); /* its nitro lifts this pace too: a burn beside you is +26 % on top, like yours (it used to give nothing here) */
       }
       /* (batch 146) DEFENDING THE LEAD as hard as it chases: ahead of you (25 m up to 150 m on Normal, 250 m on Hard) it keeps its chase pace instead of driving its own
          and letting you by: the same higher top speed, and it goes as fast as you are going (Normal 2 % under your speed, so a quicker car still gets by on a straight;
@@ -535,7 +538,7 @@ function racerStep(c, dt) {
         /* (a story race is balanced by your car and its upgrades: on Normal it keeps that balance (stock you mostly lose, upgraded you win, tests/rstorydiff.js); on Hard it defends
            gently: no higher top speed, within 100 m 6 % under your pace) */
         const k = storyEv ? 0.94 : dl0 == 2 ? 1 : 0.98;
-        cap = Math.max(vLim * sf * (storyEv ? 1 : [1, 1.08, 1.18][dl0]), C.speed * k * (R.nzT > 0 ? RACER_NZ : 1));
+        cap = Math.max(vLim * sf * (storyEv ? 1 : [1, 1.08, 1.18][dl0]), C.speed * k * (R.nzT > 0 ? (sk.nz || RACER_NZ) : 1));
       }
       /* the cap moves smoothly: up quickly, down slowly */
       {
@@ -943,6 +946,7 @@ function racerStep(c, dt) {
     }
     if (c.rev > 0) {
       c.rev -= dt;
+      vehAIReset(c);
       c.yaw += c.revS * 1.1 * dt;
       c.v = 0;
       c.x -= sy * 4 * dt;
@@ -986,15 +990,20 @@ function racerStep(c, dt) {
     const err = angd(Math.atan2(tx - c.x, -(tz - c.z)), c.yaw),
       maxYr = Math.min(2.4, (racerA(sk, v) * 1.2) / Math.max(v, 4)),
       yr = c.spinT > 0 || c.air ? 0 : Math.max(-maxYr, Math.min(maxYr, err * 3)) * (c.loose > 0 ? Math.max(0.2, 1 - c.loose * 0.9) : 1);
-    c.om = yr;
-    c.yaw += yr * dt;
+    /* (batch 162) REAL PHYS: the racer drives its car on the same tyres and springs as yours: it asks for this turn rate and the gas or brakes below, the tyres do the rest */
+    c._np = VEH.on && !(c.spinT > 0) && !c.air && !sEnd ? 1 : 0;
+    if (!c._np) {
+      vehAIReset(c);
+      c.om = yr;
+      c.yaw += yr * dt;
+    }
     {
       const ea = Math.abs(angd(Math.atan2(tx - c.x, -(tz - c.z)), c.yaw));
       if (ea > 0.75 && !(c.spinT > 0)) vt = Math.min(vt, v * 0.98);
     } /* still turning in (pointing well away from where it is going): it does not put the power down yet */
     R.cv = cornerV;
     R.vt = vt;
-    const vCapA = Math.max(sk.vmax * (R.nzT > 0 ? RACER_NZ : 1), (R.capV || 0) * 0.97),
+    const vCapA = Math.max(sk.vmax * (R.nzT > 0 ? (sk.nz || RACER_NZ) : 1), (R.capV || 0) * 0.97),
       accNow =
         sk.acc *
         (1 - 0.8 * Math.pow(Math.min(1, v / vCapA), 1.6)) *
@@ -1005,7 +1014,13 @@ function racerStep(c, dt) {
           ? [1, 1.15, 1.3][typeof DIFF != 'undefined' ? DIFF.lv : 1]
           : 1) /* (batch 146) the same pull away when it defends a lead as when it chases */,
       a = vt < v ? Math.max(-(sk.brk || 11), (vt - v) * 5) : Math.min(accNow, (vt - v) * 1.6);
-    /* it brakes as hard as its plan counts on */ if (!(c.spinT > 0) && !sEnd && !c.air)
+    if (c._np) {
+      vehAIStep(c, dt, yr, a, (sk.a0 != null ? sk.a0 : sk.grip) * 1.06 / GRAV, (sk.a1 || 0) * 1.06);
+      c.v = Math.max(0, Math.min(Math.max(vLim * (1 + 0.06 * (c.slip || 0)), R.capV || 0, v - 7 * dt), VA.f));
+      c.om = VA.w;
+      c.yaw += VA.w * dt;
+    } else if (!(c.spinT > 0) && !sEnd && !c.air)
+      /* it brakes as hard as its plan counts on */
       c.v = Math.max(
         0,
         Math.min(Math.max(vLim * (1 + 0.06 * (c.slip || 0)), R.capV || 0, v - 7 * dt), v + a * dt)
@@ -1017,10 +1032,13 @@ function racerStep(c, dt) {
   const mvy = c.spinT > 0 && c.sdir != null ? c.sdir : c.yaw,
     sy = Math.sin(mvy),
     cy = Math.cos(mvy);
-  c.vx = sy * c.v;
-  c.vz = -cy * c.v;
-  c.x += c.vx * dt;
-  c.z += c.vz * dt;
+  if (c._np && c.nv) vehAIMove(c, dt);
+  else {
+    c.vx = sy * c.v;
+    c.vz = -cy * c.v;
+    c.x += c.vx * dt;
+    c.z += c.vz * dt;
+  }
   /* a knock: a sideways drift and a spin that die away in about half a second */ if (c.kx || c.kz) {
     c.x += c.kx * dt;
     c.z += c.kz * dt;
@@ -1049,6 +1067,10 @@ function racerStep(c, dt) {
       c.x += _sx;
       c.z += _sz;
       c.v *= 0.6;
+      if (c.nv) {
+        c.nv.s *= 0.4;
+        c.nv.w *= 0.5;
+      } /* (REAL PHYS: the wall takes its slide too) */
       c.stk += 0.2;
       if (c.state == 3 && c.alive && C.t - (c.pHitT ?? -99) < 2 && vh > 9) {
         /* a racer you hit that goes into a wall or a pole within 4 s, at 20 mph or more, is taken down (and it is your takedown) */ c.state = 1;
@@ -1179,6 +1201,7 @@ function racerStep(c, dt) {
     if (Math.abs(c.jp) + Math.abs(c.jpv) > 0.001) c.pitch += c.jp - (c.jpPrev || 0);
     c.jpPrev = c.jp;
   }
+  vehAIBody(c);
 }
 /* a racer is one of the playable cars: the pool car about as fast as yours (the lead racer 3 % faster), driven with that car's own figures: its grip, top speed, acceleration and braking, a little under what you can do with it (95-99 %) */
 let _rTier = null; /* the event's car band (km/h), from its difficulty */

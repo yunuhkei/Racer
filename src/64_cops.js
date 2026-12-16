@@ -449,6 +449,7 @@ function copFree(c, dt) {
   /* stuck against something: back off for a moment, turning away, then go again */
   if (c.rev > 0) {
     c.rev -= dt;
+    vehAIReset(c);
     const sy = Math.sin(c.yaw),
       cy = Math.cos(c.yaw);
     c.yaw += c.revS * 1.2 * dt;
@@ -476,18 +477,31 @@ function copFree(c, dt) {
     v = c.v,
     maxYr = Math.min(2.6, (copA(v) * 1.15) / Math.max(v, 4));
   const yr = Math.max(-maxYr, Math.min(maxYr, err * 3.2));
-  c.om = yr;
-  c.yaw += yr * dt;
   const a = _ct.v < v ? Math.max(-12, (_ct.v - v) * 4) : Math.min(D.accel, (_ct.v - v) * 1.6),
     top = copTop(c);
-  /* it brakes as hard as it needs to */ c.v = Math.max(0, Math.min(top, v + a * dt));
+  if (VEH.on) {
+    /* (batch 162) REAL PHYS: a police car drives on the same tyres and springs as yours, with its own car's figures: it asks for the turn and the pedals, the tyres do the rest */
+    const H = vehSpecType(TTYPES[c.type]).H;
+    vehAIStep(c, dt, yr, a, (H.aBase * 1.06) / GRAV, H.aAero * 1.06);
+    c.v = Math.max(0, Math.min(Math.max(top, v - 7 * dt), VA.f));
+    c.om = VA.w;
+    c.yaw += VA.w * dt;
+  } else {
+    vehAIReset(c);
+    c.om = yr;
+    c.yaw += yr * dt;
+    /* it brakes as hard as it needs to */ c.v = Math.max(0, Math.min(top, v + a * dt));
+  }
   c.brake = a < -2.5 ? 1 : 0;
   const sy = Math.sin(c.yaw),
     cy = Math.cos(c.yaw);
-  c.vx = sy * c.v;
-  c.vz = -cy * c.v;
-  c.x += c.vx * dt;
-  c.z += c.vz * dt;
+  if (VEH.on && c.nv) vehAIMove(c, dt);
+  else {
+    c.vx = sy * c.v;
+    c.vz = -cy * c.v;
+    c.x += c.vx * dt;
+    c.z += c.vz * dt;
+  }
   for (const o of [-1, 1]) {
     const px = c.x + sy * o * c.hl * 0.55,
       pz = c.z - cy * o * c.hl * 0.55;
@@ -495,6 +509,10 @@ function copFree(c, dt) {
       c.x += _sx;
       c.z += _sz;
       c.v *= 0.55;
+      if (c.nv) {
+        c.nv.s *= 0.4;
+        c.nv.w *= 0.5;
+      }
       c.vx = sy * c.v;
       c.vz = -cy * c.v;
       c.stk += 0.3;
@@ -511,6 +529,7 @@ function copFree(c, dt) {
     gb = groundAt(c.x - sy * 1.6, c.z + cy * 1.6, c.y + 0.5);
   c.pitch += (Math.atan2(gf - gb, 3.2) - c.pitch) * Math.min(1, dt * 10);
   c.roll *= 0.9;
+  vehAIBody(c);
   if (c.v < 1.5 && Math.hypot(C.x - c.x, C.z - c.z) > 14) c.stk += dt;
   else if (c.stk > 0) c.stk = Math.max(0, c.stk - dt * 0.5);
 }
@@ -585,6 +604,7 @@ function copAvoidStatic(c) {
 /* between the two worlds: lane graph <-> free driving */
 function copDetach(c) {
   c.state = 3;
+  vehAIReset(c);
   c.cm = 2;
   c.L = null;
   c.vx = Math.sin(c.yaw) * c.v;

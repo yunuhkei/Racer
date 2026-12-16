@@ -952,7 +952,7 @@ function trMove(c, dt) {
       ds = 2.6;
     c.pitch += (Math.atan2(dy, ds) - c.pitch) * Math.min(1, dt * 10);
   }
-  c.roll += (clamp(-dyaw * v * 0.0035, -0.06, 0.06) - c.roll) * Math.min(1, dt * 8);
+  c.roll += ((vehTrafficBody(c, dt, v, dyaw) ? 0 : clamp(-dyaw * v * 0.0035, -0.06, 0.06)) - c.roll) * Math.min(1, dt * 8);
   c.age += dt;
 }
 /* the car reached the end of a lane with no turn from it: use a neighbouring lane that has one */
