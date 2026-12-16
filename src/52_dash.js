@@ -606,7 +606,11 @@ function pauseLayout(W_, H_, u) {
   if (pg == 'game') {
     rockers(['units', 'diff']);
     /* RESTART only in an event or a story mission (not a street race: that one starts rolling, next to a racer met on the road) */
-    keys(EV.run ? (EV.run.ev.street ? ['quit', 'map', 'reset'] : ['quit', 'restart', 'map', 'reset']) : ['garage', 'map', 'reset'], bot - u * 0.62);
+    /* (batch 160) owner: in free roam, RESTART LAST EVENT (an event quit by mistake, or lost) */
+    keys(
+      EV.run ? (EV.run.ev.street ? ['quit', 'map', 'reset'] : ['quit', 'restart', 'map', 'reset']) : EV.last ? ['garage', 'lastev', 'map', 'reset'] : ['garage', 'map', 'reset'],
+      bot - u * 0.62
+    );
   } else if (pg == 'controls') rockers(['ctl', 'assist', 'lane', 'arrows']);
   else if (pg == 'sound') rockers(['sound', 'music']);
   else if (pg == 'saves') {
@@ -660,6 +664,9 @@ function pauseKey(id) {
   } else if (id == 'restart') {
     pauseClose();
     evRestart();
+  } else if (id == 'lastev') {
+    pauseClose();
+    evRestartLast();
   } else if (id == 'reset') {
     pauseClose();
     IN.respawn = 1;
@@ -861,6 +868,8 @@ function pauseDraw(c, W_, H_, u) {
               ? 'QUIT EVENT'
               : b.id == 'restart'
                 ? 'RESTART'
+                : b.id == 'lastev'
+                ? 'RESTART LAST EVENT'
                 : b.id == 'saves'
                 ? 'SAVE SLOTS'
                 : b.id == 'online'

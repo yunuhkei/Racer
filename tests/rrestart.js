@@ -23,10 +23,14 @@ let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'FAIL ')+m);if(!c)bad++};
       evQuit();out.types.push(r)}
     /* a story mission: the story's current job stays the same event after a restart */
     const sev=Object.assign({},byType.race||EV.list[0],{story:1});STORY.curEv=sev;evStart(sev);for(let q=0;q<600;q++)RACER.worldStep(1/120);keys();tap('restart');out.story={cur:STORY.curEv===sev,run:EV.run&&EV.run.ev===sev,t:EV.run&&EV.run.t};EV.run.ev.story=0;evQuit();STORY.curEv=null;
+    /* (batch 160) quit by mistake: in free roam the pause console has RESTART LAST EVENT, and it puts you back on that event's start line */
+    {const ev=byType.race||EV.list[0];evStart(ev);for(let q=0;q<600;q++){IN.thr=1;RACER.worldStep(1/120)}IN.thr=0;evQuit();EV.card=null;const k=keys();const t=tap('lastev');
+     out.last={keys:k,tapped:t,run:!!EV.run&&EV.run.ev===ev,t:EV.run&&EV.run.t,d:EV.run?Math.hypot(C.x-ev.s.x,C.z-ev.s.z):-1};if(EV.run)evQuit()}
     /* a street race: no restart */
     EV.run={ev:{street:1,type:'race'},racers:[],copsWas:COP.on};out.street=pauseLayout(UI.w,UI.h,30).b.filter(b=>b.key).map(b=>b.id);EV.run=null;
     return out});
   ok(!res.free.includes('restart'),'free roam: no RESTART key ('+res.free.join(', ')+')');
+  ok(res.last.keys.includes('lastev')&&res.last.tapped&&res.last.run&&res.last.t<=-2.9&&res.last.d<40,'quit an event by mistake: the pause console has RESTART LAST EVENT ('+res.last.keys.join(', ')+'), and it starts that event again on its line ('+Math.round(res.last.d)+' m, countdown '+(res.last.t||0).toFixed(1)+')');
   for(const r of res.types){ if(r.nostart){ok(false,r.ty+' '+r.id+' did not start');continue}
     ok(r.keys.includes('restart')&&r.tapped&&!r.paused,r.ty+' ('+r.id+'): RESTART is in the pause console ('+r.keys.join(', ')+') and tapping it closes the console');
     ok(r.run&&r.same&&r.t2<=-2.9&&r.back<6&&r.v<0.5&&r.nR2==r.nR&&r.hp>0.99&&r.fin,'  back on the start line ('+r.back.toFixed(1)+' m from it after driving '+r.moved.toFixed(0)+' m), countdown again (t '+r.t2.toFixed(1)+'), '+r.nR2+'/'+r.nR+' racers, health '+Math.round(r.hp*100)+'%')}

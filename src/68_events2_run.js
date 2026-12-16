@@ -890,6 +890,16 @@ function evRestart() {
   evStart(r.ev);
   safeToast('RESTART', 1.4);
 }
+/* (batch 160) the last event you started, from its start line again (after a wreck, or from the pause menu after quitting one by mistake); a story job
+   that is still the story's current one starts as the story's job, so a win moves the story on */
+function evRestartLast() {
+  const last = EV.last;
+  if (!last || EV.run) return;
+  GAME.state = 0;
+  const st = typeof storyStep == 'function' && STORY.on ? storyStep() : null;
+  if (last.story && st && st.k == 'ev' && typeof storyStartEv == 'function') storyStartEv(st, true);
+  else evStart(last);
+}
 /* (batch 159) owner: after losing all your health in free roam you are towed to a garage; this card says so and offers the last event you started again
    (a story job that is still the story's current one starts as the story's job, so a win moves the story on) */
 function evTowCard(s, fee) {
@@ -901,9 +911,7 @@ function evTowCard(s, fee) {
       col: '#8a94a6',
       act: () => {
         EV.card = null;
-        const st = typeof storyStep == 'function' && STORY.on ? storyStep() : null;
-        if (last.story && st && st.k == 'ev' && typeof storyStartEv == 'function') storyStartEv(st, true);
-        else evStart(last);
+        evRestartLast();
       }
     });
   EV.card = {
