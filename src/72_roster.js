@@ -1142,6 +1142,7 @@ function carHandling(def) {
   /* the body leans and pitches by how tall and heavy the car is: a supercar sits flat, an SUV rolls and dives */
   HND.rollK = _cl(Math.pow((S.H || 1.3) / 1.3, 1.3) * Math.pow(r.kg / 1500, 0.3), 0.55, 1.9);
   upgApply(def); /* (the car's upgrades) */
+  VEH.P = vehSpec(def, HND); /* (batch 161) its springs and tyres for REAL PHYS */
   return HND;
 }
 /* make car number i the car: body and handling */

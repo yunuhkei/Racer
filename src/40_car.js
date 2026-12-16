@@ -78,7 +78,7 @@ function carDraw() {
     gl.uniform3f(P.u.uWh, 1, wh.R, wblur);
     for (const sd of [-1, 1]) {
       const st = w == 0 ? C.steerVis : 0;
-      M4.trs(_mw, sd * wh.lat, wh.R, wh.x, st, -C.spin, 0, sd * S, S, S);
+      M4.trs(_mw, sd * wh.lat, wh.R + vehWheelDrop(w, sd), wh.x, st, -C.spin, 0, sd * S, S, S);
       /* body transform without its own scale, and without the hit jolt */ carPose(_mf, a, 1, -fdrop, 1);
       M4.mul(_mb, _mf, _mw);
       drawCarMesh(wh, _mb);
@@ -316,7 +316,8 @@ function carPinFree(nx, nz) {
   C.settleT = 0.8;
   {
     const nf = -(Math.sin(C.yaw) * nx - Math.cos(C.yaw) * nz);
-    if (nf > 0.26 && nf < 0.98 && IN.thr > 0.2 && C.speed < 15) {
+    if (nf > (VEH.on ? 0.04 : 0.26) && nf < 0.98 && IN.thr > 0.2 && C.speed < 15) {
+      /* (batch 161: with REAL PHYS the tyres do not let the car scrub sideways off the wall, so it is turned until it is along it) */
       let ux = -nz,
         uz = nx;
       if (Math.sin(C.yaw) * ux - Math.cos(C.yaw) * uz < 0) {
@@ -325,11 +326,12 @@ function carPinFree(nx, nz) {
       }
       const d = angd(Math.atan2(ux, -uz), C.yaw);
       if (C.steer * d < -0.1) return; /* (the driver is steering the other way: leave it to them) */
-      C.yaw += d * 0.035;
+      const np = VEH.on ? 2 : 1;
+      C.yaw += d * 0.035 * np;
       const va = C.vx * ux + C.vz * uz;
       if (va < 3) {
-        C.vx += ux * 0.06;
-        C.vz += uz * 0.06;
+        C.vx += ux * 0.06 * np;
+        C.vz += uz * 0.06 * np;
       }
     }
   }
@@ -399,6 +401,7 @@ function carPlace(x, z, yaw, yh) {
   C.y = C.py = C.gs = C.gsp = C.gf = groundAt(x, z, yh == null ? terrainH(x, z) + 1.2 : yh);
   C.grounded = 1;
   C.pitch = C.roll = C.ppitch = C.proll = 0;
+  C.pv = C.rv = 0;
   C.camYaw = yaw;
   C.wyaw = 0;
   C.safeX = x;
@@ -580,6 +583,18 @@ function carStep(dt) {
   const tp = Math.atan2((g0 + g1) * 0.5 - (g2 + g3) * 0.5, fo + ro),
     tr = Math.atan2((g1 + g3) * 0.5 - (g0 + g2) * 0.5, hw * 2);
   /* ---- vertical: the car sticks to the road unless it really leaves it (small kinks must never let go of the tyres) ---- */
+  /* (batch 161) REAL PHYS: four springs instead (41_veh.js) */
+  const npOn = VEH.on && VEH.P && !PHYS.classic;
+  if (npOn) {
+    const G = NP.g || (NP.g = [0, 0, 0, 0]);
+    G[0] = g0;
+    G[1] = g1;
+    G[2] = g2;
+    G[3] = g3;
+    vehPlayerVert(dt, G, gy, slope, mr, m2, f, s);
+    f = NP.f;
+    s = NP.s;
+  } else {
   if (rfChg) C.gs = C.gsp = gy; /* onto or off a roof: a step, not a slope the car is moving on */
   const k = 1 - Math.exp(-dt / HND.gsTau);
   C.gs += (gy - C.gs) * k;
@@ -654,6 +669,7 @@ function carStep(dt) {
     C.jz = C.z;
   }
   if (C.y < gy - 0.03) C.y = gy - 0.03;
+  }
   const gr = C.grounded;
   /* ---- inputs ---- */
   let rpF = 0; /* (batch 112) how much the repair shop assist is helping this step */
@@ -683,6 +699,11 @@ function carStep(dt) {
   const vmax = (C.onRoad ? HND.vmax : HND.vmaxG) * (1 + 0.26 * UPG.boost * C.boostK) * (1 + 0.1 * (C.tow || 0)) * DMG.spd,
     surf = C.onRoad ? 1 : HND.grass;
   /* ---- longitudinal: weighty launch, strong but not instant braking ---- */
+  const f00 = f,
+    s00 = s,
+    w00 = C.wyaw;
+  NP.wt = 0;
+  NP.ad = NP.ab = NP.ar = 0;
   if (gr) {
     let a = 0;
     if (thr > 0) {
@@ -693,10 +714,17 @@ function carStep(dt) {
         (1 + 0.9 * UPG.boost * C.boostK) *
         DMG.acc;
     }
+    NP.ad = a;
     if (brk > 0) {
-      if (f > 1.5) a -= brk * HND.brake * (0.7 + 0.3 * surf);
-      else a -= brk * 8 * (PHYS.classic ? 1 : clamp(1 + f / PHYS.revMax, 0, 1));
+      if (f > 1.5) {
+        a -= brk * HND.brake * (0.7 + 0.3 * surf);
+        NP.ab = brk * HND.brake * (0.7 + 0.3 * surf);
+      } else {
+        a -= brk * 8 * (PHYS.classic ? 1 : clamp(1 + f / PHYS.revMax, 0, 1));
+        NP.ad -= brk * 8 * (PHYS.classic ? 1 : clamp(1 + f / PHYS.revMax, 0, 1));
+      }
     } /* brake, then reverse (up to PHYS.revMax m/s) */
+    const a1 = a;
     a -=
       Math.sign(f) *
       (0.35 +
@@ -705,6 +733,7 @@ function carStep(dt) {
     if (!C.onRoad) a -= Math.sign(f) * (2.2 + af * 0.035); /* grass drag */
     a -= (GRAV * slope) / m2; /* hills: gravity along the ground (climbing turns speed into height, descending turns height into speed) */
     s -= ((GRAV * mr) / m2) * dt; /* and sideways down a camber */
+    NP.ar = a - a1; /* (batch 161) the drag, the tow, the grass and the hill, for REAL PHYS */
     f += a * dt;
     if (UI.mapOpen && Math.abs(f) < 2.5) {
       f = 0;
@@ -896,6 +925,10 @@ function carStep(dt) {
     }
     wt += DMG.pull * Math.min(1, af / 12); /* a damaged side drags the car towards it (0 when undamaged) */
     {
+      const l2 = (1.02 * A) / Math.max(af, 4);
+      NP.wt = wt > l2 ? l2 : wt < -l2 ? -l2 : wt;
+    } /* (batch 161) REAL PHYS: the turn the driver and the assists ask for, before the arcade cap (the tyres cap it there) */
+    {
       const lim = lerp(A / Math.max(af, 4), HND.omDrift * (1 + 0.55 * C.dbK), dr);
       wt = wt > lim ? lim : wt < -lim ? -lim : wt;
     } /* nothing (assist included) may ask for more than the tyres have */
@@ -907,6 +940,22 @@ function carStep(dt) {
     s *= kd;
     C.vy *= kd;
   } /* airborne: gravity and air drag only */
+  /* (batch 161) REAL PHYS on the ground: the tyres and the springs (41_veh.js); the arcade slide is blended in while drifting or spun out */
+  if (npOn && gr) {
+    const flatK = C.flatT > 0 ? Math.min(1, C.flatT / 0.8) : 0,
+      mu = (HND.aBase / GRAV) * 1.06 * surf * (1 - HND.powerOS * 0.5 * thr * Math.max(0, 1 - af / 45)) * (1 - 0.62 * flatK);
+    vehPlayerPlanar(dt, f00, s00, w00, mu, (GRAV * mr) / m2);
+    let fN = NP.f;
+    const sN = NP.s,
+      wN = NP.w;
+    if (UI.mapOpen && Math.abs(fN) < 2.5) fN = 0;
+    if (thr == 0 && brk == 0 && !IN.auto) fN -= Math.sign(fN) * Math.min(Math.abs(fN), (HND.engBrk0 + HND.engBrk1 * Math.abs(fN)) * dt);
+    const kO = C.spinM && C.spinT > 0 ? 1 : clamp(C.drift * 1.25, 0, 1);
+    f = lerp(fN, f, kO);
+    s = lerp(sN, s, kO);
+    C.wyaw = lerp(wN, C.wyaw, kO);
+    C.ay = (C.ay || 0) + (C.wyaw * f - (C.ay || 0)) * Math.min(1, dt * 12);
+  } else C.ay = 0;
   /* back to world velocity with the OLD heading: the car turns, the velocity does not, so the difference becomes slip */
   C.vx = fx * f + rx * s;
   C.vz = fz * f + rz * s;
@@ -1002,7 +1051,7 @@ function carStep(dt) {
   C.ax += ((f - f0) / dt - C.ax) * Math.min(1, dt * 6);
   /* ---- visual attitude ---- */
   const ta = gr ? 22 : 1.6,
-    kk = 1 - Math.exp(-dt * ta);
+    kk = npOn ? 0 : 1 - Math.exp(-dt * ta); /* (REAL PHYS: the springs move the body) */
   C.pitch +=
     ((gr
       ? tp + clamp(C.ax * 0.0034 * (HND.rollK || 1), -0.09 * (HND.rollK || 1), 0.05 * (HND.rollK || 1))

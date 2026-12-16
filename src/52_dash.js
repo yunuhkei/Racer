@@ -593,6 +593,7 @@ function pauseLayout(W_, H_, u) {
           else if (id == 'lane') laneSet((IN.laneLv + 1) % 4);
           else if (id == 'arrows') arrowsSet(!IN.arrows);
           else if (id == 'ctl') ctlSet(!IN.ctl);
+          else if (id == 'phys') vehSet(!VEH.on);
           else IN.auto = !IN.auto;
         },
         {rocker: 1, lw: rw}
@@ -611,7 +612,7 @@ function pauseLayout(W_, H_, u) {
       EV.run ? (EV.run.ev.street ? ['quit', 'map', 'reset'] : ['quit', 'restart', 'map', 'reset']) : EV.last ? ['garage', 'lastev', 'map', 'reset'] : ['garage', 'map', 'reset'],
       bot - u * 0.62
     );
-  } else if (pg == 'controls') rockers(['ctl', 'assist', 'lane', 'arrows']);
+  } else if (pg == 'controls') rockers(['ctl', 'assist', 'lane', 'arrows', 'phys']);
   else if (pg == 'sound') rockers(['sound', 'music']);
   else if (pg == 'saves') {
     L.note = 'Five save slots: each one a whole game of its own.';
@@ -795,6 +796,8 @@ function pauseDraw(c, W_, H_, u) {
                   ? IN.ctl == 1
                 : b.id == 'lane'
                   ? IN.lane
+                  : b.id == 'phys'
+                    ? VEH.on
                   : b.id == 'arrows'
                     ? IN.arrows
                     : IN.auto;
@@ -842,6 +845,8 @@ function pauseDraw(c, W_, H_, u) {
                     : 'STICK'
                 : b.id == 'lane'
                   ? 'LANE ' + LANE_LBL[IN.laneLv]
+                  : b.id == 'phys'
+                    ? 'REAL PHYS'
                   : b.id == 'arrows'
                     ? 'ARROWS'
                     : 'AUTO';
