@@ -360,22 +360,22 @@ function uiInputs(dt) {
       }
   let tstick = UI.stickT;
   if (tstick) {
-    const R2 = Math.max(46, UI.w * 0.075);
+    const R2 = Math.max(43, UI.w * 0.07); /* (batch 164: 46 / 7.5 %) owner: a little stronger steering: 7 % less thumb travel to full lock */
     st += clamp((tstick.x - tstick.x0) / R2, -1, 1);
   }
   /* steering response: eases in so small thumb movements are gentle */
   /* SMOOTHER STEERING: buttons and keys (on/off) ease in over about a third of a second instead of snapping to full lock, the stick a little faster;
      at speed, outside a drift, the full lock asked for shrinks (to 60 % at 170 mph) so a flick of the thumb does not throw the car about; in a drift you keep the full stick for the slide angle */
   const digital = !tstick,
-    spdK = C.drift > 0.3 || IN.hand ? 1 : lerp(1, 0.85, sstep(40, 80, C.speed || 0));
+    spdK = C.drift > 0.3 || IN.hand ? 1 : lerp(1, 0.92, sstep(40, 80, C.speed || 0)); /* (batch 164: 0.85) */
   const target = clamp(st, -1, 1) * spdK,
-    sh = Math.sign(target) * Math.pow(Math.abs(target), 1.25),
+    sh = Math.sign(target) * Math.pow(Math.abs(target), 1.15) /* (batch 164: 1.25) with the shorter travel: half the old thumb travel turns ~16 % harder, a quarter ~24 %; full lock is the tyres' limit, as before */,
     grow = Math.abs(sh) > Math.abs(C.steer) && Math.sign(sh || 1) == Math.sign(C.steer || sh || 1);
   C.steer +=
     (sh - C.steer) *
     Math.min(
       1,
-      dt * (grow ? (digital ? 13 : 22) : digital ? 20 : 26)
+      dt * (grow ? (digital ? 16 : 24) : digital ? 20 : 26)
     ); /* sensitivity back up: buttons reach full lock in ~0.15 s, the stick at once (the smoothing pass had slowed them to ~0.3 s) */
   if (K.Space) IN.hand = 1;
   else if (!UI.bn.drift.on) IN.hand = 0;
