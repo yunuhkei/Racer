@@ -734,7 +734,10 @@ function trRoofRide(top, under, dt) {
   }
 }
 /* the two are stacked: one rides the other, or did less than half a second ago and may still hang over it (the tail of a car that just drove off a roof) */
-const trStacked = (a, b) => a.rf === b || b.rf === a || (a.rfL === b && C.t - a.rfLt < 0.5) || (b.rfL === a && C.t - b.rfLt < 0.5);
+/* (batch 163) only a stamp on the current clock counts: the clock starts again at every event start and restart, and a stamp from the old clock (far "in the
+   future") kept a racer that had once been on your roof, or you on its, 'stacked' with you, so the two of you drove through each other for minutes */
+const trRecent = (t, d) => t != null && C.t - t >= 0 && C.t - t < d;
+const trStacked = (a, b) => a.rf === b || b.rf === a || (a.rfL === b && trRecent(a.rfLt, 0.5)) || (b.rfL === a && trRecent(b.rfLt, 0.5));
 /* the player against every car near it (called from the fixed-step loop, 120 Hz) */
 /* shielded: just respawned (the 2.5-3 s shield): you still pass through traffic and cops, but a racer is solid, so you and a racer never drive through each other (no damage to you, the shield sees to that) */
 function trPlayerCollide(shielded) {
