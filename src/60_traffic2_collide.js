@@ -494,7 +494,16 @@ function trBack(B, c, E) {
       c.jrv = (c.jrv || 0) + Math.max(-4, Math.min(4, -ln * (0.45 * f1 + dv * 0.9)));
       c.jpv = (c.jpv || 0) + Math.max(-2.6, Math.min(2.6, fn * (0.3 * f1 + dv * 0.6)));
     }
-    if (c.kind == 2) {
+    if (VEH.on && !(c.spinT > 0) && !c.air) {
+      /* (batch 165) REAL PHYS: the hit leaves it the slide and spin the impact gave it, its tyres knocked loose for a moment; a back corner struck from the
+         side (by you, or a hard hit by anyone) loosens the rear more: a PIT. Whether it spins is down to its tyres. */
+      const along = (HIT.cx - c.x) * hx + (HIT.cz - c.z) * hz,
+        latn = Math.abs(HIT.nx * Math.cos(c.yaw) + HIT.nz * Math.sin(c.yaw)),
+        latv = B.vx * Math.cos(c.yaw) + B.vz * Math.sin(c.yaw),
+        k = TR.hitP ? TR.pin || 0 : HIT.vn || 0,
+        pit = along < -0.15 && latn > 0.4 && (TR.hitP ? !TR.rRam && (k > 4 || Math.abs(latv) > 6) : k > 7);
+      vehAIHit(c, B, c.v, pit, k);
+    } else if (c.kind == 2) {
       /* a racer that is hit is shoved sideways and slews round smoothly (a knock speed and a spin that die away), never snapped */ const lat =
           B.vx * Math.cos(c.yaw) + B.vz * Math.sin(c.yaw),
         kl = Math.max(-11, Math.min(11, lat * (TR.hitP ? 0.8 : 0.6)));
@@ -772,10 +781,10 @@ function trPlayerCollide(shielded) {
         /* (batch 136) a racer spinning out or just getting going again after one is HELPLESS: tyres loose, nobody driving it into you. You shove it out of
            the way like a car of its own weight (it was 60 % heavier, held its speed into you and pushed you back: "it becomes a wall") */
         const helpless = c.kind == 2 && c.state == 3 && (c.spinT > 0 || c.recT > 0);
-        if (c.kind == 2 && c.state == 3 && !helpless) {
+        if (c.kind == 2 && c.state == 3 && !helpless && !VEH.on) {
           BB.m *= 1.6;
           BB.I *= 1.6;
-        } /* a racer is HEAVY in a fight with you: it trades blows as a car 60 % heavier */
+        } /* (batch 165: REAL PHYS: its real weight, the same rules for everyone) */ /* a racer is HEAVY in a fight with you: it trades blows as a car 60 % heavier */
         if (!trObb(BA, BB)) continue;
         const pvx = C.vx,
           pvz = C.vz;

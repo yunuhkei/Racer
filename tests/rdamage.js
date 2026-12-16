@@ -53,7 +53,7 @@ const L=require('./rlib.js');
     return{wr,st,locked,after:GAME.state,lockAfter:GAME.lock,hp:DMG.hp,dist:Math.hypot(C.x-home.pad.x,C.z-home.pad.z),d0:Math.round(d0),here:Math.hypot(C.x-x0,C.z-z0),speed:C.speed,toast:SAFE.msg}});
   ok(W.wr===1&&W.st===1,'5 five separate 30 m/s wall hits wreck the car (wrecked '+W.wr+', end screen state '+W.st+')');
   ok(W.after===0&&W.hp===1,'5 four seconds later the game is running again with the car repaired (health '+W.hp+')');
-  ok(W.here<60&&W.dist>1000,'5 (batch 142: in free roam a wreck puts you back on the road where it happened, not at a garage) it is '+W.here.toFixed(0)+' m from the crash, '+W.dist.toFixed(0)+' m from the Home Garage: "'+W.toast+'"');
+  ok(W.dist<25&&/Home Garage/.test(W.toast||''),'5 (batch 159, owner: losing all your health in free roam tows you to your nearest garage; a plain crash still puts you back where it happened, tests/rrespawn2.js) towed '+W.here.toFixed(0)+' m from the crash to '+W.dist.toFixed(0)+' m from the Home Garage: "'+W.toast+'"');
   /* 6. the health bar is ONE pool of crash energy: it follows the energy, and a crushed front alone does not wreck you */
   const H=await T.ev(()=>{RACER.carPlace(4000,-3000,0,100);dmgReset();GAME.state=0;GAME.lock=0;const out={};CC.enabled=false;   /* (no crash movie here: no world steps run, it would hold one crash open) */
     impactAdd(0,25,190e3,0,C.x,C.z,0,1);dmgConsume();dmgEffects();out.one=DMG.hp;

@@ -482,6 +482,9 @@ function copFree(c, dt) {
   if (VEH.on) {
     /* (batch 162) REAL PHYS: a police car drives on the same tyres and springs as yours, with its own car's figures: it asks for the turn and the pedals, the tyres do the rest */
     const H = vehSpecType(TTYPES[c.type]).H;
+    vehAIAbsorb(c);
+    if (c.loose > 0) c.loose -= dt;
+    if (c.pitT > 0) c.pitT -= dt;
     vehAIStep(c, dt, yr, a, (H.aBase * 1.06) / GRAV, H.aAero * 1.06);
     c.v = Math.max(0, Math.min(Math.max(top, v - 7 * dt), VA.f));
     c.om = VA.w;

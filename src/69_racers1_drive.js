@@ -1015,6 +1015,8 @@ function racerStep(c, dt) {
           : 1) /* (batch 146) the same pull away when it defends a lead as when it chases */,
       a = vt < v ? Math.max(-(sk.brk || 11), (vt - v) * 5) : Math.min(accNow, (vt - v) * 1.6);
     if (c._np) {
+      vehAIAbsorb(c);
+      if (c.pitT > 0) c.pitT -= dt;
       vehAIStep(c, dt, yr, a, (sk.a0 != null ? sk.a0 : sk.grip) * 1.06 / GRAV, (sk.a1 || 0) * 1.06);
       c.v = Math.max(0, Math.min(Math.max(vLim * (1 + 0.06 * (c.slip || 0)), R.capV || 0, v - 7 * dt), VA.f));
       c.om = VA.w;

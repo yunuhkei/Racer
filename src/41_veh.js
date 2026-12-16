@@ -243,7 +243,7 @@ function vehMF(x) {
 const VT = {fx: 0, fy: 0, mz: 0, spin: 0, sat: 0, cF: 0, cR: 0};
 /* the tyres: f, s = the body's velocity along and across (m/s), w = its turn rate, del = the front wheels' steer angle; aD = drive asked for (signed, along the car),
    aB = brakes asked for (>= 0); mu = grip; dfa = aero load per wheel. Out (per unit mass): VT.fx, VT.fy (along and across), VT.mz (turn acceleration). */
-function vehTyres(V, P, f, s, w, del, aD, aB, mu, dfa) {
+function vehTyres(V, P, f, s, w, del, aD, aB, mu, dfa, rK) {
   const F = V.F;
   let cF = 0,
     cR = 0;
@@ -256,7 +256,7 @@ function vehTyres(V, P, f, s, w, del, aD, aB, mu, dfa) {
     else cR += c;
   }
   cF *= P.gF;
-  cR *= P.gR;
+  cR *= P.gR * (rK == null ? 1 : rK); /* (batch 165) rK: the rear tyres knocked loose by a hit (other drivers' cars) */
   const lF = P.mux * cF,
     lR = P.mux * cR;
   const dF = P.drive == 2 ? 1 : P.drive == 1 ? 0.42 : 0;
@@ -515,21 +515,27 @@ function vehAIStep(c, dt, wt, aCmd, mu, aero) {
     aD = aCmd > 0 ? aCmd : 0,
     aB = aCmd < 0 ? -aCmd : 0;
   let esc = 0;
+  /* (batch 165) KNOCKED LOOSE by a hit: for a moment the driver cannot catch it (no stability control, the steering goes with the slide, off the gas) and the
+     rear tyres hold less, more so after a hit on a back corner (c.pitT): the tyres, not a script, decide whether it spins */
+  const lk = c.loose > 0 ? Math.min(1, c.loose / 0.8) : 0,
+    rK = 1 - (c.pitT > 0 ? 0.6 : 0.3) * lk,
+    gK = 1 - 0.45 * lk; /* (all four skip for a moment after the impact: a side slam carries it across the road) */
   for (let it = 0; it < n; it++) {
     const v = Math.hypot(f, s),
       vv = Math.max(Math.abs(f), 3) * (f < 0 ? -1 : 1);
-    let del = Math.atan((L * wt) / vv) + ((0.85 * (wt - w) * L) / Math.max(v, 4)) * (f < 0 ? -1 : 1);
+    const wq = lk ? lerp(wt, w, 0.85 * lk) : wt;
+    let del = Math.atan((L * wq) / vv) + ((0.85 * (wq - w) * L) / Math.max(v, 4)) * (f < 0 ? -1 : 1);
     const dm = lerp(0.62, 0.16, sstep(4, 55, v));
     del = del > dm ? dm : del < -dm ? -dm : del;
-    const e = w - wt,
-      tol = 0.04 + 0.08 * Math.abs(wt),
-      ex = e * w > 0 || Math.abs(wt) < 0.05 ? Math.max(0, Math.abs(e) - tol) : 0;
-    esc = Math.min(1, ex * 2) * sstep(5, 12, v);
-    vehTyres(V, P, f, s, w, del, aD * (1 - 0.6 * esc), aB, mu, dfa * 0.1875);
-    const kd = sstep(3, 9, v);
+    const e = w - wq,
+      tol = 0.04 + 0.08 * Math.abs(wq),
+      ex = e * w > 0 || Math.abs(wq) < 0.05 ? Math.max(0, Math.abs(e) - tol) : 0;
+    esc = Math.min(1, ex * 2) * sstep(5, 12, v) * (1 - lk);
+    vehTyres(V, P, f, s, w, del, aD * (1 - 0.6 * esc) * (1 - 0.7 * lk), aB * (1 - 0.7 * lk), mu * gK, dfa * 0.1875, rK);
+    const kd = Math.max(sstep(3, 9, v), lk * sstep(1, 3, v)); /* (a car knocked loose slides on, even slowly) */
     let fN = f + (VT.fx - 3 * esc * (f > 0 ? 1 : -1)) * h,
       sN = s + VT.fy * h,
-      wN = w + (VT.mz - Math.sign(e) * ex * 22 * sstep(5, 12, v)) * h;
+      wN = w + (VT.mz - Math.sign(e) * ex * 22 * sstep(5, 12, v) * (1 - lk)) * h;
     if (kd < 1) {
       const wK = (f * Math.tan(del)) / L,
         mx = (VT.cF + VT.cR) * h,
@@ -606,4 +612,39 @@ function vehTrafficBody(c, dt, v, om) {
   c.nvP = V.pi = clamp(V.pi, -0.12, 0.12);
   c.nvR = V.ro = clamp(V.ro, -0.14, 0.14);
   return 1;
+}
+/* (batch 165) BURNOUT HITS (REAL PHYS): a hit on a racer or a police car leaves it with the speed, slide and spin the impact really gave it (the crash
+   solver's rigid bodies: mass, inertia, where it was struck), and its tyres take it from there. f: its speed along its nose after the hit (the caller's floor
+   kept); B: the body after the impact. pit: struck on a back corner from the side. */
+function vehAIHit(c, B, f, pit, k) {
+  const V = vehAIV(c),
+    sy = Math.sin(c.yaw),
+    cy = Math.cos(c.yaw);
+  if (!V.F[0] && !V.F[2]) {
+    const P = vehSpecType(TTYPES[c.type]);
+    V.F[0] = V.F[1] = P.zf;
+    V.F[2] = V.F[3] = P.zr;
+  }
+  c.v = Math.max(-6, f);
+  V.s = clamp(B.vx * cy + B.vz * sy, -25, 25);
+  V.w = clamp(B.om, -6, 6);
+  if (pit) {
+    c.pitT = 1.4;
+    V.w += Math.sign(B.om || 1) * Math.min(2.5, 0.8 + k * 0.08); /* a back corner struck from the side: the tail goes */
+  }
+  c.loose = Math.max(c.loose || 0, Math.min(1.6, 0.25 + k * 0.05 + (pit ? 0.6 : 0)));
+  c.kx = c.kz = c.ks = 0;
+}
+/* knocks given the old way (a nudge sideways, a slew) become the car's own slide and spin under REAL PHYS */
+function vehAIAbsorb(c) {
+  if (!(c.kx || c.kz || c.ks)) return;
+  const V = vehAIV(c),
+    sy = Math.sin(c.yaw),
+    cy = Math.cos(c.yaw),
+    kx = c.kx || 0,
+    kz = c.kz || 0;
+  c.v += kx * sy - kz * cy;
+  V.s += kx * cy + kz * sy;
+  V.w += c.ks || 0;
+  c.kx = c.kz = c.ks = 0;
 }

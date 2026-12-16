@@ -86,13 +86,31 @@ const L=require('./rlib.js');
     o.cop={cn:cn&&TR.cars.some(c=>c.alive&&c.kind==1&&c.state==3&&c.nv)?1:cn,cb,v:+cv.toFixed(1),slide:+cs.toFixed(2)};COP.on=false;
     /* the traffic near you leans and dips; far away it does not */
     let nr=0,far=0,near=0;for(let s=0;s<120*10;s++){RACER.worldStep(1/120);for(const c of TR.cars){if(!c.alive||c.state!=0)continue;const d=Math.hypot(c.x-C.x,c.z-C.z);if(d<75){near++;nr=Math.max(nr,Math.abs(c.nvR||0),Math.abs(c.nvP||0))}else if(d>90&&(c.nvR||c.nvP))far++}}
-    o.traffic={near,bodyDeg:+(nr*57.3).toFixed(2),far};return o});
+    o.traffic={near,bodyDeg:+(nr*57.3).toFixed(2),far};
+    /* (batch 165) BURNOUT HITS: you clip a racer's back corner, nudge it from behind, slam its side (at ~120 mph on the desert race) */
+    o.hit={};
+    for(const kind of ['pit','tap','side']){
+      const ev=EV.list.find(e=>e.id=='x_desert');EV.card=null;if(EV.run)evQuit();evStart(ev);COP.on=false;
+      for(let i=0;i<120*12&&EV.run.t<3.5;i++){C.vx=C.vz=0;RACER.worldStep(1/120);for(const c of TR.cars)if(c.alive&&c.kind==0)trKill(c,0)}
+      const c=EV.run.racers.slice().sort((p,q)=>q.race.s-p.race.s)[1],fx=Math.sin(c.yaw),fz=-Math.cos(c.yaw),rx=Math.cos(c.yaw),rz=Math.sin(c.yaw);let px,pz,yaw,vx,vz;
+      if(kind=='pit'){px=c.x-fx*3.4-rx*2.3;pz=c.z-fz*3.4-rz*2.3;yaw=c.yaw+0.3;vx=c.vx+rx*6+fx*3;vz=c.vz+rz*6+fz*3}
+      else if(kind=='tap'){px=c.x-fx*5.2;pz=c.z-fz*5.2;yaw=c.yaw;vx=c.vx+fx*6;vz=c.vz+fz*6}
+      else{px=c.x-rx*2.6;pz=c.z-rz*2.6;yaw=c.yaw+0.5;vx=c.vx+rx*9;vz=c.vz+rz*9}
+      RACER.carPlace(px,pz,yaw,c.y+.4);C.vx=vx;C.vz=vz;C.shield=0;const v0=c.v,t0=C.t;let hit=0,sl=0,slide=0,vmin=1e9,bad=0;
+      for(let i=0;i<120*2.5;i++){IN.thr=i<60?1:0;IN.brk=i>=60?1:0;RACER.worldStep(1/120);if(c.hitT>=t0)hit=1;const sp=Math.hypot(c.vx,c.vz);if(sp>3)sl=Math.max(sl,Math.abs(angd(c.yaw,Math.atan2(c.vx,-c.vz))));
+        slide+=Math.abs(c.vx*Math.cos(c.yaw)+c.vz*Math.sin(c.yaw))/120;vmin=Math.min(vmin,c.v);if(![c.x,c.z,c.v,c.yaw].every(Number.isFinite))bad++}
+      IN.thr=IN.brk=0;o.hit[kind]={hit,slipDeg:Math.round(sl*57.3),slideM:+slide.toFixed(1),keep:+(vmin/v0).toFixed(2),wrecked:c.state==1?1:0,bad}}
+    if(EV.run)evQuit();return o});
   console.log('     '+JSON.stringify(a));
   ck(a.race.bad==0&&a.race.prog.length==4&&a.race.prog.every(x=>x>250),'racers drive on the tyres: 4 racers, '+a.race.prog.join('/')+' m in 20 s, no bad numbers');
   ck(a.race.slide>.3&&a.race.bodyDeg>.3,'a racer slides on its tyres (up to '+a.race.slide+' m/s sideways) and its body moves on its springs (up to '+a.race.bodyDeg+' deg)');
   ck(a.upg.ray=='3333'&&a.upg.house=='3333'&&a.upg.nz[0]>a.upg.nz[1]&&a.upg.nzD<1&&Math.abs(a.upg.sameV-1)<.001&&a.upg.engV>1.04&&a.upg.engG<1&&a.upg.seed,'racers have their own upgrades: bosses maxed, nitro '+a.upg.nz.join(' vs ')+', all-equal levels keep the pace ('+a.upg.sameV+'), engine-heavy: +'+((a.upg.engV-1)*100).toFixed(1)+' % top, '+((a.upg.engG-1)*100).toFixed(1)+' % grip; free-roam racers the same each time ('+a.race.upg.map(u=>u.join('')).join(' ')+')');
   ck(a.cop.cn>0&&a.cop.cb==0&&a.cop.v>15,'police cars drive on the tyres (top '+a.cop.v+' m/s, slide up to '+a.cop.slide+' m/s, no bad numbers)');
   ck(a.traffic.near>0&&a.traffic.bodyDeg>.05&&a.traffic.far==0,'traffic near you rides its springs (up to '+a.traffic.bodyDeg+' deg), none further than 80 m');
+  const H=a.hit;
+  ck(H.pit.hit&&H.pit.slipDeg>60&&!H.pit.bad,'a hit on a racer\'s back corner spins it on its tyres ('+H.pit.slipDeg+' deg'+(H.pit.wrecked?', into the wall: wrecked':'')+')');
+  ck(H.tap.hit&&H.tap.slipDeg<15&&H.tap.keep>.75&&!H.tap.bad,'a nudge from behind just pushes it on ('+H.tap.slipDeg+' deg, keeps '+Math.round(H.tap.keep*100)+' % of its speed)');
+  ck(H.side.hit&&H.side.slideM>4&&!H.side.bad,'a side slam carries it across the road ('+H.side.slideM+' m sideways, '+H.side.slipDeg+' deg'+(H.side.wrecked?', wrecked':'')+')');
   if(T2.errs&&T2.errs.length)ck(false,'page errors: '+T2.errs.slice(0,3).join(' | '));
   console.log(fails?fails+' FAILED':'all passed');
   await T2.close();
