@@ -182,7 +182,7 @@ function fxUpdate(dt) {
       }
     }
   }
-  if (WRECK.S.length) wreckUpdate();
+  if (WRECK.S.length || WRECK.Dm.length) wreckUpdate();
   for (const s of SMOKE) {
     if (s.age < s.life) {
       s.age += dt;

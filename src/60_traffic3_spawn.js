@@ -413,6 +413,7 @@ function worldStep(dt) {
   lampTick(dt);
   if (GAME.lock) gameLockInputs();
   carStep(dt);
+  if (VEH.on && WRECK.S.length) wreckPlow(); /* (batch 166) pushing through rubble */
   crashTick(dt);
   boostTick(dt);
   slipTick(dt);

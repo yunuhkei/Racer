@@ -29,7 +29,10 @@ const WRECK = {
   P: [] /* the pieces */,
   lt: 0,
   dirty: true,
-  gl: null
+  gl: null,
+  Dm: [] /* (batch 166, REAL PHYS) the dents and holes in standing buildings: {j, t0, x, z, pile, pn, px, pz, dust, mound: null, hole} */,
+  hp: [] /* per COLO index: the damage it has taken (it comes down at 1) */,
+  ht: [] /* per COLO index: when it was last hit */
 };
 function wreckReg(j, gy, parts) {
   if (WRECK.D[j] === undefined) WRECK.I.push(j);
@@ -74,6 +77,7 @@ function wreckHit(j, vi, sp) {
     wreckPunch(j, sp);
     return 2;
   }
+  if (VEH.on) return wreckDent(j, vi, h, thr);
   if (sp < thr || vi < thr * 0.85) return false; /* (batch 111) only a bad crash: nearly head-on at 72 mph for a house, 87 mph for a 30 m block, 121 mph for a tower (it was 40 / 60 / 100 mph at any angle) */
   wreckFall(j, true, C.x + Math.sin(C.yaw) * 2, C.z - Math.cos(C.yaw) * 2);
   C.shake = 1;
@@ -151,6 +155,373 @@ function wreckPunch(j, sp) {
     sm.dust = 1;
     sm.sz = 1.8 + Math.random() * 1.6;
     sm.a = 0.3;
+  }
+}
+/* ===== (batch 166, REAL PHYS) DAMAGE WHERE YOU HIT. The owner: "a car hitting a house at even 40 mph like it would do some damage but the whole house wouldn't fall and ur car would
+   be able to push thru the rubble". With the REAL PHYS switch on a building is not all-or-nothing any more:
+   - from about 25 mph a hit cracks the wall where you hit it (scuffed paint, cracks running out from the hit, bits of plaster and brick knocked off, a puff of dust);
+   - from about 54 mph (less for a tall building, never more) it knocks a HOLE in the wall: a dark hole with a broken rim, longer cracks, chunks and pieces of the wall falling out;
+   - every hit is a normal wall crash for your car (it bounces off and takes the damage);
+   - the hits add up (WRECK.hp, 1 = down: a 40 mph hit is about a seventh of a house, a 72 mph hit nearly half, less on a tall building), and the whole building only comes
+     down at 105 mph or more head-on (a house; 175 mph for a tower), or after enough hits; smashing through at an insane speed is as before (wreckPunch);
+   - what comes down is not a solid block any more: the rubble is loose (wreckFall lowers its colliders) and your car pushes through it (_wPlow): the heap is shoved aside in
+     front of you and piles up beside your track, the pieces in your way are thrown ahead and to the sides, and all of it slows you, more the more you shove.
+   The marks stay up to 8 at once; each goes (and the building's damage is forgotten) a minute later, once you are 70 m away and not looking. Switch off: as before. */
+function wreckDent(j, vi, h, thr) {
+  if (vi < 11 || R.time - (WRECK.ht[j] == null ? -1e9 : WRECK.ht[j]) < 0.6) return false;
+  WRECK.ht[j] = R.time;
+  const tc = thr * 1.45,
+    hp = (WRECK.hp[j] = (WRECK.hp[j] || 0) + (vi / tc) ** 2 * Math.sqrt(Math.min(1, 12 / Math.max(1, h))));
+  if (vi >= tc || hp >= 1) {
+    wreckFall(j, true, C.x + Math.sin(C.yaw) * 2, C.z - Math.cos(C.yaw) * 2);
+    C.shake = 1;
+    if (!(typeof sfxCollapse == 'function' && sfxCollapse(1, _wb(j)[0], _wb(j)[1])) && typeof sfxThump == 'function') sfxThump(1);
+    return true;
+  }
+  const hv = Math.min(thr * 0.75, 24),
+    hole = vi >= hv ? 0.35 + 0.45 * Math.min(1, (vi - hv) / (tc - hv)) + Math.min(0.3, hp * 0.3) : 0;
+  wreckMark(j, hole, Math.min(1, (vi - 11) / (hv - 11)));
+  C.shake = Math.max(C.shake || 0, hole ? 0.9 : 0.5);
+  return false;
+}
+function wreckUnmark(rec) {
+  WRECK.Dm = WRECK.Dm.filter(r => r !== rec);
+  WRECK.P = WRECK.P.filter(P => P.dm !== rec);
+  if (!WRECK.Dm.some(r => r.j === rec.j)) WRECK.hp[rec.j] = 0;
+  WRECK.dirty = true;
+  WRECK.bt = -1e9;
+}
+/* the marks of a hit on building j where the car is: hole 0 (cracks only) or 0.35-1 (its size), k 0-1 how hard */
+function wreckMark(j, hole, k) {
+  if (WRECK.Dm.length >= 8) wreckUnmark(WRECK.Dm[0]);
+  const b = _wb(j),
+    cs = b[4],
+    sn = b[5],
+    gy = WRECK.D[j],
+    parts = WRECK.L[j] || [[b[0], b[1], b[2], b[3], gy, QH.CO[j * 7 + 6], 150, 146, 140, 127, 0]];
+  /* the part (house of a row) the car is at, and its wall facing the car */
+  let best = null,
+    bd = 1e9;
+  for (const p of parts) {
+    const dx = C.x - p[0],
+      dz = C.z - p[1],
+      lx = dx * cs + dz * sn,
+      lz = -dx * sn + dz * cs,
+      d = Math.max(Math.abs(lx) - p[2], Math.abs(lz) - p[3]);
+    if (d < bd) {
+      bd = d;
+      best = [p, lx, lz];
+    }
+  }
+  const [p, lx, lz] = best,
+    xf = Math.abs(lx) - p[2] > Math.abs(lz) - p[3],
+    hs = xf ? p[3] : p[2],
+    m = Math.min(0.6, hs * 0.5),
+    Ol = xf ? [Math.sign(lx) || 1, 0] : [0, Math.sign(lz) || 1],
+    Tl = xf ? [0, 1] : [1, 0],
+    fl = xf ? [Ol[0] * p[2], clamp(lz, -hs + m, hs - m)] : [clamp(lx, -hs + m, hs - m), Ol[1] * p[3]],
+    Wd = (a, c) => [a * cs - c * sn, a * sn + c * cs],
+    O = Wd(Ol[0], Ol[1]),
+    T = Wd(Tl[0], Tl[1]),
+    f0 = Wd(fl[0], fl[1]),
+    Fx = p[0] + f0[0],
+    Fz = p[1] + f0[1],
+    ua = xf ? fl[1] : fl[0],
+    y0 = Math.max(p[4], gy, terrainH(Fx, Fz), groundAt(Fx + O[0] * 1.2, Fz + O[1] * 1.2, C.y + 2)) /* the pavement in front of the wall */,
+    yc = Math.min(y0 + 0.85, p[5] - 0.4),
+    uLo = -hs - ua + 0.05,
+    uHi = hs - ua - 0.05,
+    vLo = y0 - yc + 0.02,
+    vHi = p[5] - yc - 0.05,
+    R0 = 9,
+    pn = Math.ceil((R0 * 2) / 1.2),
+    rec = {j, t0: R.time, x: Fx, z: Fz, gy, pile: new Float32Array(pn * pn).fill(-1e9), pn, px: Fx - R0, pz: Fz - R0, dust: 0, mound: null, hole, mark: 1},
+    off0 = WRECK.Dm.filter(r => r.j === j).length * 0.004,
+    out = [],
+    /* a flat mark on the wall: points (u along the wall, v up from the hit), off metres out from it */
+    dec = (pts, off, c) => {
+      const Q = pts.map(([u, v]) => {
+          u = clamp(u, uLo, uHi);
+          v = clamp(v, vLo, vHi);
+          return [Fx + T[0] * u + O[0] * (off + off0), yc + v, Fz + T[1] * u + O[1] * (off + off0)];
+        }),
+        P = _wHexa(Q, [-O[0] * 0.06, 0, -O[1] * 0.06], _wPlain(c), _wPlain(c), _wPlain(c));
+      P.k = 5;
+      P.st = 2;
+      P.nd = 1;
+      out.push(P);
+    },
+    /* a crack: a jagged line out from (u, v) in direction a, n segments, tapering */
+    crack = (u, v, a, L, w, n) => {
+      for (let i = 0; i < n; i++) {
+        a += (_wr() - 0.5) * 0.7;
+        const l = (L / n) * (0.7 + _wr() * 0.6),
+          u1 = u + Math.cos(a) * l,
+          v1 = v + Math.sin(a) * l,
+          w1 = w * 0.6,
+          nx = -Math.sin(a),
+          ny = Math.cos(a);
+        dec(
+          [
+            [u - nx * w * 0.5, v - ny * w * 0.5],
+            [u1 - nx * w1 * 0.5, v1 - ny * w1 * 0.5],
+            [u1 + nx * w1 * 0.5, v1 + ny * w1 * 0.5],
+            [u + nx * w * 0.5, v + ny * w * 0.5]
+          ],
+          0.05,
+          [34, 31, 28]
+        );
+        if (i == 0 && _wr() < 0.5) crack(u1, v1, a + (_wr() < 0.5 ? 0.8 : -0.8), L * 0.4, w1 * 0.8, 2);
+        u = u1;
+        v = v1;
+        w = w1;
+      }
+    },
+    rgb = [p[6], p[7], p[8]];
+  /* scuffed paint showing the plaster, and the dark scrape of the car's nose */
+  {
+    const r = 0.5 + 0.6 * k + hole * 0.6,
+      pts = [];
+    for (let i = 0; i < 4; i++) {
+      const a = (i + 0.5) * (TAU / 4) + (_wr() - 0.5) * 0.6,
+        rr = r * (0.75 + _wr() * 0.5);
+      pts.push([Math.cos(a) * rr * 1.3, Math.sin(a) * rr]);
+    }
+    dec(pts, 0.03, [150, 142, 130]);
+    const sl = 0.9 + k * 0.9;
+    dec(
+      [
+        [-sl, -0.25],
+        [sl, -0.2 + (_wr() - 0.5) * 0.1],
+        [sl, 0.05],
+        [-sl, 0.02]
+      ],
+      0.035,
+      [58, 54, 50]
+    );
+  }
+  /* the hole: a dark ragged opening and its broken rim */
+  let hr = 0;
+  if (hole) {
+    hr = 0.5 + 0.9 * hole;
+    const I = [],
+      Ou = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU + (_wr() - 0.5) * 0.4,
+        r = hr * (0.8 + _wr() * 0.35),
+        r2 = r * (1.22 + _wr() * 0.3);
+      I.push([Math.cos(a) * r * 1.15, Math.sin(a) * r]);
+      Ou.push([Math.cos(a) * r2 * 1.15, Math.sin(a) * r2]);
+    }
+    for (let i = 0; i < 8; i += 2) dec([[0, 0], I[i], I[(i + 1) % 8], I[(i + 2) % 8]], 0.07, [15, 13, 12]);
+    for (let i = 0; i < 8; i++) dec([I[i], I[(i + 1) % 8], Ou[(i + 1) % 8], Ou[i]], 0.055, i & 1 ? _WCON : [128, 121, 112]);
+  }
+  /* cracks running out from the hit (longer from a hole, fewer and shorter toward the ground) */
+  const nr = 4 + Math.round(k * 3) + (hole ? 3 : 0);
+  for (let i = 0; i < nr; i++) {
+    const a = ((i + _wr() * 0.6) / nr) * TAU,
+      dn = Math.sin(a) < -0.3 ? 0.5 : 1;
+    crack(Math.cos(a) * hr, Math.sin(a) * hr * 0.9, a, (1 + k * 1.4 + hole * 2.2) * (0.7 + _wr() * 0.6) * dn, 0.08 + hole * 0.04, 3);
+  }
+  /* what is knocked off: bits of plaster and brick, and from a hole pieces of the wall; they fall out of the wall toward the car */
+  const nc = 4 + Math.round(k * 5) + (hole ? 8 : 0),
+    np = hole ? 3 + Math.round(hole * 3) : 0;
+  for (let i = 0; i < nc + np; i++) {
+    const pan = i >= nc,
+      a = _wr() * TAU,
+      rr = (hr || 0.4) * Math.sqrt(_wr()),
+      u = Math.cos(a) * rr,
+      v = Math.max(vLo + 0.3, Math.sin(a) * rr),
+      X0 = Fx + T[0] * u + O[0] * 0.15,
+      Z0 = Fz + T[1] * u + O[1] * 0.15,
+      Y0 = yc + v,
+      sz = pan ? 0.35 + _wr() * 0.3 : 0.1 + _wr() * 0.18,
+      sh = 0.6 + _wr() * 0.4,
+      cc = pan || _wr() < 0.5 ? [rgb[0] * sh, rgb[1] * sh, rgb[2] * sh] : [_WPLA[0] * sh, _WPLA[1] * sh, _WPLA[2] * sh],
+      Q = pan
+        ? [
+            [X0 - T[0] * sz, Y0 - sz, Z0 - T[1] * sz],
+            [X0 + T[0] * sz, Y0 - sz * (0.7 + _wr() * 0.5), Z0 + T[1] * sz],
+            [X0 + T[0] * sz * (0.6 + _wr() * 0.5), Y0 + sz, Z0 + T[1] * sz * (0.6 + _wr() * 0.5)],
+            [X0 - T[0] * sz, Y0 + sz * (0.7 + _wr() * 0.4), Z0 - T[1] * sz]
+          ]
+        : [
+            [X0 - sz, Y0, Z0 - sz * 0.8],
+            [X0 + sz * (0.6 + _wr() * 0.6), Y0, Z0 - sz * 0.7],
+            [X0 + sz, Y0, Z0 + sz],
+            [X0 - sz * 0.7, Y0, Z0 + sz * (0.6 + _wr() * 0.6)]
+          ],
+      P = _wHexa(Q, pan ? [-O[0] * 0.22, 0, -O[1] * 0.22] : [0, -(0.08 + _wr() * 0.15), 0], _wPlain(cc), _wPlain(pan ? _WPLA : cc), _wPlain(_WCON)),
+      vo = 1 + _wr() * (pan ? 1.6 : 3.5) + hole * 1.5;
+    P.k = pan ? 1 : 4;
+    P.t0 = R.time + _wr() * (pan ? 0.35 : 0.1);
+    P.v = [O[0] * vo + T[0] * (_wr() - 0.5) * 3, pan ? 0.3 : 0.5 + _wr() * 2.5, O[1] * vo + T[1] * (_wr() - 0.5) * 3];
+    P.w = pan ? [T[0] * (2 + _wr() * 3), (_wr() - 0.5), T[1] * (2 + _wr() * 3)] : [(_wr() - 0.5) * 12, (_wr() - 0.5) * 12, (_wr() - 0.5) * 12];
+    P.lean = 0.5;
+    out.push(P);
+  }
+  for (const P of out) {
+    P.s = -1;
+    P.dm = rec;
+    WRECK.P.push(P);
+  }
+  WRECK.Dm.push(rec);
+  WRECK.dirty = true;
+  WRECK.bt = -1e9;
+  WRECK.marks = (WRECK.marks || 0) + 1;
+  /* a puff of dust off the wall */
+  const dn = 5 + Math.round(k * 4) + (hole ? 8 : 0);
+  for (let i = 0; i < dn; i++) {
+    const sm = smokeNew(),
+      a = (Math.random() - 0.5) * 2.4,
+      v = 1 + Math.random() * 2.5;
+    sm.x = Fx + O[0] * 0.4 + T[0] * (Math.random() - 0.5) * 2;
+    sm.z = Fz + O[1] * 0.4 + T[1] * (Math.random() - 0.5) * 2;
+    sm.y = yc + (Math.random() - 0.3) * 1.2;
+    sm.vx = O[0] * v * Math.cos(a) + T[0] * v * Math.sin(a);
+    sm.vz = O[1] * v * Math.cos(a) + T[1] * v * Math.sin(a);
+    sm.vy = 0.2 + Math.random() * 0.8;
+    sm.age = -Math.random() * 0.1;
+    sm.life = 1.8 + Math.random() * 1.6;
+    sm.k = 0;
+    sm.dark = 0;
+    sm.fire = 0;
+    sm.gv = 0;
+    sm.dust = 1;
+    sm.sz = 1.2 + Math.random() * (hole ? 1.6 : 0.8);
+    sm.a = 0.22 + Math.random() * 0.1;
+  }
+  if (hole && typeof sfxDebris == 'function') sfxDebris(Fx, yc, Fz, Math.min(1, 0.5 + hole * 0.5));
+}
+/* each world step (60_traffic3_spawn.js), with the switch on */
+function wreckPlow() {
+  for (let si = 0; si < WRECK.S.length; si++) if (WRECK.S[si] && WRECK.S[si].soft) _wPlow(si, WRECK.S[si]);
+}
+/* (batch 166, REAL PHYS) PUSHING THROUGH THE RUBBLE of broken slot si: the heap in front of the car is shoved down and aside (it piles up round the track), what lies in the way is
+   thrown ahead and to the sides, and the car loses speed for what it shoves */
+function _wPlow(si, s) {
+  const M = s.mound;
+  if (!M || M.kk < 0.6) return;
+  const sp = Math.hypot(C.vx, C.vz);
+  if (sp < 0.5) return;
+  const sy = Math.sin(C.yaw),
+    cy = Math.cos(C.yaw),
+    fx = C.x + sy * 1.3,
+    fz = C.z - cy * 1.3,
+    [bx, bz, hx, hz, cs, sn] = M.box,
+    dx = fx - bx,
+    dz = fz - bz,
+    lx = dx * cs + dz * sn,
+    lz = -dx * sn + dz * cs;
+  if (Math.abs(lx) > hx + 1.5 || Math.abs(lz) > hz + 1.5 || C.y > terrainH(fx, fz) + (M.H || 2) + 1.5) return;
+  const N = M.N,
+    n1 = N + 1,
+    cw = (2 * hx) / N,
+    ch = (2 * hz) / N,
+    r1 = 2.3,
+    r2 = 3.8,
+    i0 = Math.max(1, Math.floor((lx - r2 + hx) / cw)),
+    i1 = Math.min(N - 1, Math.ceil((lx + r2 + hx) / cw)),
+    k0 = Math.max(1, Math.floor((lz - r2 + hz) / ch)),
+    k1 = Math.min(N - 1, Math.ceil((lz + r2 + hz) / ch)),
+    ring = [];
+  let rem = 0;
+  for (let i = i0; i <= i1; i++)
+    for (let k = k0; k <= k1; k++) {
+      const o = i * n1 + k,
+        d = Math.hypot(-hx + i * cw - lx, -hz + k * ch - lz);
+      if (d < r1) {
+        const e = M.hh[o] - 0.15;
+        if (e > 0) {
+          rem += e;
+          M.hh[o] = 0.15;
+          M.gn[o * 3] = 0;
+          M.gn[o * 3 + 1] = 127;
+          M.gn[o * 3 + 2] = 0;
+        }
+      } else if (d < r2) ring.push(o);
+    }
+  if (rem > 0) {
+    const add = (rem * 0.35) / Math.max(1, ring.length),
+      cap = (M.H || 2) * 1.15,
+      vol = rem * cw * ch,
+      f = Math.exp(-0.01 * vol);
+    for (const o of ring) M.hh[o] = Math.min(cap, M.hh[o] + add);
+    C.vx *= f;
+    C.vz *= f;
+    C.shake = Math.max(C.shake || 0, Math.min(0.6, vol * 0.04));
+    if (!(M.hot > R.time)) {
+      WRECK.dirty = true;
+      WRECK.bt = -1e9;
+    }
+    M.hot = R.time + 0.5;
+    M.hotOn = 1;
+    M.bk = 0;
+    WRECK.plowed = (WRECK.plowed || 0) + vol;
+    if (Math.random() < Math.min(0.8, vol * 0.3)) {
+      const sm = smokeNew(),
+        a = Math.random() * TAU;
+      sm.x = fx + Math.cos(a) * 1.5;
+      sm.z = fz + Math.sin(a) * 1.5;
+      sm.y = terrainH(fx, fz) + 0.6;
+      sm.vx = Math.cos(a) * 1.5 + C.vx * 0.2;
+      sm.vz = Math.sin(a) * 1.5 + C.vz * 0.2;
+      sm.vy = 0.5;
+      sm.age = 0;
+      sm.life = 2 + Math.random() * 1.5;
+      sm.k = 0;
+      sm.dark = 0;
+      sm.fire = 0;
+      sm.gv = 0;
+      sm.dust = 1;
+      sm.sz = 1.6 + Math.random();
+      sm.a = 0.2;
+    }
+  }
+  /* the pieces in the way, and the pile they lay on */
+  if (R.time - (s.kt || 0) < 0.06) return;
+  s.kt = R.time;
+  const c0 = Math.floor((fx - 2.6 - s.px) / 1.2),
+    c1 = Math.floor((fx + 2.6 - s.px) / 1.2),
+    e0 = Math.floor((fz - 2.6 - s.pz) / 1.2),
+    e1 = Math.floor((fz + 2.6 - s.pz) / 1.2);
+  for (let e = Math.max(0, e0); e <= Math.min(s.pn - 1, e1); e++) for (let c = Math.max(0, c0); c <= Math.min(s.pn - 1, c1); c++) s.pile[e * s.pn + c] = -1e9;
+  let n = 0;
+  for (const P of WRECK.P) {
+    if (P.s !== si || P.mound || (P.st != 2 && P.st != 3)) continue;
+    const ddx = P.c[0] - fx,
+      ddz = P.c[2] - fz;
+    if (ddx * ddx + ddz * ddz > 6.8 || P.c[1] > C.y + 3.5) continue;
+    if (P.sz == null) {
+      let q = 0;
+      for (let a = 0; a < 24; a++) q = Math.max(q, Math.abs(P.q[a]));
+      P.sz = q;
+    }
+    const m = clamp(1.3 / (0.4 + P.sz), 0.25, 1.4),
+      sd = ddx * cy + ddz * sy > 0 ? 1 : -1,
+      al = (0.5 + _wr() * 0.4) * m,
+      lt = (1 + _wr() * 2.5) * m;
+    P.v = [C.vx * al + cy * sd * lt, (1 + _wr() * 2.5) * m, C.vz * al + sy * sd * lt];
+    P.w = [(_wr() - 0.5) * 6 * m, (_wr() - 0.5) * 4 * m, (_wr() - 0.5) * 6 * m];
+    P.st = 1;
+    P.bk = 0;
+    P.b = 0;
+    P.tf = 0;
+    P.t0 = R.time;
+    /* a piece costs the car a little speed the first time it is shoved (not again each time it lands back in front) */
+    if (!(R.time - (P.kt || -1e9) < 1.5)) {
+      const kf = 1 - Math.min(0.015, 0.004 * P.sz * P.sz);
+      C.vx *= kf;
+      C.vz *= kf;
+    }
+    P.kt = R.time;
+    n++;
+  }
+  if (n) {
+    WRECK.dirty = true;
+    WRECK.bt = -1e9;
+    WRECK.kicked = (WRECK.kicked || 0) + n;
+    if (typeof sfxDebris == 'function') sfxDebris(fx, C.y, fz, Math.min(1, 0.3 + n * 0.1));
   }
 }
 const _wr = () => Math.random();
@@ -527,7 +898,7 @@ function _wMound(s, box, H, rgb) {
       const a = i * n1 + k;
       for (const o of [a, a + n1, a + n1 + 1, a, a + n1 + 1, a + 1]) ix[v++] = o;
     }
-  return {mound: 1, n: N * N * 6, ix, gx, gz, tb, hh, gn, gc, N, box: [bx, bz, hx, hz, cs, sn], kk: 0, s: s, st: 0, bk: 0, t0: 0};
+  return {mound: 1, H, n: N * N * 6, ix, gx, gz, tb, hh, gn, gc, N, box: [bx, bz, hx, hz, cs, sn], kk: 0, s: s, st: 0, bk: 0, t0: 0};
 }
 function _wMoundY(M, x, z) {
   const [bx, bz, hx, hz, cs, sn] = M.box,
@@ -625,6 +996,17 @@ function wreckFall(j, main, ix, iz, punch) {
   s.mound = _wMound(si, box, H, rgb);
   s.mound.t0 = R.time;
   WRECK.S[si] = s;
+  /* (batch 166, REAL PHYS) its marks go with it, and its rubble is loose: you can push through it (_wPlow); it is solid again when it stands up (wreckRespawn) */
+  for (const r of WRECK.Dm.filter(r => gone.includes(r.j))) wreckUnmark(r);
+  for (const k of gone) WRECK.hp[k] = 0;
+  if (VEH.on && !punch) {
+    s.top0 = {};
+    s.soft = 1;
+    for (const k of gone) {
+      s.top0[k] = QH.CO[k * 7 + 6];
+      QH.CO[k * 7 + 6] = WRECK.D[k] - 8;
+    }
+  }
   const o = si * 4;
   WRECK.A[o] = box[0];
   WRECK.A[o + 1] = box[1];
@@ -763,6 +1145,7 @@ function _wLie(P, dt) {
 function wreckRespawn(si) {
   const s0 = WRECK.S[si];
   if (s0 && s0.top0) for (const k in s0.top0) QH.CO[k * 7 + 6] = s0.top0[k]; /* (batch 112) smashed through: solid again */
+  if (s0) for (const k of s0.gone) WRECK.hp[k] = 0;
   WRECK.S[si] = null;
   WRECK.P = WRECK.P.filter(P => P.s !== si);
   const o = si * 4;
@@ -779,6 +1162,18 @@ function wreckUpdate() {
       d = Math.hypot(dx, dz);
     if (d > 70 && (dx * Math.sin(C.yaw) - dz * Math.cos(C.yaw)) / d < 0.3) wreckRespawn(si);
   }
+  /* (batch 166) the marks on standing buildings go a minute later, once you are away and not looking */
+  for (const r of WRECK.Dm) {
+    if (R.time - r.t0 < 60) continue;
+    const dx = r.x - C.x,
+      dz = r.z - C.z,
+      d = Math.hypot(dx, dz);
+    if (d > 70 && (dx * Math.sin(C.yaw) - dz * Math.cos(C.yaw)) / d < 0.3) {
+      wreckUnmark(r);
+      break;
+    }
+  }
+
   for (let k = WRECK.q.length - 1; k >= 0; k--)
     if (R.time >= WRECK.q[k][1]) {
       const [j, , x, z] = WRECK.q[k];
@@ -790,8 +1185,12 @@ function wreckUpdate() {
   if (!dt) return;
   const G = typeof GRAV != 'undefined' ? GRAV : 24;
   for (const P of WRECK.P) {
+    if (P.hotOn && !(P.hot > R.time)) {
+      P.hotOn = 0;
+      WRECK.dirty = true;
+    }
     if (P.st == 2) continue;
-    const s = WRECK.S[P.s];
+    const s = P.dm || WRECK.S[P.s];
     if (!s) continue;
     if (P.mound) {
       P.kk = _wss(P.t0 + 0.25, P.t0 + 1.7, R.time);
@@ -848,7 +1247,7 @@ function wreckUpdate() {
       rx = Math.max(rx, Math.abs(M[0] * x + M[3] * y + M[6] * z), Math.abs(M[2] * x + M[5] * y + M[8] * z));
     }
     /* (the pieces already down add at most ~1 m on top of the mound, so the heap stays low wherever the ground slopes) */
-    const gr = Math.max(terrainH(P.c[0], P.c[2]) - 0.05, _wMoundY(s.mound, P.c[0], P.c[2]) - 0.15),
+    const gr = Math.max(terrainH(P.c[0], P.c[2]) - 0.05, (s.mound ? _wMoundY(s.mound, P.c[0], P.c[2]) : -1e9) - 0.15),
       sup = Math.max(gr, Math.min(gr + 0.9, _wPile(s, P.c[0], P.c[2])));
     if (P.c[1] + lo <= sup && P.v[1] <= 0) {
       P.c[1] = sup - lo;
@@ -942,7 +1341,7 @@ function _wFill(L) {
     }
     const M = P.M,
       c = P.c,
-      t = P.st == 2 ? 0.42 : Math.min(0.42, P.tf * 0.35),
+      t = P.nd ? 0 : P.st == 2 ? 0.42 : Math.min(0.42, P.tf * 0.35),
       /* and each its own shade once it is down, so the heap reads as many broken pieces */
       t1 = (1 - t) * (1 - (1 - P.dk) * (t / 0.42));
     for (let v = 0; v < 36; v++, k++) {
@@ -986,7 +1385,7 @@ function wreckPrep() {
   if (WRECK.dirty && R.time - (WRECK.bt || -1e9) > 0.3) {
     WRECK.bt = R.time;
     WRECK.dirty = false;
-    for (const P of WRECK.P) if (P.st == 2) P.bk = 1;
+    for (const P of WRECK.P) P.bk = P.st == 2 && !(P.hot > R.time) ? 1 : 0; /* (batch 166) a heap being pushed is redrawn each frame */
     const S = WRECK.P.filter(P => P.bk);
     gl.bindBuffer(gl.ARRAY_BUFFER, Z.sv);
     gl.bufferData(gl.ARRAY_BUFFER, _wFill(S), gl.STATIC_DRAW);
