@@ -28,3 +28,6 @@ Owner feedback on v3: the road layout had "no soul" next to the reference maps, 
 Owner feedback on v4: still lacked energy; towns should be backdrops with main roads through them, like the reference racing maps (no big drivable cities).
 - Towns are scenery: building blocks grow along the roads that pass through them, alleys are not drivable. Only the main roads through a town are roads.
 - More loops and cross-links (44 roads), dirt shortcuts with jumps, two highway tunnels, roads drawn bolder.
+
+## In the game (batch 169)
+county5.py's last block exports `assets/map2/` (grid.bin, map2.json, map.jpg); build.py embeds them and `src/19_map2.js` builds the county from them when NEW MAP is on (pause > CONTROLS, or `?map=2`). Re-run `python3 mapplan/county5.py` after changing the plan, then build.

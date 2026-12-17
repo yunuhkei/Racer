@@ -267,6 +267,7 @@ const ISLES = [
   [800, 4150, 360]
 ];
 function coastD(x, z) {
+  if (MAP2) return m2Coast(x, z);
   const dx = x - COAST_C[0],
     dz = z - COAST_C[1],
     r = Math.hypot(dx, dz),
@@ -287,6 +288,7 @@ function coastD(x, z) {
   return d + (fbm(x * 0.0035, z * 0.0035, 29, 3) - 0.5) * 110;
 }
 function baseH(x, z) {
+  if (MAP2) return m2BaseH(x, z);
   let h = 9 + (fbm(x * 0.0011, z * 0.0011, 3, 4) - 0.5) * 15;
   const hm = sstep(-300, 1500, x) * sstep(500, -1000, z) + 0.2 * sstep(-1800, -800, z);
   h += hm * 38 * (0.25 + 0.75 * fbm(x * 0.0012 + 3, z * 0.0012, 5, 4)) * (1.2 * (fbm(x * 0.0021, z * 0.0021, 6, 2) - 0.2));

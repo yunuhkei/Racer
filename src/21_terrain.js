@@ -680,6 +680,7 @@ function railPass() {
 }
 /* ground colour map (sqrt-linear bytes) */
 function genColors() {
+  if (MAP2) return m2GenColors();
   const CN = W.CN,
     N = W.N,
     half = W.half,
@@ -769,6 +770,7 @@ function genColors() {
   }
 }
 function forestAt(x, z, h, sl, dr, zl, fl0) {
+  if (MAP2) return m2Forest(x, z, h, sl, dr);
   if (h < 7 || h > 300 || sl > 0.5 || dr < 26) return false;
   if (inBox(x, z, CITY, 80) || inBox(x, z, VALLEY, 80) || inBox(x, z, PARK, 40) || inBox(x, z, BEACH, 60) || inBox(x, z, RESORT, 60))
     return false;

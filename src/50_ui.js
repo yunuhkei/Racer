@@ -456,6 +456,7 @@ function mapInit() {
     stroke(r, K2 * (r.city ? 0.55 : big ? 1.5 : 1.1), r.city ? '#c9ced6' : big ? '#ffd36a' : '#ffffff');
   }
   UI.mapSc = sc;
+  if (MAP2) m2MapPicture(cv);
 }
 /* safe houses (green = yours, grey = locked) and cops, drawn on top of the baked map */
 function mapOverlay(ctx, pxm, s) {
@@ -609,6 +610,7 @@ const REGIONS = [
   ['Suburbs', () => true]
 ];
 function regionName() {
+  if (MAP2) return m2Region(C.x, C.z);
   for (const r of REGIONS) if (r[1]()) return r[0];
   return '';
 }

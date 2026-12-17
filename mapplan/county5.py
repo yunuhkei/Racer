@@ -954,3 +954,63 @@ print('roads', len(R))
 print({k: round(v / 1000, 1) for k, v in lens.items()}, 'town blocks', sum(len(t['blocks']) for t in TOWN_OUT))
 json.dump(dict(coast=LAND, lake=LAKE, salt=SALTL, island=ISL, rivers=RIVERS, roads=[dict(cls=r['cls'], name=r['name'], pts=r['pts'], closed=r['closed']) for r in R], towns=TOWN_OUT),
           open('mapplan/county_v5.json', 'w'))
+
+# =====================================================================================================
+# EXPORT for the game (assets/map2): heights, coast distance, ground types, roads, the map picture
+# =====================================================================================================
+import os, base64
+os.makedirs('assets/map2', exist_ok=True)
+GS2 = 256; st = RG // GS2
+HS = 0.5                                                      # plan metres -> game metres
+Hg2 = H.reshape(GS2, st, GS2, st).mean((1, 3)) * HS
+# (rivers and Crystal Lake get their own water level in the game: the grid keeps the valley floors as they are)
+LmL = rast([LAND, ISL])                                       # land with the lake counted as land (the sea alone is the sea)
+Lg2 = LmL.reshape(GS2, st, GS2, st).mean((1, 3))
+Hg2 = np.where(Lg2 < 0.5, np.minimum(Hg2, -12), Hg2)
+hq = np.clip((Hg2 + 60) / 720 * 65535, 0, 65535).astype('>u2')
+# signed distance to the shore (inland +), 10 m units, from the full-res land mask
+lmg = Lg2 > 0.5; G2 = GS2; INF_ = 1e9
+def chamfer(mask):
+    d = np.where(mask, 0, INF_).astype(np.float64).tolist(); c1, c2 = 1.0, 1.4142
+    for i in range(G2):
+        for j in range(G2):
+            v = d[i][j]
+            if i: v = min(v, d[i - 1][j] + c1, d[i - 1][j - 1] + c2 if j else INF_, d[i - 1][j + 1] + c2 if j < G2 - 1 else INF_)
+            if j: v = min(v, d[i][j - 1] + c1)
+            d[i][j] = v
+    for i in range(G2 - 1, -1, -1):
+        for j in range(G2 - 1, -1, -1):
+            v = d[i][j]
+            if i < G2 - 1: v = min(v, d[i + 1][j] + c1, d[i + 1][j + 1] + c2 if j < G2 - 1 else INF_, d[i + 1][j - 1] + c2 if j else INF_)
+            if j < G2 - 1: v = min(v, d[i][j + 1] + c1)
+            d[i][j] = v
+    return np.array(d)
+cell_ = 2 * M / G2
+sd_ = np.where(lmg, chamfer(~lmg), -chamfer(lmg)) * cell_ - np.where(lmg, cell_ / 2, -cell_ / 2)
+sdg = np.clip(sd_ / 10, -127, 127).astype(np.int8)
+# ground types
+cls_ = np.ones(H.shape, np.uint8)                              # 1 grass
+cls_[forest] = 2
+cls_[(farmM > 0.5)] = 3
+cls_[(desert > 0.5)] = 4
+cls_[(rockM > 0.5) | (steep > 0.5)] = 5
+cls_[(snowM > 0.5)] = 6
+cls_[beach & ~west_rock] = 7
+cls_[beach & west_rock] = 5
+cls_[saltM > 0.5] = 8
+cls_[townM > 0.5] = 9
+cls_[LmL < 0.5] = 0
+cls_[lakeM > 0.5] = 10
+clg = cls_[st // 2::st, st // 2::st]
+blob = hq.tobytes() + sdg.tobytes() + clg.astype(np.uint8).tobytes()
+roads_ = []
+for r in R:
+    ln = r['line']; step_ = 3
+    pts_ = [(round(x, 1), round(z, 1)) for x, z in ln[::step_]]
+    if not r['closed'] and pts_[-1] != (round(ln[-1][0], 1), round(ln[-1][1], 1)): pts_.append((round(ln[-1][0], 1), round(ln[-1][1], 1)))
+    roads_.append(dict(c=r['cls'], n=r['name'], p=pts_, cl=1 if r['closed'] else 0, num=r.get('num'), tun=[[list(a_), list(b_)] for a_, b_ in r.get('tun', [])]))
+towns_ = [dict(n=t['n'], c=list(t['core']), r=t['cr'], st=t['style']) for t in TOWNS]
+json.dump(dict(gs=GS2, hs=HS, roads=roads_, jumps=JUMPS, towns=towns_, rivers=[dict(p=[[round(x, 1), round(z, 1)] for x, z in pl[::2]], w0=w0, w1=w1, dry=1 if k_ == 3 else 0) for k_, (pl, w0, w1) in enumerate(RIVL)], lake=[[round(x, 1), round(z, 1)] for x, z in LAKE]), open('assets/map2/map2.json', 'w'), separators=(',', ':'))
+open('assets/map2/grid.bin', 'wb').write(blob)
+im.crop((0, 0, OUT, OUT)).resize((1400, 1400), Image.LANCZOS).save('assets/map2/map.jpg', quality=80, optimize=True)
+print('exported', len(blob), 'bytes grid,', len(roads_), 'roads, map.jpg', os.path.getsize('assets/map2/map.jpg'))

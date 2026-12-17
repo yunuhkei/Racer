@@ -28,6 +28,7 @@ async function boot() {
     loadMsg(0.2, 'Laying roads…');
     await nextTick();
     await carveRoads(p => loadMsg(0.2 + p * 0.15));
+    if (MAP2) m2Recut();
     flattenGarages();
     railPass();
     loadMsg(0.38, 'Painting the ground…');
@@ -115,13 +116,13 @@ async function boot() {
     BOOT.genMs = performance.now() - t0;
     loadMsg(1, 'Ready  (' + Math.round(BOOT.genMs / 100) / 10 + ' s, ' + R.stats.buildings + ' buildings, ' + R.stats.trees + ' trees)');
     if (QS.has('go') || window.__autoGo) {
-      if (QS.has('story')) {
+      if (QS.has('story') && !MAP2) {
         storyBegin(QS.get('story') == 'new');
       }
       startRun();
     } else {
       /* STORY (continue where you left off) or FREE ROAM */ const go = $('go');
-      go.textContent = storyLabel();
+      go.textContent = MAP2 ? 'TEST DRIVE · NEW MAP' : storyLabel();
       go.style.display = 'block';
       {
         /* (batch 137) which save you are on, and the SAVES panel */ const sb = $('slotsb');
@@ -133,7 +134,7 @@ async function boot() {
       }
       go.onclick = () => {
         audioStart();
-        storyBegin(false);
+        if (!MAP2) storyBegin(false);
         startRun();
       };
     }

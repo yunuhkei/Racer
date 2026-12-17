@@ -590,6 +590,13 @@ function renderInit() {
   R.ringN = ring.length;
   R.skyB = mkBuf(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]));
   R.watB = mkBuf(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]));
+  if (MAP2 && M2.riv) {
+    /* (new county) the rivers and the lake: water surfaces above the sea's level */
+    const wv = m2WaterMesh();
+    R.rivB = mkBuf(gl.ARRAY_BUFFER, wv);
+    R.rivN = wv.length / 3;
+    G.P.riv = mkProg('riv', SH.rivV, SH.watF.replace('float dp=max(-Hb(vW.xz),0.);', 'float dp=max(vW.y-Hb(vW.xz),0.);'), ['aP']);
+  }
   /* roads */
   buildRoadHash();
   for (const p of buildRoadMeshes())
@@ -972,6 +979,22 @@ function renderFrame(w, h, sky) {
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
   gl.drawArrays(gl.TRIANGLES, 0, 6);
   R.draws++;
+  if (R.rivB) {
+    P = G.P.riv;
+    gl.useProgram(P.p);
+    setEnvU(P);
+    setMapU(P);
+    gl.uniformMatrix4fv(P.u.uVP, false, R.VP);
+    bindTex(0, R.tex.h);
+    gl.uniform1i(P.u.uH, 0);
+    bindTex(2, R.tex.nz);
+    gl.uniform1i(P.u.uNz, 2);
+    gl.bindBuffer(gl.ARRAY_BUFFER, R.rivB);
+    attrs(1);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, R.rivN);
+    R.draws++;
+  }
   if (R.fxDraw) R.fxDraw();
   gl.depthMask(true);
   gl.disable(gl.BLEND);

@@ -1328,6 +1328,7 @@ function loopRoad(id, cx, cz, r, hw, lift, flat) {
   return buildRoad({id, closed: 1, hw, lanes: 1, style: 0, lift, pts: P, flat: flat == null ? undefined : flat});
 }
 function defineRoads() {
+  if (MAP2 && m2Init()) return m2DefineRoads();
   ROADS.length = 0;
   GRIDS.length = 0;
   cityEnds.length = 0;
