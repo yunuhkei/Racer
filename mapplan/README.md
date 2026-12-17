@@ -17,3 +17,9 @@ shaded terrain from a height map (mountains, mesas, hills), farm fields, forests
 towns built from irregular blocks (Voronoi cells, boulevards along block edges, no grids) with buildings, shadows, parks;
 landmarks (circuit, airfield, docks, marina, stadium, golf, ski area, quarry, wind and solar farms, lighthouse);
 highways with interchanges, bridges and route shields. `county_v3.json` holds the coast, lakes, rivers, roads and town blocks.
+
+## v4 (current): `county_v4.png`, made by `county4.py`
+Owner feedback on v3: the road layout had "no soul" next to the reference maps, and no oval towns.
+- Each road is a list of places it must pass. Between them it is routed over the height map (A* with a grade limit per class: highways 5%, main 7.5%, country 10%, passes 14%) inside a corridor, then smoothed to its class's curve size. So roads follow river valleys, the coast, the lake shore and the desert canyon; passes climb in hairpins.
+- The land is graded round the highway and main-road corridors and carved into valleys (Frost Valley, river valleys, the canyon).
+- Towns grow along spines (Bayport round the head of the bay and up the river; Coral Point along the beach; Millbrook at a crossroads; Pinecrest along its valley; Sundown along the Strip). Blocks are Voronoi cells with seeds paired across spines, the river and roads.
