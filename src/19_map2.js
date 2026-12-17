@@ -393,6 +393,12 @@ function m2Bridges(pts, closed) {
       len = b[2] - a[2];
     i = j;
     if (len > 500 && !closed) continue; /* a road running along the water stays on its bank (only the Bay Bridge is that long) */
+    const endGap = closed ? 1e9 : Math.min(a[2], S[S.length - 1][2] - b[2]);
+    if (endGap < 150) {
+      /* water close to the road's end (a road joining at a river): a low flat bridge with short ramps, so the end itself stays on the ground */
+      if (endGap > 50) out.push({x: m[0], z: m[1], len: len + 16, h: 3.2, ramp: Math.min(40, endGap - 12)});
+      continue;
+    }
     out.push({x: m[0], z: m[1], len: len + 60, h: len > 400 ? 16 : 9, ramp: len > 400 ? 220 : 120});
   }
   return out;
@@ -567,6 +573,100 @@ function m2Region(x, z) {
   for (const t of M2.J.towns) if (Math.hypot(x - t.c[0], z - t.c[1]) < t.r * 0.8) return t.n.replace(/\b\w+/g, w => w[0] + w.slice(1).toLowerCase());
   return M2REG[m2Cls(x, z)] || '';
 }
+/* a piece of a polyline between two distances along it (closed: may wrap past the start) */
+function m2Cut(P, closed, s0, s1) {
+  const Q = closed ? P.concat(P, [P[0]]) : P,
+    S = [0];
+  for (let i = 1; i < Q.length; i++) S.push(S[i - 1] + Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]));
+  const at = s => {
+    let i = 1;
+    while (i < Q.length - 1 && S[i] < s) i++;
+    const t = clamp((s - S[i - 1]) / (S[i] - S[i - 1] || 1), 0, 1);
+    return [lerp(Q[i - 1][0], Q[i][0], t), lerp(Q[i - 1][1], Q[i][1], t)];
+  };
+  const out = [at(s0)];
+  for (let i = 0; i < Q.length; i++) if (S[i] > s0 + 1 && S[i] < s1 - 1) out.push(Q[i].slice());
+  out.push(at(s1));
+  return out;
+}
+/* the nearest point of a built road's centre line to (x,z), within lim: {r, x, z, k, d} */
+function m2OnRoad(x, z, lim, excl) {
+  let best = null;
+  for (const r of ROADS) {
+    if (r === excl) continue;
+    const c = r.closed ? r.n : r.n - 1;
+    for (let k = 0; k < c; k++) {
+      const j = (k + 1) % r.n,
+        ax = r.X[k],
+        az = r.Z[k],
+        ex = r.X[j] - ax,
+        ez = r.Z[j] - az;
+      if (Math.abs(ax - x) > lim + 20 || Math.abs(az - z) > lim + 20) continue;
+      const l2 = ex * ex + ez * ez || 1;
+      let t = ((x - ax) * ex + (z - az) * ez) / l2;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const px = ax + ex * t,
+        pz = az + ez * t,
+        d = Math.hypot(x - px, z - pz);
+      if (d < lim && (!best || d < best.d)) best = {r, x: px, z: pz, k: t > 0.5 ? j : k, d};
+    }
+  }
+  return best;
+}
+/* JOINING. A road end near a road already built is put ON that road's centre line, and (unless it meets it at a shallow angle) its last 30 m run square onto it,
+   like the old county's junctions (tJoin): so every end findJunctions looks for is there, flush, and the road reads as joined, not stopping short beside it */
+function m2Join(pts, atEnd, lim, excl) {
+  const P = atEnd ? pts.slice().reverse() : pts.slice();
+  let q = m2OnRoad(P[0][0], P[0][1], lim || 70, excl);
+  if (!q) return null;
+  const high = (r, k) => (r.br && r.br[k]) || r.Y[k] - baseH(r.X[k], r.Z[k]) > 2;
+  if (m2Wet(q.x, q.z) || high(q.r, q.k)) {
+    /* not in the middle of a bridge: slide along the road to the nearest dry spot (a junction cannot hang off a bridge deck) */
+    const r = q.r;
+    let bk = -1,
+      bd = 1e9;
+    for (let s = -150; s <= 150; s++) {
+      let k = q.k + s;
+      if (r.closed) k = (k + r.n) % r.n;
+      else if (k < 2 || k > r.n - 3) continue;
+      if (m2Wet(r.X[k], r.Z[k]) || high(r, k)) continue;
+      let ok = true;
+      for (const o of [-10, -5, 5, 10]) {
+        const kk = r.closed ? (k + o + r.n) % r.n : clamp(k + o, 0, r.n - 1);
+        if (m2Wet(r.X[kk], r.Z[kk]) || high(r, kk)) ok = false;
+      }
+      if (!ok) continue;
+      const d = Math.hypot(r.X[k] - P[0][0], r.Z[k] - P[0][1]);
+      if (d < bd) {
+        bd = d;
+        bk = k;
+      }
+    }
+    if (bk < 0) return null;
+    q = {r, x: r.X[bk], z: r.Z[bk], k: bk, d: bd};
+    /* the branch's own wet end is dropped back to dry land first */
+    while (P.length > 2 && m2Wet(P[1][0], P[1][1])) P.splice(1, 1);
+  }
+  const r = q.r,
+    [tx, tz] = _tan(r, q.k),
+    hwP = r.hw * (r.wk ? r.wk[q.k] : 1);
+  P[0] = [q.x, q.z];
+  let k = 1;
+  while (k < P.length - 2 && Math.hypot(P[k][0] - q.x, P[k][1] - q.z) < hwP + 30) k++;
+  const dx = P[k][0] - q.x,
+    dz = P[k][1] - q.z,
+    dl = Math.hypot(dx, dz) || 1,
+    cosA = Math.abs((dx * tx + dz * tz) / dl);
+  if (cosA < 0.77) {
+    const side = dx * -tz + dz * tx >= 0 ? 1 : -1,
+      L = hwP + 30;
+    P.splice(1, k - 1, [q.x - tz * side * L, q.z + tx * side * L]);
+  } else P.splice(1, k - 1);
+  const out = atEnd ? P.reverse() : P;
+  pts.length = 0;
+  for (const p of out) pts.push(p);
+  return r.id;
+}
 function m2DefineRoads() {
   m2Init();
   m2Neutralize();
@@ -580,43 +680,144 @@ function m2DefineRoads() {
   if (typeof MAPLBL != 'undefined') MAPLBL.length = 0;
   const J = M2.J,
     order = ['H', 'A', 'B', 'P', 'D'];
-  let k = 0;
+  /* (1) the plan lines, tidied, in the order they are built */
+  const lines = [];
   for (const cl of order)
-    for (const rd of J.roads) {
-      if (rd.c != cl) continue;
-      const c = M2CL[cl],
-        id = rd.n == 'Coast Highway' ? 'ring' : 'm2' + cl.toLowerCase() + k++;
-      const pts = m2Clean(m2OffRiver(rd.p.map(q => [q[0], q[1]]), M2CL[cl].hw), !!rd.cl, M2RMIN[cl]);
-      const d = Object.assign({id, pts, closed: !!rd.cl, name: rd.n, m2c: cl, bridge: m2Bridges(pts, rd.cl)}, c);
-      if (!rd.cl) {
-        d.from = m2Near(pts[0][0], pts[0][1]) || undefined;
-        d.to = m2Near(pts[pts.length - 1][0], pts[pts.length - 1][1]) || undefined;
+    for (const rd of J.roads)
+      if (rd.c == cl) lines.push({rd, cl, closed: !!rd.cl, pts: m2Clean(m2OffRiver(rd.p.map(q => [q[0], q[1]]), M2CL[cl].hw), !!rd.cl, M2RMIN[cl])});
+  /* (2) CROSSINGS ARE CROSSROADS: where a road crosses one built before it, it is cut there, and both pieces join the earlier road (two ends on one spot of a
+     through road make a crossroads). Before, every crossing became an overpass, a bridge that went over a road it never met */
+  const pieces = [];
+  lines.forEach((Lr, li) => {
+    const P = Lr.pts,
+      n = P.length,
+      segN = Lr.closed ? n : n - 1,
+      S = [0];
+    for (let i = 1; i <= segN; i++) S.push(S[i - 1] + Math.hypot(P[i % n][0] - P[i - 1][0], P[i % n][1] - P[i - 1][1]));
+    const len = S[segN],
+      cuts = [];
+    for (let lj = 0; lj < li; lj++) {
+      const E = lines[lj].pts,
+        en = E.length,
+        eSeg = lines[lj].closed ? en : en - 1;
+      for (let i = 0; i < segN; i++) {
+        const a = P[i],
+          b = P[(i + 1) % n];
+        for (let k = 0; k < eSeg; k++) {
+          const c = E[k],
+            d = E[(k + 1) % en];
+          if (Math.max(c[0], d[0]) < Math.min(a[0], b[0]) || Math.min(c[0], d[0]) > Math.max(a[0], b[0])) continue;
+          const x = segX(a[0], a[1], b[0], b[1], c[0], c[1], d[0], d[1]);
+          if (!x) continue;
+          const s = S[i] + Math.hypot(x[0] - a[0], x[1] - a[1]);
+          if (!Lr.closed && (s < 60 || s > len - 60)) continue; /* near its own end: that end joins there anyway */
+          if (m2Wet(x[0], x[1])) continue;
+          cuts.push(s);
+        }
       }
-      if (cl == 'D') {
-        /* the jumps on the dirt shortcuts: a crest where the plan put one */
-        const L = [];
-        let s = 0;
+    }
+    cuts.sort((p, q) => p - q);
+    const cs = cuts.filter((s, i) => !i || s - cuts[i - 1] > 40);
+    if (Lr.closed && cs.length > 1 && cs[0] + len - cs[cs.length - 1] < 40) cs.pop();
+    if (!cs.length) {
+      pieces.push({Lr, pts: P.map(p => p.slice()), closed: Lr.closed});
+      return;
+    }
+    const spans = [];
+    if (Lr.closed) for (let i = 0; i < cs.length; i++) spans.push([cs[i], i + 1 < cs.length ? cs[i + 1] : cs[0] + len]);
+    else {
+      let s0 = 0;
+      for (const c of cs) {
+        spans.push([s0, c]);
+        s0 = c;
+      }
+      spans.push([s0, len]);
+    }
+    for (const [a, b] of spans) if (b - a >= 45) pieces.push({Lr, pts: m2Cut(P, Lr.closed, a, b), closed: false});
+  });
+  /* (3) build them: ends joined onto the roads already there */
+  let k = 0;
+  for (const pc of pieces) {
+    const {Lr} = pc,
+      cl = Lr.cl,
+      rd = Lr.rd,
+      c = M2CL[cl],
+      id = rd.n == 'Coast Highway' && pc.closed ? 'ring' : 'm2' + cl.toLowerCase() + k++;
+    let pts = pc.pts;
+    let from, to;
+    if (!pc.closed) {
+      from = m2Join(pts, false) || undefined;
+      to = m2Join(pts, true) || undefined;
+      if (from || to) pts = m2Clean(pts, false, M2RMIN[cl]); /* the joins' last bend opened to the class's size too (ends stay put) */
+    }
+    if (pts.length < 2) continue;
+    const d = Object.assign({id, pts, closed: pc.closed, name: rd.n, m2c: cl, bridge: m2Bridges(pts, pc.closed)}, c);
+    if (from) d.from = from;
+    if (to) d.to = to;
+    if (cl == 'D') {
+      /* the jumps on the dirt shortcuts: a crest where the plan put one */
+      const L = [];
+      let s = 0;
+      for (let i = 0; i < pts.length; i++) {
+        if (i) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+        L.push(s);
+      }
+      d.humps = [];
+      for (const jp of J.jumps) {
+        let bi = -1,
+          bd = 90;
         for (let i = 0; i < pts.length; i++) {
-          if (i) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-          L.push(s);
-        }
-        d.humps = [];
-        for (const jp of J.jumps) {
-          let bi = -1,
-            bd = 90;
-          for (let i = 0; i < pts.length; i++) {
-            const dd = Math.hypot(pts[i][0] - jp[0], pts[i][1] - jp[1]);
-            if (dd < bd) {
-              bd = dd;
-              bi = i;
-            }
+          const dd = Math.hypot(pts[i][0] - jp[0], pts[i][1] - jp[1]);
+          if (dd < bd) {
+            bd = dd;
+            bi = i;
           }
-          if (bi >= 0) d.humps.push({f: clamp((L[bi] - 34) / s, 0.02, 0.95), n: 1, len: 68, amp: 6});
         }
-        if (!d.humps.length) delete d.humps;
+        if (bi >= 0 && L[bi] > 120 && s - L[bi] > 120) d.humps.push({f: clamp((L[bi] - 34) / s, 0.02, 0.95), n: 1, len: 68, amp: 6});
       }
-      M2.roadsBy[id] = rd;
-      buildRoad(d);
+      if (!d.humps.length) delete d.humps;
+    }
+    M2.roadsBy[id] = rd;
+    buildRoad(d);
+  }
+  /* (4) EVERY END JOINS SOMETHING. An end that found no road built before it (the road it meets came later in the order, or the plan left it short) is joined
+     now: snapped onto the nearest road within 120 m, or carried on to it by a short straight link (up to 700 m); the road is built again with its new line */
+  M2.dead = [];
+  for (let pass = 0; pass < 2; pass++)
+    for (const r of ROADS.slice()) {
+      if (r.closed) continue;
+      const d = r.def;
+      let pts = d.pts.map(p => p.slice()),
+        ch = false;
+      for (const e of [0, 1]) {
+        const i = e ? pts.length - 1 : 0;
+        if (m2OnRoad(pts[i][0], pts[i][1], r.hw + 6, r)) continue;
+        if ((e ? d.to : d.from) && pass == 0) continue;
+        let id = m2Join(pts, !!e, 120, r);
+        if (!id) {
+          const q = m2OnRoad(pts[i][0], pts[i][1], 700, r);
+          if (q && !m2Wet(q.x, q.z)) {
+            const a = pts[i],
+              L = Math.hypot(q.x - a[0], q.z - a[1]),
+              nn = Math.max(1, Math.round(L / 36)),
+              add = [];
+            for (let t = 1; t <= nn; t++) add.push([lerp(a[0], q.x, t / nn), lerp(a[1], q.z, t / nn)]);
+            pts = e ? pts.concat(add) : add.reverse().concat(pts);
+            id = m2Join(pts, !!e, 30, r);
+          }
+        }
+        if (id) {
+          if (e) d.to = id;
+          else d.from = id;
+          ch = true;
+        } else if (pass == 1) M2.dead.push({x: pts[i][0], z: pts[i][1], r: r.id, e});
+      }
+      if (ch) {
+        ROADS.splice(ROADS.indexOf(r), 1);
+        d.pts = m2Clean(pts, false, M2RMIN[d.m2c]);
+        d.bridge = m2Bridges(pts, false);
+        buildRoad(d);
+      }
     }
   TRAILS = [];
   const fixed = fixCrossings();
@@ -674,7 +875,20 @@ function m2FieldCol(x, z) {
   return [c[0] * st, c[1] * st, c[2] * st];
 }
 /* the towns' ground until their buildings come: lawns and yards with paved lots between, in irregular plots */
+function m2TownSt(x, z) {
+  let b = null,
+    bd = 1e9;
+  for (const t of M2.J.towns) {
+    const d = Math.hypot(x - t.c[0], z - t.c[1]) / t.r;
+    if (d < bd) {
+      bd = d;
+      b = t;
+    }
+  }
+  return b ? b.st : 'city';
+}
 function m2TownCol(x, z, n1) {
+  const st = m2TownSt(x, z);
   const fs = 46,
     gx = x / fs,
     gz = z / fs,
@@ -698,7 +912,14 @@ function m2TownCol(x, z, n1) {
   const edge = Math.sqrt(d2) - Math.sqrt(d1),
     k = (hb >>> 16) & 255;
   let c;
-  if (k < 110) c = [0.1 + 0.03 * n1, 0.17 + 0.04 * n1, 0.06];
+  if (st == 'strip') {
+    if (k < 90) c = [0.4 + 0.03 * n1, 0.32 + 0.03 * n1, 0.2];
+    else if (k < 200) c = [0.22 + 0.02 * n1, 0.21 + 0.02 * n1, 0.2];
+    else c = [0.12 + 0.02 * n1, 0.17 + 0.03 * n1, 0.07];
+  } else if (st == 'city') {
+    if (k < 70) c = [0.1 + 0.03 * n1, 0.17 + 0.04 * n1, 0.06];
+    else c = [0.2 + 0.02 * n1, 0.195 + 0.02 * n1, 0.185];
+  } else if (k < 110) c = [0.1 + 0.03 * n1, 0.17 + 0.04 * n1, 0.06];
   else if (k < 190) c = [0.23 + 0.02 * n1, 0.22 + 0.02 * n1, 0.2];
   else c = [0.15 + 0.02 * n1, 0.2 + 0.03 * n1, 0.09];
   if (edge < 0.06) c = [0.3, 0.29, 0.26];
@@ -794,4 +1015,211 @@ function m2MapPicture(cv) {
     M2.img = im;
   };
   im.src = MAP2D.img;
+}
+
+/* ===== THE TOWNS AS BACKDROPS (NFS-style): buildings stand along the roads that run through each town, facing them, rows deep, on the plan's town ground;
+   no side streets: you race through on the main roads. Each town has its own look:
+   Bayport: glass towers round the river mouth, brick and concrete mid-rises round them, houses at the edge; Sundown Strip: big casino blocks with neon on the Strip,
+   motels behind; Coral Point: pastel beach houses and low apartments; Millbrook: farmhouses and red barns; Pinecrest: dark wooden chalets with steep roofs.
+   Called from buildCity with its builder (bld: walls, roof, colliders, the wreck model, facades) so they work like the old county's buildings. */
+function m2Towns(h) {
+  if (!M2.J) return 0;
+  const {bld, neon} = h,
+    N = W.N,
+    T = W.T,
+    D8 = W.D8,
+    rng = mulberry(2468),
+    occ = new Map(),
+    oc = 12;
+  const okFree = (x, z, r) => {
+    const a0 = Math.floor((x - r) / oc),
+      a1 = Math.floor((x + r) / oc),
+      b0 = Math.floor((z - r) / oc),
+      b1 = Math.floor((z + r) / oc);
+    for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) if (occ.has(a * 8192 + b)) return false;
+    return true;
+  };
+  const take = (x, z, r) => {
+    const a0 = Math.floor((x - r) / oc),
+      a1 = Math.floor((x + r) / oc),
+      b0 = Math.floor((z - r) / oc),
+      b1 = Math.floor((z + r) / oc);
+    for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) occ.set(a * 8192 + b, 1);
+  };
+  const dAt = (x, z) => {
+    const i = clamp(Math.round((x + W.half) / T), 2, N - 3),
+      j = clamp(Math.round((z + W.half) / T), 2, N - 3);
+    return D8[j * N + i];
+  };
+  const GLASS = [
+      [120, 150, 170],
+      [150, 170, 185],
+      [90, 110, 130],
+      [175, 180, 185],
+      [110, 130, 120]
+    ],
+    CONC = [
+      [190, 186, 176],
+      [168, 160, 150],
+      [210, 200, 184]
+    ],
+    WOOD = [
+      [104, 70, 46],
+      [120, 84, 54],
+      [88, 62, 44]
+    ],
+    CASINO = [
+      [230, 200, 120],
+      [220, 120, 130],
+      [140, 200, 220],
+      [235, 225, 210],
+      [190, 150, 220]
+    ];
+  const pick = a => a[(rng() * a.length) | 0];
+  let n = 0;
+  for (const t of M2.J.towns) {
+    const st = t.st,
+      sp = st == 'city' ? 19 : st == 'strip' ? 26 : 20,
+      maxD = st == 'city' ? 170 : st == 'strip' ? 110 : 70,
+      R = t.r * 1.15;
+    for (let gx = t.c[0] - R; gx < t.c[0] + R; gx += sp)
+      for (let gz = t.c[1] - R; gz < t.c[1] + R; gz += sp) {
+        const x = gx + (rng() - 0.5) * sp * 0.6,
+          z = gz + (rng() - 0.5) * sp * 0.6,
+          u = rng(),
+          v = rng(),
+          w = rng();
+        if (m2Cls(x, z) != 9) continue;
+        const dr = dAt(x, z);
+        if (dr < 4 || dr > maxD) continue;
+        const rc = Math.hypot(x - t.c[0], z - t.c[1]) / t.r;
+        /* thinner towards the edge and further back from the road */
+        if (u > (st == 'city' ? 1.25 - rc * 0.6 : 1.1 - rc * 0.5) * (1 - sstep(maxD * 0.5, maxD, dr) * 0.75)) continue;
+        const y = terrainH(x, z);
+        if (y < 1.8 || terrainSlope(x, z) > 0.22 || m2Wet(x, z)) continue;
+        /* facing the nearest road: the distance field's slope points away from it */
+        const i = clamp(Math.round((x + W.half) / T), 3, N - 4),
+          j = clamp(Math.round((z + W.half) / T), 3, N - 4),
+          k = j * N + i,
+          gxd = D8[k + 2] - D8[k - 2],
+          gzd = D8[k + 2 * N] - D8[k - 2 * N],
+          gl = Math.hypot(gxd, gzd);
+        let cs = 1,
+          sn = 0;
+        if (gl > 0.5) {
+          cs = -gzd / gl;
+          sn = gxd / gl;
+        }
+        /* the building */
+        let hx, hz, hh, col, kind;
+        if (st == 'city') {
+          if (rc < 0.42 && dr < 110) {
+            kind = 'tower';
+            hx = 9 + v * 7;
+            hz = 9 + w * 6;
+            hh = lerp(120, 32, rc / 0.42) * (0.55 + 0.55 * v) * (1 - dr / 260);
+            col = pick(GLASS);
+          } else if (rc < 0.75) {
+            kind = 'mid';
+            hx = 7 + v * 6;
+            hz = 6 + w * 5;
+            hh = 10 + 22 * (1 - rc) * w + 5 * v;
+            col = v < 0.5 ? pick(BRICK) : pick(CONC);
+          } else {
+            kind = 'house';
+            hx = 4.5 + v * 2.5;
+            hz = 4 + w * 2.5;
+            hh = 3.6 + v * 2.6;
+            col = pick(PASTEL);
+          }
+        } else if (st == 'strip') {
+          if (dr < 60 && rc < 0.8) {
+            kind = 'casino';
+            hx = 13 + v * 10;
+            hz = 10 + w * 8;
+            hh = 16 + 55 * (1 - rc) * w + 8 * v;
+            col = pick(CASINO);
+          } else {
+            kind = 'motel';
+            hx = 9 + v * 5;
+            hz = 4.5 + w * 1.5;
+            hh = 4.2 + v * 3;
+            col = pick(PASTEL);
+          }
+        } else if (st == 'beach') {
+          kind = rc < 0.4 && dr < 30 && w < 0.5 ? 'mid' : 'house';
+          hx = kind == 'mid' ? 8 + v * 4 : 4.5 + v * 2.5;
+          hz = kind == 'mid' ? 6 + w * 3 : 4 + w * 2.5;
+          hh = kind == 'mid' ? 9 + v * 6 : 3.6 + v * 3;
+          col = pick(PASTEL);
+        } else if (st == 'farm') {
+          kind = w < 0.2 ? 'barn' : 'house';
+          hx = kind == 'barn' ? 9 + v * 4 : 4.5 + v * 2;
+          hz = kind == 'barn' ? 6 + w * 3 : 4 + w * 2;
+          hh = kind == 'barn' ? 6 + v * 2 : 3.6 + v * 2;
+          col = kind == 'barn' ? [150, 50, 40] : pick(PASTEL);
+        } else {
+          kind = 'chalet';
+          hx = 5 + v * 3;
+          hz = 4.5 + w * 2.5;
+          hh = 4 + v * 3;
+          col = pick(WOOD);
+        }
+        const rad = Math.max(hx, hz) + 2;
+        if (!okFree(x, z, rad)) continue;
+        /* every corner clear of the asphalt */
+        let clear = true;
+        for (const [a, b] of [
+          [-hx, -hz],
+          [hx, -hz],
+          [hx, hz],
+          [-hx, hz]
+        ])
+          if (nearRoadXZ(x + a * cs - b * sn, z + a * sn + b * cs, 2.5) || dAt(x + a * cs - b * sn, z + a * sn + b * cs) < 2) clear = false;
+        if (!clear) continue;
+        take(x, z, rad);
+        const roofy = kind == 'house' || kind == 'chalet' || kind == 'barn';
+        const gy = bld(x, z, hx, hz, cs, sn, hh, col, roofy ? false : true);
+        n++;
+        if (kind == 'house') proofR(1, x, z, hx, hz, cs, sn, gy + hh, 1.9 + v * 0.8, 150, 92, 76, true);
+        else if (kind == 'chalet') proofR(1, x, z, hx + 0.5, hz + 0.5, cs, sn, gy + hh, 3.6 + w * 1.4, 232, 236, 240, true);
+        else if (kind == 'barn') proofR(1, x, z, hx, hz, cs, sn, gy + hh, 3.2, 90, 90, 96, true);
+        else if ((kind == 'casino' || (kind == 'tower' && w < 0.3)) && neon) neon(x, z, hx, hz, cs, sn, gy, hh);
+        if (kind == 'casino' && neon) neon(x, z, hx, hz, cs, sn, gy, hh);
+      }
+  }
+  M2.nTown = n;
+  return n;
+}
+/* the ends that still lead nowhere (the ski road's top): a turning place closed off with striped barriers and cones, so it reads as the end on purpose */
+function m2DeadEnds() {
+  for (const q of M2.dead || []) {
+    const r = ROADS.find(o => o.id == q.r);
+    if (!r) continue;
+    const i = q.e ? r.n - 1 : 0,
+      i2 = q.e ? r.n - 3 : 2,
+      tx0 = r.X[i] - r.X[i2],
+      tz0 = r.Z[i] - r.Z[i2],
+      l = Math.hypot(tx0, tz0) || 1,
+      tx = tx0 / l,
+      tz = tz0 / l,
+      y = r.Y[i];
+    /* a row of barriers across the end, striped red and white */
+    const bx = r.X[i] - tx * 2,
+      bz = r.Z[i] - tz * 2;
+    for (let s = -r.hw; s <= r.hw; s += 2.2) {
+      const px = bx - tz * s,
+        pz = bz + tx * s;
+      pboxR(1, px, pz, 0.08, 1.0, -tz, tx, y + 0.2, y + 0.4, 120, 120, 120, false, 1);
+      pboxR(1, px, pz, 0.12, 1.0, -tz, tx, y + 0.7, y + 1.05, (Math.round(s / 2.2) & 1) ? 230 : 240, (Math.round(s / 2.2) & 1) ? 40 : 240, (Math.round(s / 2.2) & 1) ? 30 : 240, false, 1);
+    }
+    COLO.push(bx, bz, 0.4, r.hw + 1, tx, tz, y + 1.2);
+    /* cones leading up to it */
+    for (let d = 6; d < 40; d += 8)
+      for (const sd of [-1, 1]) {
+        const px = r.X[i] - tx * d - tz * sd * (r.hw - 1),
+          pz = r.Z[i] - tz * d + tx * sd * (r.hw - 1);
+        pboxR(1, px, pz, 0.25, 0.25, 1, 0, y, y + 0.7, 255, 120, 20, false, 1);
+      }
+  }
 }

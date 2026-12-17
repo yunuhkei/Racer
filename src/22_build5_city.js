@@ -2071,6 +2071,10 @@ function buildCity() {
         COLR.push(px - hx, pz - hz, px + hx, pz + hz, h0 + h);
         ns++;
       }
+  if (MAP2) {
+    m2Towns({bld, neon});
+    m2DeadEnds();
+  }
   /* trees: forests and a few roadside trees */
   const tr = mulberry(4242);
   let nt = 0;

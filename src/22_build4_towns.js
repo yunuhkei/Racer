@@ -252,6 +252,7 @@ function forBlocks(g, fn) {
 }
 const URB = [CITY, VALLEY];
 const inUrban = (x, z, m) => {
+  if (MAP2 && M2.H && m2Cls(x, z) == 9) return true; /* (new county) its town ground */
   if (inBox(x, z, CITY, m) || inBox(x, z, VALLEY, m) || inBox(x, z, PARK, m) || inBox(x, z, BEACH, m) || inBox(x, z, RESORT, m))
     return true;
   for (const zn of ZONES) if (inZone(x, z, zn, m)) return true;
