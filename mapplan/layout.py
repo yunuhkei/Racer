@@ -25,7 +25,7 @@ LAKES=[[(-900,-1900),(-300,-2150),(300,-1950),(250,-1600),(-400,-1450),(-1000,-1
 ISLAND=[(-3300,4750),(-2800,4650),(-2650,4900),(-3150,5000)]
 # ---------------- districts ----------------
 DIST={
- 'BAYPORT': dict(c=(-1350,1150), note='the city: downtown grid, wide boulevards, waterfront'),
+ 'BAYPORT': dict(c=(-1350,1150), note='the city: a ring boulevard, curving avenues, waterfront'),
  'DOCKS': dict(c=(-500,2700), note='port and container yards'),
  'CORAL POINT': dict(c=(1700,4050), note='beach town'),
  'MILLBROOK': dict(c=(-3000,-600), note='farm town'),
@@ -34,8 +34,9 @@ DIST={
  'MOTOR PARK': dict(c=(1200,900), note='race track + airfield'),
 }
 # city grids: (cx,cz,half-x,half-z,spacing,angle)
-GRIDS=[(-1250,1000,520,420,130,0),(-560,1350,260,330,120,0),(-500,2650,260,520,170,0),(1650,4000,380,180,120,-8),(-3000,-650,300,220,150,12),
-       (300,-3250,260,160,110,0),(3650,1300,140,620,130,0)]
+# towns: no grids. Each is an organic street net: a ring boulevard, an inner loop, curved avenues out from the middle, and flowing streets across.
+TOWNS=[('BAYPORT',-1150,1050,820,560,0,1),('DOCKS',-480,2650,330,600,8,2),('CORAL POINT',1650,3980,520,230,-8,3),('MILLBROOK',-3000,-650,380,280,12,4),
+       ('PINECREST',300,-3250,330,200,0,5),('SUNDOWN STRIP',3650,1300,300,700,0,6)]
 # ---------------- roads ----------------
 # class: H highway (4-6 lanes, sweeping only), A main road (2-4 lanes, sweeping), B country road (2 lanes, flowing), P pass (switchbacks), C city boulevard
 R=[]
@@ -67,7 +68,6 @@ road('B','North Shore Road',[(-3900,-1100),(-3500,-1300),(-3100,-1900)])
 road('B','Timber Road',[(700,-2400),(1500,-2700),(2300,-2900),(3100,-2700),(3500,-1850)])
 road('P','Summit Pass',[(1500,-2700),(1650,-3050),(1350,-3200),(1700,-3400),(1400,-3600),(1750,-3800),(1500,-4000),(1900,-4150),(2300,-4400),(2500,-4550)])
 road('P','Glacier Switchbacks',[(-1500,-3700),(-1700,-4000),(-1350,-4100),(-1650,-4250),(-1200,-4050)])
-json.dump(dict(coast=COAST,lakes=LAKES,dist=DIST,grids=GRIDS,roads=R),open('mapplan/layout_v1.json','w'),indent=0)
 # ---------------- terrain colours ----------------
 N=400;img=np.zeros((N,N,3))
 xs=np.linspace(-M,M,N);X,Z=np.meshgrid(xs,xs)
@@ -88,15 +88,25 @@ d=ImageDraw.Draw(im)
 # shallow water ring
 for L in LAKES: d.polygon([P(*p) for p in cr(L,12,True)],fill=(52,112,160))
 d.polygon([P(*p) for p in cr(ISLAND,12,True)],fill=(110,135,80))
-# city blocks
-for (cx,cz,hx,hz,sp,ang) in GRIDS:
-    a=math.radians(ang);ca,sa=math.cos(a),math.sin(a)
-    W=lambda u,v:P(cx+u*ca-v*sa,cz+u*sa+v*ca)
-    d.polygon([W(-hx,-hz),W(hx,-hz),W(hx,hz),W(-hx,hz)],fill=(150,146,140))
-    u=-hx
-    while u<=hx+1: d.line([W(u,-hz),W(u,hz)],fill=(225,225,225),width=int(2.2*S));u+=sp
-    v=-hz
-    while v<=hz+1: d.line([W(-hx,v),W(hx,v)],fill=(225,225,225),width=int(2.2*S));v+=sp
+# towns: an organic blob of blocks and flowing streets
+TOWN_STREETS=[]
+for (nm,cx,cz,rx,rz,ang,seed) in TOWNS:
+    rr=np.random.default_rng(seed);a=math.radians(ang);ca,sa=math.cos(a),math.sin(a);ph=rr.random()*6.28
+    Wm=lambda u,v:(cx+u*ca-v*sa,cz+u*sa+v*ca)
+    E=lambda t,k:Wm(math.cos(t)*rx*k*(1+0.06*math.sin(2*t+ph)),math.sin(t)*rz*k*(1+0.06*math.sin(2*t+ph)))  # a point on the town's shape at angle t, scale k
+    d.polygon([P(*p) for p in cr([E(t,1.0) for t in np.linspace(0,2*math.pi,16,endpoint=False)],12,True)],fill=(150,146,140))
+    TOWN_STREETS.append(dict(cls='C',name=nm+' ring boulevard',pts=[E(t,0.8) for t in np.linspace(0,2*math.pi,16,endpoint=False)],closed=True))
+    TOWN_STREETS.append(dict(cls='C',name=nm+' inner loop',pts=[E(t,0.38) for t in np.linspace(0,2*math.pi,12,endpoint=False)],closed=True))
+    n=6 if nm=='BAYPORT' else 4;t0=rr.random()*6.28
+    for k in range(n):   # curved avenues from the inner loop out to the ring, all swept the same way (a pinwheel)
+        t=t0+2*math.pi*k/n
+        TOWN_STREETS.append(dict(cls='C',name=nm+' avenue',pts=[E(t,0.38),E(t+0.12,0.52),E(t+0.24,0.66),E(t+0.32,0.8)],closed=False))
+    if nm=='BAYPORT':   # and a middle ring between them
+        TOWN_STREETS.append(dict(cls='C',name=nm+' middle ring',pts=[E(t,0.6) for t in np.linspace(0,2*math.pi,14,endpoint=False)],closed=True))
+for r in TOWN_STREETS:
+    pts=[P(*p) for p in cr(r['pts'],24,r['closed'])];d.line(pts,fill=(70,70,70),width=7*S,joint='curve');d.line(pts,fill=(236,236,236),width=4*S,joint='curve')
+R.extend(TOWN_STREETS)
+json.dump(dict(coast=COAST,lakes=LAKES,dist=DIST,towns=TOWNS,roads=R),open('mapplan/layout_v2.json','w'),indent=0)
 # motor park oval
 cx,cz=1200,900;d.ellipse([P(cx-420,cz-200),P(cx+420,cz+200)],outline=(240,240,240),width=4*S);d.rectangle([P(cx-600,cz+330),P(cx+600,cz+400)],fill=(170,170,170))
 # roads
@@ -117,7 +127,7 @@ for x,z,t in [(-1600,2800,'BAY'),(-200,-1800,'CRYSTAL LAKE'),(2100,-3700,'SUMMIT
 lx,ly=PX+30,60;d.text((lx,ly-45),'NEW COUNTY: LAYOUT PLAN',font=fb,fill=(255,255,255))
 for i,(cls,t) in enumerate([('H','Highway: 4-6 lanes, wide sweeping curves only'),('A','Main road: 2-4 lanes, sweeping'),('B','Country road: 2 lanes, flowing'),('P','Mountain pass: the only hairpins')]):
     o,ow,c,cw=STY[cls];y=ly+i*30+8;d.line([(lx,y),(lx+50,y)],fill=o,width=ow);d.line([(lx,y),(lx+50,y)],fill=c,width=cw);d.text((lx+62,y-9),t,font=fs,fill=(240,240,240))
-d.rectangle([lx,ly+125,lx+50,ly+139],fill=(150,146,140));d.text((lx+62,ly+122),'City / town blocks',font=fs,fill=(240,240,240))
+d.rectangle([lx,ly+125,lx+50,ly+139],fill=(150,146,140));d.line([(lx+4,ly+132),(lx+46,ly+132)],fill=(232,232,232),width=3);d.text((lx+62,ly+122),'Town: flowing streets, no grid',font=fs,fill=(240,240,240))
 d.line([(lx,ly+170),(lx+1600/10.24,ly+170)],fill=(255,255,255),width=3);d.text((lx,ly+180),'1 km      (map: 10.2 km square, same as now)',font=fs,fill=(240,240,240))
 d.text((lx,ly+205),'N up. Sea west and south, desert east, snow north.',font=fs,fill=(200,200,200))
 yy=ly+260
@@ -125,9 +135,9 @@ for k,v in DIST.items():
     d.text((lx,yy),k,font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',16),fill=(255,214,120));d.text((lx,yy+20),v['note'],font=fs,fill=(230,230,230));yy+=50
 yy+=10
 for t in ['Highways: 49 km. A ring round the county, a freeway','  across the middle, one up the middle, a bay bridge.','Main roads 36 km, country roads 22 km, passes 5 km.',
-  'Everything links up in loops: no dead ends.','Roads are graded into the land: gentle hills,','  no bumps, nothing floating.','Main roads: curves sized for full speed.','Hairpins only on Summit Pass and the Glacier.']:
+  'Everything links up in loops: no dead ends.','Roads are graded into the land: gentle hills,','  no bumps, nothing floating.','Main roads: curves sized for full speed.','Hairpins only on Summit Pass and the Glacier.','No grid streets anywhere: towns are rings,','  curving avenues and flowing streets.']:
     d.text((lx,yy),t,font=fs,fill=(220,220,220));yy+=24
-im.save('mapplan/layout_v1.png')
+im.save('mapplan/layout_v2.png')
 # road lengths
 tot={}
 for r in R:
