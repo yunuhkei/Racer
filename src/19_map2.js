@@ -396,7 +396,10 @@ function m2Bridges(pts, closed) {
     const endGap = closed ? 1e9 : Math.min(a[2], S[S.length - 1][2] - b[2]);
     if (endGap < 150) {
       /* water close to the road's end (a road joining at a river): a low flat bridge with short ramps, so the end itself stays on the ground */
-      if (endGap > 50) out.push({x: m[0], z: m[1], len: len + 16, h: 3.2, ramp: Math.min(40, endGap - 12)});
+      /* (the ramp ends before the road's end, so the end itself stays on the ground; the closer the end, the lower the deck: right at a junction it is a flat
+         deck a metre or so over the bank, the water running under it) */
+      const ramp = clamp(endGap - 12, 8, 40);
+      if (endGap > 18) out.push({x: m[0], z: m[1], len: len + 16, h: Math.min(3.2, 0.9 + ramp * 0.06), ramp});
       continue;
     }
     out.push({x: m[0], z: m[1], len: len + 60, h: len > 400 ? 16 : 9, ramp: len > 400 ? 220 : 120});
