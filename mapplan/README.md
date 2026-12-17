@@ -10,3 +10,10 @@ the same size (10.2 km square), with a city plus countryside and highways, built
 Road classes: H highway (4-6 lanes, wide sweeping curves only), A main road (2-4 lanes, sweeping), B country road (2 lanes, flowing), P mountain pass (the only hairpins).
 
 Next steps once the layout is approved: 2) terrain and roads, drivable but empty; 3) the city and towns; 4) garages, events, story and everything else moved onto it.
+
+## v3 (current): `county_v3.png`, made by `county.py`
+Owner feedback on v2: "lack of effort" compared with the reference maps. v3 is a full map render:
+shaded terrain from a height map (mountains, mesas, hills), farm fields, forests, beaches, rivers, a salt flat;
+towns built from irregular blocks (Voronoi cells, boulevards along block edges, no grids) with buildings, shadows, parks;
+landmarks (circuit, airfield, docks, marina, stadium, golf, ski area, quarry, wind and solar farms, lighthouse);
+highways with interchanges, bridges and route shields. `county_v3.json` holds the coast, lakes, rivers, roads and town blocks.
