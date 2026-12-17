@@ -711,7 +711,7 @@ function carStep(dt) {
     s00 = s,
     w00 = C.wyaw;
   NP.wt = 0;
-  NP.ad = NP.ab = NP.ar = 0;
+  NP.ad = NP.ab = NP.ar = NP.adN = 0;
   if (gr) {
     let a = 0;
     if (thr > 0) {
@@ -723,6 +723,13 @@ function carStep(dt) {
         DMG.acc;
     }
     NP.ad = a;
+    /* (batch 168) owner: with REAL PHYS the boost was slower off the line: its push went through tyres already at their limit. The nitro's extra push is
+       now a straight shove on the car (not through the tyres), as in the old physics */
+    NP.adN = 0;
+    if (C.boostK > 0.001 && a > 0) {
+      NP.adN = a - a / (1 + 0.9 * UPG.boost * C.boostK);
+      NP.ad = a - NP.adN;
+    }
     if (brk > 0) {
       if (f > 1.5) {
         a -= brk * HND.brake * (0.7 + 0.3 * surf);
@@ -952,6 +959,9 @@ function carStep(dt) {
   if (npOn && gr) {
     const flatK = C.flatT > 0 ? Math.min(1, C.flatT / 0.8) : 0,
       mu = (HND.aBase / GRAV) * 1.06 * surf * (1 - HND.powerOS * 0.5 * thr * Math.max(0, 1 - af / 45)) * (1 - 0.62 * flatK);
+    /* (batch 168) owner: on grass the car could hardly pull away and not climb a grass hill from a stop. Grass still slides in a corner (mu above), but the
+       drive grip is cut by only ~10 % on it (not 38 %): the tyres dig in */
+    NP.kx = surf < 1 ? Math.min(1.45, 0.9 / surf) : 1;
     vehPlayerPlanar(dt, f00, s00, w00, mu, (GRAV * mr) / m2);
     let fN = NP.f;
     const sN = NP.s,

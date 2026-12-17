@@ -243,7 +243,7 @@ function vehMF(x) {
 const VT = {fx: 0, fy: 0, mz: 0, spin: 0, sat: 0, cF: 0, cR: 0};
 /* the tyres: f, s = the body's velocity along and across (m/s), w = its turn rate, del = the front wheels' steer angle; aD = drive asked for (signed, along the car),
    aB = brakes asked for (>= 0); mu = grip; dfa = aero load per wheel. Out (per unit mass): VT.fx, VT.fy (along and across), VT.mz (turn acceleration). */
-function vehTyres(V, P, f, s, w, del, aD, aB, mu, dfa, rK) {
+function vehTyres(V, P, f, s, w, del, aD, aB, mu, dfa, rK, kX) {
   const F = V.F;
   let cF = 0,
     cR = 0;
@@ -257,24 +257,32 @@ function vehTyres(V, P, f, s, w, del, aD, aB, mu, dfa, rK) {
   }
   cF *= P.gF;
   cR *= P.gR * (rK == null ? 1 : rK); /* (batch 165) rK: the rear tyres knocked loose by a hit (other drivers' cars) */
-  const lF = P.mux * cF,
+  /* (batch 168) LAUNCH GRIP: pulling away (below ~18 mph) the driven tyres hold up to 40 % more drive before they spin, so a dead stop on a steep hill is not a
+     wheelspin while the weight is still coming onto them; the braking and the cornering grip are not changed */
+  const kL = (1 + 0.4 * (1 - sstep(2, 8, Math.abs(f)))) * (kX || 1) /* (and kX: the drive grip on grass, see vehPlayerPlanar) */,
+    lF = P.mux * cF,
     lR = P.mux * cR;
   const dF = P.drive == 2 ? 1 : P.drive == 1 ? 0.42 : 0;
   let xF = aD * dF,
     xR = aD * (1 - dF);
   VT.spin = 0;
   /* TRACTION CONTROL: the drive is held back on an axle that is already busy turning (so the car keeps its grip in a corner and pulls out of it as the turn eases) */
-  const kF = Math.sqrt(Math.max(0.12, 1 - (V.uF || 0) * (V.uF || 0))),
-    kR = Math.sqrt(Math.max(0.12, 1 - (V.uR || 0) * (V.uR || 0)));
-  if (Math.abs(xR) > 0.92 * lR * kR && Math.abs(xR) <= 0.92 * lR) xR = Math.sign(xR) * 0.92 * lR * kR;
-  if (Math.abs(xF) > 0.92 * lF * kF && Math.abs(xF) <= 0.92 * lF) xF = Math.sign(xF) * 0.92 * lF * kF;
+  /* (batch 168) owner: pulling away was far too slow with the wheels turned, and a hill from a dead stop impossible: at low speed the slip angles read huge
+     (nothing is really sliding: the car follows its wheels), so the cut now fades in from 9 to 31 mph and never takes more than ~55 % of the drive */
+  const tk = sstep(4, 14, Math.abs(f)),
+    uF = (V.uF || 0) * tk,
+    uR = (V.uR || 0) * tk,
+    kF = Math.sqrt(Math.max(0.2, 1 - uF * uF)),
+    kR = Math.sqrt(Math.max(0.2, 1 - uR * uR));
+  if (Math.abs(xR) > 0.92 * kL * lR * kR && Math.abs(xR) <= 0.92 * kL * lR) xR = Math.sign(xR) * 0.92 * kL * lR * kR;
+  if (Math.abs(xF) > 0.92 * kL * lF * kF && Math.abs(xF) <= 0.92 * kL * lF) xF = Math.sign(xF) * 0.92 * kL * lF * kF;
   {
-    const t = 0.92 * lR * kR;
+    const t = 0.92 * kL * lR * kR;
     if (Math.abs(xR) > t) {
       VT.spin = (Math.abs(xR) - t) / (t + 1);
       xR = Math.sign(xR) * t;
     }
-    const t2 = 0.92 * lF * kF;
+    const t2 = 0.92 * kL * lF * kF;
     if (Math.abs(xF) > t2) {
       VT.spin = Math.max(VT.spin, (Math.abs(xF) - t2) / (t2 + 1));
       xF = Math.sign(xF) * t2;
@@ -290,8 +298,8 @@ function vehTyres(V, P, f, s, w, del, aD, aB, mu, dfa, rK) {
     xR = clamp(xR, -0.95 * lR, 0.95 * lR);
   }
   /* friction circle: what is left for turning */
-  const qF = lF > 0 ? xF / lF : 0,
-    qR = lR > 0 ? xR / lR : 0;
+  const qF = lF > 0 ? xF / (lF * kL) : 0 /* (batch 168: against the same drive grip the launch and grass allow, or a driven axle had no grip left to turn) */,
+    qR = lR > 0 ? xR / (lR * kL) : 0;
   const yF = cF * Math.sqrt(Math.max(0, 1 - qF * qF)) * (1 - 0.5 * Math.min(1, VT.spin * 2 * (dF > 0 ? 1 : 0))),
     yR = cR * Math.sqrt(Math.max(0, 1 - qR * qR)) * (1 - 0.6 * Math.min(1, VT.spin * 2 * (dF < 1 ? 1 : 0)));
   const cd = Math.cos(del),
@@ -325,7 +333,7 @@ function vehWheelDrop(w, sd) {
   return x > 0.22 ? -0.22 : x < -0.2 ? 0.2 : -x;
 }
 /* ---- the player's car ---- */
-const NP = {wt: 0, ad: 0, ab: 0, ar: 0, f: 0, s: 0, del: 0, V: null};
+const NP = {wt: 0, ad: 0, ab: 0, ar: 0, f: 0, s: 0, del: 0, V: null, kx: 1};
 function vehV() {
   if (!NP.V) NP.V = {y: 0, vy: 0, pi: 0, pv: 0, ro: 0, rv: 0, gp: [0, 0, 0, 0], gd: [0, 0, 0, 0], F: [0, 0, 0, 0], x: [0, 0, 0, 0], xd: [0, 0, 0, 0], nc: 0, lx: 1e9, lz: 1e9};
   return NP.V;
@@ -463,9 +471,9 @@ function vehPlayerPlanar(dt, f, s, w, mu, camber) {
       tol = 0.04 + 0.08 * Math.abs(NP.wt),
       ex = e * w > 0 || Math.abs(NP.wt) < 0.05 ? Math.max(0, Math.abs(e) - tol) : 0,
       esc = Math.min(1, ex * 2) * sstep(5, 12, v);
-    vehTyres(V, P, f, s, w, del, NP.ad * (1 - 0.6 * esc), NP.ab, mu, NP.dfa);
+    vehTyres(V, P, f, s, w, del, NP.ad * (1 - 0.6 * esc), NP.ab, mu, NP.dfa, null, NP.kx);
     const kd = sstep(3, 9, v);
-    let fN = f + (VT.fx + NP.ar - 3 * esc * (f > 0 ? 1 : -1)) * h,
+    let fN = f + (VT.fx + (NP.adN || 0) + NP.ar - 3 * esc * (f > 0 ? 1 : -1)) * h,
       sN = s + (VT.fy - camber) * h,
       wN = w + (VT.mz - Math.sign(e) * ex * 22 * sstep(5, 12, v)) * h;
     NP.esc = esc;
