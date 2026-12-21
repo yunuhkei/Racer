@@ -104,6 +104,8 @@ def build_body(D):
         u = i / NS
         xs.append(L * (0.5 - 0.5 * math.cos(math.pi * u)) * 0.6 + L * u * 0.4)
     rn, rt = D.get('round_front', 0.35), D.get('round_rear', 0.3)
+    nprof = pchip(D['nose_profile']) if 'nose_profile' in D else None
+    tprof = pchip(D['tail_profile']) if 'tail_profile' in D else None
     pn, pt = D.get('round_front_p', 3.0), D.get('round_rear_p', 3.0)
     rings = []
     for x in xs:
@@ -123,7 +125,15 @@ def build_body(D):
             u = (rt - x) / rt; ky = (max(0.0, 1 - u ** pt)) ** (1 / pt)
         half = [(y * ky, z) for (y, z) in half]
         full = half + [(-y, z) for (y, z) in reversed(half[1:-1])]
-        rings.append([(x, y, z) for (y, z) in full])
+        # side-view shape of the nose / tail face: set each height back by the profile, eased in over the end zone
+        if nprof and x > L - rn:
+            u = (x - (L - rn)) / rn; e = u * u
+            rings.append([(x - nprof(z) * e, y, z) for (y, z) in full])
+        elif tprof and x < rt:
+            u = (rt - x) / rt; e = u * u
+            rings.append([(x + tprof(z) * e, y, z) for (y, z) in full])
+        else:
+            rings.append([(x, y, z) for (y, z) in full])
     me = bpy.data.meshes.new('body')
     bm = bmesh.new()
     vr = [[bm.verts.new(v) for v in r] for r in rings]
