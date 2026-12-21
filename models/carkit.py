@@ -1,0 +1,635 @@
+# Car builder for Blender 4.2 (run: blender -b --factory-startup -P carkit.py -- <design> <out_dir> [views])
+# Original cars built from a design table: a lofted body (sections along the car), wheel arches cut out,
+# windows / lamps / trim as thin decals projected onto the body, and lathe-built wheels.
+# Axes: x forward (front bumper at x = L), y left, z up, ground at z = 0. Units: metres.
+import bpy, bmesh, math, sys, os, json, importlib.util
+from mathutils import Vector, Matrix
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+# ------------------------------------------------------------------ curves
+def pchip(keys):
+    """Monotone cubic through [(x, v), ...]; returns f(x). Flat outside the ends."""
+    keys = sorted(keys)
+    xs = [k[0] for k in keys]; vs = [k[1] for k in keys]; n = len(xs)
+    if n == 1:
+        return lambda x: vs[0]
+    h = [xs[i + 1] - xs[i] for i in range(n - 1)]
+    d = [(vs[i + 1] - vs[i]) / h[i] for i in range(n - 1)]
+    m = [0.0] * n
+    m[0] = d[0]; m[-1] = d[-1]
+    for i in range(1, n - 1):
+        if d[i - 1] * d[i] <= 0:
+            m[i] = 0.0
+        else:
+            w1 = 2 * h[i] + h[i - 1]; w2 = h[i] + 2 * h[i - 1]
+            m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i])
+    def f(x):
+        if x <= xs[0]: return vs[0]
+        if x >= xs[-1]: return vs[-1]
+        i = 0
+        while xs[i + 1] < x: i += 1
+        t = (x - xs[i]) / h[i]; t2 = t * t; t3 = t2 * t
+        return ((2 * t3 - 3 * t2 + 1) * vs[i] + (t3 - 2 * t2 + t) * h[i] * m[i]
+                + (-2 * t3 + 3 * t2) * vs[i + 1] + (t3 - t2) * h[i] * m[i + 1])
+    return f
+
+def bump(x, c, w):
+    u = (x - c) / w
+    return math.exp(-u * u * 2.2) if abs(u) < 2.5 else 0.0
+
+def spow(v, e):
+    return math.copysign(abs(v) ** e, v)
+
+# ------------------------------------------------------------------ body loft
+NB, NL, NS_, NG, NC, NR = 4, 9, 9, 6, 8, 7   # points per part of the half section
+
+def _bez(p0, p1, p2, p3, t):
+    u = 1 - t
+    return (u ** 3 * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t ** 3 * p3[0],
+            u ** 3 * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t ** 3 * p3[1])
+
+def section(P):
+    """Half section, bottom centre -> top centre, as (y, z).
+    floor (0..wb0 at zb) -> lower side up to the widest point (ws at zs, squareness q) -> shoulder up to the belt
+    (wbl at zbl; p = how soft the belt edge is) -> greenhouse / bonnet side in to the top corner -> top corner
+    (radius rr) -> crown to the centre line (zt + crown)."""
+    zb, zs, zt = P['zb'], P['zs'], P['zt']
+    wb0, ws, wt0 = P['wb0'], P['ws'], P['wt0']
+    q, crown, rr = P['q'], P['crown'], max(P['rr'], 0.005)
+    zbl = max(P['zbl'], zs + 0.02); wbl = min(P['wbl'], ws)
+    soft = P['p']
+    zc = max(zt - rr, zbl + 0.003)             # top corner starts here
+    wc = wt0 + rr
+    pts = []
+    for i in range(NB):
+        pts.append((wb0 * i / NB, zb))
+    for i in range(NL):
+        a = (i / NL) * math.pi / 2
+        pts.append((wb0 + (ws - wb0) * spow(math.sin(a), 2 / q), zs - (zs - zb) * spow(math.cos(a), 2 / q)))
+    g = Vector((wc - wbl, zc - zbl)); gl = max(g.length, 1e-4); g = g / gl
+    h = zbl - zs
+    p0 = (ws, zs); p3 = (wbl, zbl)
+    p1 = (ws, zs + h * 0.55)
+    p2 = (wbl - g.x * h * soft, zbl - g.y * h * soft)
+    for i in range(NS_):
+        pts.append(_bez(p0, p1, p2, p3, i / NS_))
+    for i in range(NG):                         # greenhouse / bonnet flank: straight with a slight bow
+        t = i / NG
+        y = wbl + (wc - wbl) * t; z = zbl + (zc - zbl) * t
+        bow = 0.012 * math.sin(math.pi * t) * min(1.0, gl / 0.2)
+        pts.append((y + bow * g.y, z - bow * g.x))
+    # top corner: from the end of the flank round to horizontal at (wt0, zt)
+    c0 = (wc, zc); c3 = (wt0, zt)
+    c1 = (wc + g.x * rr * 0.55, zc + g.y * rr * 0.55)
+    c2 = (wt0 + rr * 0.55, zt)
+    for i in range(NC):
+        pts.append(_bez(c0, c1, c2, c3, i / NC))
+    for i in range(NR + 1):
+        y = wt0 * (1 - i / NR)
+        pts.append((y, zt + crown * (1 - (y / max(wt0, 1e-4)) ** 2)))
+    return pts
+
+PARAMS = ('zb', 'zs', 'zt', 'wb0', 'ws', 'wt0', 'p', 'q', 'crown', 'zbl', 'wbl', 'rr')
+
+def build_body(D):
+    L = D['L']
+    f = {k: pchip(D['sec'][k]) for k in PARAMS}
+    xr, xf = D['axle'][0], D['axle'][1]
+    fl = D.get('flare', {})
+    # stations, dense near the ends
+    NS = 140
+    xs = []
+    for i in range(NS + 1):
+        u = i / NS
+        xs.append(L * (0.5 - 0.5 * math.cos(math.pi * u)) * 0.6 + L * u * 0.4)
+    rn, rt = D.get('round_front', 0.35), D.get('round_rear', 0.3)
+    pn, pt = D.get('round_front_p', 3.0), D.get('round_rear_p', 3.0)
+    rings = []
+    for x in xs:
+        P = {k: f[k](x) for k in PARAMS}
+        # wheel flares: hips over each axle
+        for ax, key in ((xf, 'f'), (xr, 'r')):
+            if key in fl:
+                a, wdt, dz = fl[key]
+                b = bump(x, ax, wdt)
+                P['ws'] += a * b; P['zs'] += dz * b; P['wb0'] += a * 0.5 * b
+        half = section(P)
+        # plan / profile rounding at the ends
+        ky = 1.0
+        if x > L - rn:
+            u = (x - (L - rn)) / rn; ky = (max(0.0, 1 - u ** pn)) ** (1 / pn)
+        if x < rt:
+            u = (rt - x) / rt; ky = (max(0.0, 1 - u ** pt)) ** (1 / pt)
+        half = [(y * ky, z) for (y, z) in half]
+        full = half + [(-y, z) for (y, z) in reversed(half[1:-1])]
+        rings.append([(x, y, z) for (y, z) in full])
+    me = bpy.data.meshes.new('body')
+    bm = bmesh.new()
+    vr = [[bm.verts.new(v) for v in r] for r in rings]
+    n = len(rings[0])
+    for i in range(len(vr) - 1):
+        for j in range(n):
+            a, b = vr[i][j], vr[i][(j + 1) % n]
+            c, d = vr[i + 1][(j + 1) % n], vr[i + 1][j]
+            try:
+                bm.faces.new((a, b, c, d))
+            except ValueError:
+                pass
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+    # drop degenerate faces left at the tips
+    bad = [fc for fc in bm.faces if fc.calc_area() < 1e-9]
+    bmesh.ops.delete(bm, geom=bad, context='FACES')
+    bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new('Body', me)
+    bpy.context.collection.objects.link(ob)
+    return ob
+
+def apply_all(ob):
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    ob.modifiers.clear()
+    old = ob.data; ob.data = me
+    bpy.data.meshes.remove(old)
+
+def smooth(ob, ang=40):
+    for p in ob.data.polygons: p.use_smooth = True
+    m = ob.modifiers.new('sm', 'NODES') if False else None
+    try:
+        ob.data.set_sharp_from_angle(angle=math.radians(ang))
+    except Exception:
+        pass
+
+# ------------------------------------------------------------------ materials
+MATS = {}
+def mat(name, col, metal=0.0, rough=0.5, coat=0.0, emit=None, estr=0.0, alpha=1.0, trans=0.0):
+    if name in MATS: return MATS[name]
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    b = m.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = (*col, 1)
+    b.inputs['Metallic'].default_value = metal
+    b.inputs['Roughness'].default_value = rough
+    b.inputs['Coat Weight'].default_value = coat
+    b.inputs['Coat Roughness'].default_value = 0.03
+    if emit:
+        b.inputs['Emission Color'].default_value = (*emit, 1)
+        b.inputs['Emission Strength'].default_value = estr
+    if trans:
+        b.inputs['Transmission Weight'].default_value = trans
+    MATS[name] = m
+    return m
+
+def srgb(c):
+    def l(v):
+        v /= 255.0
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    return tuple(l(v) for v in c)
+
+def materials(D):
+    return dict(
+        paint=mat('paint', srgb(D['paint']), metal=D.get('metal', 0.3), rough=0.28, coat=1.0),
+        black=mat('trim_black', srgb((18, 18, 20)), rough=0.55),
+        gloss=mat('gloss_black', srgb((8, 8, 10)), rough=0.12, coat=0.6),
+        glass=mat('glass', srgb((14, 18, 22)), metal=0.0, rough=0.03, coat=1.0),
+        chrome=mat('chrome', (0.9, 0.9, 0.9), metal=1.0, rough=0.08),
+        lamp=mat('lamp', srgb((235, 238, 245)), metal=0.3, rough=0.05, emit=(1, 0.97, 0.9), estr=4.0),
+        lampring=mat('lamp_body', srgb((60, 62, 66)), metal=0.9, rough=0.2),
+        tail=mat('tail', srgb((90, 4, 6)), rough=0.06, coat=1.0, emit=(1, 0.03, 0.02), estr=0.6),
+        led=mat('led', srgb((255, 40, 30)), rough=0.1, emit=(1, 0.06, 0.03), estr=14.0),
+        smoke=mat('smoke', srgb((14, 10, 10)), rough=0.05, coat=1.0),
+        amber=mat('amber', srgb((230, 120, 10)), rough=0.1, emit=(1, 0.45, 0.02), estr=1.0),
+        rubber=mat('rubber', srgb((22, 22, 24)), rough=0.85),
+        rim=mat('rim', srgb(D.get('rim', (190, 192, 196))), metal=1.0, rough=D.get('rim_rough', 0.25)),
+        disc=mat('disc', srgb((120, 120, 122)), metal=1.0, rough=0.45),
+        caliper=mat('caliper', srgb(D.get('caliper', (200, 20, 20))), rough=0.35, coat=0.5),
+        well=mat('well', srgb((10, 10, 11)), rough=0.9),
+        plate=mat('plate', srgb((235, 235, 228)), rough=0.4),
+        carbon=mat('carbon', srgb((24, 25, 28)), metal=0.2, rough=0.25, coat=1.0),
+    )
+
+def set_mat(ob, m):
+    ob.data.materials.clear(); ob.data.materials.append(m)
+
+# ------------------------------------------------------------------ arch cuts
+def cylinder(name, r, w, centre, seg=96, axis='y'):
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r, radius2=r, depth=w)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(ob)
+    if axis == 'y':
+        ob.rotation_euler = (math.pi / 2, 0, 0)
+    ob.location = centre
+    return ob
+
+def cut_arches(body, D, M):
+    W = D['wheels']
+    for (ax, key) in ((D['axle'][1], 'f'), (D['axle'][0], 'r')):
+        w = W[key]
+        r = w['r'] + D.get('arch_gap', 0.035)
+        tr = w['track'] / 2
+        inner = tr - w['w'] / 2 - 0.06
+        for s in (1, -1):
+            yc = s * (inner + 0.8) / 1.0
+            c = cylinder('cut', r, 1.6, (ax, s * (inner + 0.8), w['r'] + D.get('ride', 0.0)))
+            set_mat(c, M['well'])
+            m = body.modifiers.new('arch', 'BOOLEAN')
+            m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.object = c
+            try: m.material_mode = 'TRANSFER'
+            except Exception: pass
+            apply_all(body)
+            bpy.data.objects.remove(c)
+    bm = bmesh.new(); bm.from_mesh(body.data)
+    for e in bm.edges:
+        lf = e.link_faces
+        if len(lf) == 2 and lf[0].material_index != lf[1].material_index:
+            e.smooth = False
+    bm.to_mesh(body.data); bm.free()
+
+# ------------------------------------------------------------------ decals
+def poly_mesh(name, outline, plane, depth_side, subdiv=5):
+    """outline: [(a, b)] in the plane; plane 'xz' (side, placed at y = depth_side),
+    'xy' (top, z = depth_side), 'yz' (front/back, x = depth_side)."""
+    bm = bmesh.new()
+    vs = []
+    for (a, b) in outline:
+        if plane == 'xz': co = (a, depth_side, b)
+        elif plane == 'xy': co = (a, b, depth_side)
+        else: co = (depth_side, a, b)
+        vs.append(bm.verts.new(co))
+    fc = bm.faces.new(vs)
+    bmesh.ops.triangulate(bm, faces=[fc], quad_method='BEAUTY', ngon_method='BEAUTY')
+    for _ in range(subdiv):
+        bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if not e.is_boundary] + [e for e in bm.edges if e.is_boundary and e.calc_length() > 0.012], cuts=1, use_grid_fill=True)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
+    return ob
+
+def project(ob, body, axis, positive, offset=0.003):
+    m = ob.modifiers.new('wrap', 'SHRINKWRAP')
+    m.wrap_method = 'PROJECT'; m.target = body; m.offset = offset
+    m.use_project_x = axis == 'x'; m.use_project_y = axis == 'y'; m.use_project_z = axis == 'z'
+    m.use_negative_direction = not positive; m.use_positive_direction = positive
+    m.cull_face = 'OFF'
+    i = 'xyz'.index(axis)
+    start = [v.co[i] for v in ob.data.vertices][0]
+    apply_all(ob)
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    miss = [v for v in bm.verts if abs(v.co[i] - start) < 1e-3]
+    if miss:
+        bmesh.ops.delete(bm, geom=miss, context='VERTS')
+    bm.to_mesh(ob.data); bm.free()
+    for p in ob.data.polygons: p.use_smooth = True
+
+def decal(name, outline, plane, body, material, mirror=False, offset=0.003, sub=5):
+    """Side decals (plane xz) are projected onto the +y side, then mirrored to -y."""
+    obs = []
+    if plane == 'xz':
+        o = poly_mesh(name, outline, 'xz', 3.0, sub); project(o, body, 'y', False, offset)
+        obs.append(o)
+        o2 = poly_mesh(name + '_R', [(a, b) for (a, b) in outline], 'xz', -3.0, sub)
+        project(o2, body, 'y', True, offset); obs.append(o2)
+    elif plane == 'xy':
+        o = poly_mesh(name, outline, 'xy', 5.0, sub); project(o, body, 'z', False, offset); obs.append(o)
+        if mirror:
+            o2 = poly_mesh(name + '_R', [(a, -b) for (a, b) in reversed(outline)], 'xy', 5.0, sub)
+            project(o2, body, 'z', False, offset); obs.append(o2)
+    elif plane in ('front', 'rear'):
+        xx = 9.0 if plane == 'front' else -9.0
+        o = poly_mesh(name, outline, 'yz', xx, sub); project(o, body, 'x', plane == 'rear', offset); obs.append(o)
+        if mirror:
+            o2 = poly_mesh(name + '_R', [(-a, b) for (a, b) in reversed(outline)], 'yz', xx, sub)
+            project(o2, body, 'x', plane == 'rear', offset); obs.append(o2)
+    for o in obs:
+        set_mat(o, material)
+    return obs
+
+def recess(body, outline, plane, depth, material, mirror=True):
+    """Cut a real pocket into the body (side 'xz', 'front' or 'rear' plane); pocket walls get `material`."""
+    import mathutils
+    cx = sum(a for a, b in outline) / len(outline); cz = sum(b for a, b in outline) / len(outline)
+    jobs = []
+    if plane == 'xz':
+        for s in ((1, -1) if mirror else (1,)):
+            hit = body.ray_cast(Vector((cx, s * 5, cz)), Vector((0, -s, 0)))
+            if not hit[0]: continue
+            ys = hit[1].y
+            jobs.append([((a, ys - s * depth, b), (a, s * 4.0, b)) for (a, b) in outline])
+    else:
+        sx = 1 if plane == 'front' else -1
+        sides = ((1, -1) if mirror else (1,))
+        for s in sides:
+            ol = [(s * a, b) for (a, b) in outline]
+            ccx = sum(a for a, b in ol) / len(ol)
+            hit = body.ray_cast(Vector((sx * 20, ccx, cz)), Vector((-sx, 0, 0)))
+            if not hit[0]: continue
+            xs = hit[1].x
+            jobs.append([((xs - sx * depth, a, b), (sx * 20, a, b)) for (a, b) in ol])
+    for ring in jobs:
+        bm = bmesh.new()
+        inn = [bm.verts.new(p0) for (p0, p1) in ring]; out = [bm.verts.new(p1) for (p0, p1) in ring]
+        n = len(ring)
+        bm.faces.new(inn); bm.faces.new(list(reversed(out)))
+        for i in range(n):
+            bm.faces.new((inn[i], inn[(i + 1) % n], out[(i + 1) % n], out[i]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        me = bpy.data.meshes.new('pocket'); bm.to_mesh(me); bm.free()
+        c = bpy.data.objects.new('pocket', me); bpy.context.collection.objects.link(c)
+        set_mat(c, material)
+        m = body.modifiers.new('pocket', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.object = c
+        try: m.material_mode = 'TRANSFER'
+        except Exception: pass
+        apply_all(body)
+        bpy.data.objects.remove(c)
+    bm = bmesh.new(); bm.from_mesh(body.data)
+    for e in bm.edges:
+        lf = e.link_faces
+        if len(lf) == 2 and lf[0].material_index != lf[1].material_index:
+            e.smooth = False
+    bm.to_mesh(body.data); bm.free()
+
+def rounded(pts, r=0.03, seg=6):
+    """Round the corners of a polygon. r may be a number or a list per corner."""
+    n = len(pts); out = []
+    rs = r if isinstance(r, (list, tuple)) else [r] * n
+    for i in range(n):
+        p0 = Vector(pts[i - 1]); p1 = Vector(pts[i]); p2 = Vector(pts[(i + 1) % n])
+        a = (p0 - p1); b = (p2 - p1)
+        la, lb = a.length, b.length
+        rr = min(rs[i], la * 0.45, lb * 0.45)
+        if rr < 1e-4:
+            out.append(tuple(p1)); continue
+        a.normalize(); b.normalize()
+        s = p1 + a * rr; e = p1 + b * rr
+        for k in range(seg + 1):
+            t = k / seg
+            q = (1 - t) ** 2 * s + 2 * (1 - t) * t * p1 + t * t * e
+            out.append((q.x, q.y))
+    return out
+
+def line_strip(pts, w):
+    """Closed polyline -> thin outline polygon pair is awkward; return a thin open strip as polygon."""
+    left, right = [], []
+    for i, p in enumerate(pts):
+        p = Vector(p)
+        a = Vector(pts[max(i - 1, 0)]); b = Vector(pts[min(i + 1, len(pts) - 1)])
+        t = (b - a); t.normalize(); nrm = Vector((-t.y, t.x))
+        left.append(tuple(p + nrm * w / 2)); right.append(tuple(p - nrm * w / 2))
+    return left + list(reversed(right))
+
+# ------------------------------------------------------------------ wheels
+def lathe(name, prof, seg=72):
+    """prof: [(r, y)] around the y axis."""
+    bm = bmesh.new()
+    rings = []
+    for k in range(seg):
+        a = 2 * math.pi * k / seg
+        rings.append([bm.verts.new((r * math.cos(a), y, r * math.sin(a))) for (r, y) in prof])
+    for k in range(seg):
+        A, B = rings[k], rings[(k + 1) % seg]
+        for i in range(len(prof) - 1):
+            try: bm.faces.new((A[i], A[i + 1], B[i + 1], B[i]))
+            except ValueError: pass
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
+    for p in ob.data.polygons: p.use_smooth = True
+    return ob
+
+def join(obs, name):
+    obs = [o for o in obs if o]
+    ctx = bpy.context
+    for o in ctx.selected_objects: o.select_set(False)
+    for o in obs: o.select_set(True)
+    ctx.view_layer.objects.active = obs[0]
+    bpy.ops.object.join()
+    obs[0].name = name
+    return obs[0]
+
+def spoke_mesh(name, design, R, w, n):
+    """Spokes between hub and rim, built as tapered boxes; design: 'split', 'twist', 'mesh', 'dish', 'blade'."""
+    bm = bmesh.new()
+    hub = R * 0.26
+    def box(a, r0, r1, w0, w1, y0, y1, twist=0.0):
+        vs = []
+        for (r, ww, yy, tw) in ((r0, w0, y0, 0), (r1, w1, y1, twist)):
+            c, s = math.cos(a + tw), math.sin(a + tw)
+            t = Vector((-s, 0, c)); rd = Vector((c, 0, s))
+            for (dx, dy) in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                p = rd * r + t * (dx * ww / 2) + Vector((0, yy + dy * 0.012, 0))
+                vs.append(bm.verts.new(p))
+        F = [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
+        for fz in F: bm.faces.new([vs[i] for i in fz])
+    yo = -w * 0.32   # outer face sits near the outside of the rim
+    for k in range(n):
+        a = 2 * math.pi * k / n
+        if design == 'split':
+            for d in (-0.075, 0.075):
+                box(a + d, hub, R * 0.96, R * 0.09, R * 0.05, yo + 0.01, yo - 0.02)
+        elif design == 'twist':
+            box(a, hub, R * 0.96, R * 0.16, R * 0.06, yo + 0.01, yo - 0.03, twist=0.35)
+        elif design == 'blade':
+            box(a, hub, R * 0.96, R * 0.22, R * 0.10, yo + 0.015, yo - 0.02, twist=0.12)
+        elif design == 'mesh':
+            box(a, hub, R * 0.96, R * 0.07, R * 0.04, yo, yo - 0.01, twist=0.45)
+            box(a, hub, R * 0.96, R * 0.07, R * 0.04, yo, yo - 0.01, twist=-0.45)
+        else:  # five-hole dish / drag wheel: wide spokes
+            box(a, hub, R * 0.96, R * 0.34, R * 0.30, yo + 0.01, yo - 0.005)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
+    bv = ob.modifiers.new('bv', 'BEVEL'); bv.width = 0.004; bv.segments = 2
+    apply_all(ob)
+    for p in ob.data.polygons: p.use_smooth = True
+    return ob
+
+def build_wheel(D, M, key, side):
+    w = D['wheels'][key]
+    r, wd, rr = w['r'], w['w'], w['rim_r']
+    sw = (r - rr)                                     # sidewall height
+    tyre = lathe('tyre', [
+        (rr * 0.99, -wd * 0.44), (rr + sw * 0.15, -wd * 0.5), (rr + sw * 0.6, -wd * 0.52),
+        (r - sw * 0.12, -wd * 0.49), (r, -wd * 0.40), (r, wd * 0.40), (r - sw * 0.12, wd * 0.49),
+        (rr + sw * 0.6, wd * 0.52), (rr + sw * 0.15, wd * 0.5), (rr * 0.99, wd * 0.44)], seg=96)
+    set_mat(tyre, M['rubber'])
+    lip = 0.018
+    barrel = lathe('barrel', [
+        (rr + lip, -wd * 0.46), (rr + lip * 0.4, -wd * 0.5), (rr - 0.004, -wd * 0.47),
+        (rr - 0.012, -wd * 0.40), (rr * 0.93, -wd * 0.30), (rr * 0.93, wd * 0.40),
+        (rr - 0.004, wd * 0.46), (rr + lip, wd * 0.47)], seg=96)
+    set_mat(barrel, M['rim'])
+    spokes = spoke_mesh('spokes', w.get('design', 'split'), rr * 0.95, wd, w.get('n', 5))
+    set_mat(spokes, M['rim'])
+    hub = lathe('hub', [(0.0, -wd * 0.37), (rr * 0.12, -wd * 0.37), (rr * 0.17, -wd * 0.34),
+                        (rr * 0.27, -wd * 0.33), (rr * 0.27, -wd * 0.25), (rr * 0.2, -wd * 0.1)], seg=48)
+    set_mat(hub, M['rim'])
+    cap = lathe('cap', [(0.0, -wd * 0.385), (rr * 0.08, -wd * 0.38), (rr * 0.1, -wd * 0.36)], seg=32)
+    set_mat(cap, M['gloss'])
+    disc = lathe('disc', [(rr * 0.35, -wd * 0.12), (rr * 0.86, -wd * 0.12), (rr * 0.86, wd * 0.02),
+                          (rr * 0.35, wd * 0.02)], seg=72)
+    set_mat(disc, M['disc'])
+    # caliper: a curved block at the rear-top of the disc
+    cal = lathe('caliper', [(rr * 0.62, -wd * 0.22), (rr * 0.9, -wd * 0.22), (rr * 0.9, wd * 0.08),
+                            (rr * 0.62, wd * 0.08)], seg=64)
+    bm = bmesh.new(); bm.from_mesh(cal.data)
+    kill = [v for v in bm.verts if not (math.atan2(v.co.z, v.co.x) > math.radians(115) and math.atan2(v.co.z, v.co.x) < math.radians(165))]
+    bmesh.ops.delete(bm, geom=kill, context='VERTS')
+    bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
+    bm.to_mesh(cal.data); bm.free()
+    set_mat(cal, M['caliper'])
+    parts = [tyre, barrel, spokes, hub, cap, disc, cal]
+    wh = join(parts, 'Wheel_%s_%s' % (key, 'L' if side > 0 else 'R'))
+    # local wheel: outside is -y. Place: left wheel outside faces +y => rotate 180 about z
+    ax = D['axle'][1] if key == 'f' else D['axle'][0]
+    if side > 0:
+        wh.rotation_euler = (0, 0, math.pi)
+        if key == 'f': wh.rotation_euler = (0, 0, math.pi + math.radians(D.get('steer', 0)))
+    elif key == 'f':
+        wh.rotation_euler = (0, 0, math.radians(D.get('steer', 0)))
+    wh.location = (ax, side * w['track'] / 2, r + D.get('ride', 0.0) * 0)
+    return wh
+
+# ------------------------------------------------------------------ small parts
+def blob(name, centre, size, M, seg=24):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=seg // 2, radius=1.0)
+    for v in bm.verts:
+        v.co.x *= size[0]; v.co.y *= size[1]; v.co.z *= size[2]
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
+    ob.location = centre
+    for p in ob.data.polygons: p.use_smooth = True
+    return ob
+
+def boxmesh(name, verts):
+    """8 verts in order: bottom 4 (ccw from above) then top 4."""
+    bm = bmesh.new(); vs = [bm.verts.new(v) for v in verts]
+    for fz in [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]:
+        bm.faces.new([vs[i] for i in fz])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
+    return ob
+
+def bevel(ob, wdt=0.01, seg=3):
+    m = ob.modifiers.new('bv', 'BEVEL'); m.width = wdt; m.segments = seg; m.limit_method = 'ANGLE'
+    apply_all(ob)
+    for p in ob.data.polygons: p.use_smooth = True
+    try: ob.data.set_sharp_from_angle(angle=math.radians(50))
+    except Exception: pass
+
+# ------------------------------------------------------------------ scene
+def studio(D, view):
+    sc = bpy.context.scene
+    sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'
+    sc.cycles.samples = int(os.environ.get('SAMPLES', 48)); sc.cycles.use_denoising = True
+    sc.render.resolution_x = int(os.environ.get('RX', 1600)); sc.render.resolution_y = int(os.environ.get('RY', 900))
+    sc.view_settings.view_transform = 'Khronos PBR Neutral'
+    sc.view_settings.exposure = float(os.environ.get('EXPO', -0.85))
+    w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
+    nt = w.node_tree; bg = nt.nodes['Background']
+    grad = nt.nodes.new('ShaderNodeTexGradient'); grad.gradient_type = 'LINEAR'
+    tc = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping')
+    mp.inputs['Rotation'].default_value = (0, math.radians(-90), 0)
+    ramp = nt.nodes.new('ShaderNodeValToRGB')
+    ramp.color_ramp.elements[0].color = (0.006, 0.006, 0.007, 1); ramp.color_ramp.elements[1].color = (0.10, 0.10, 0.11, 1)
+    ramp.color_ramp.elements[0].position = 0.45; ramp.color_ramp.elements[1].position = 0.75
+    nt.links.new(tc.outputs['Generated'], mp.inputs[0]); nt.links.new(mp.outputs[0], grad.inputs[0])
+    nt.links.new(grad.outputs[0], ramp.inputs[0]); nt.links.new(ramp.outputs[0], bg.inputs[0])
+    bg.inputs[1].default_value = 1.0
+    # floor curving up into a back wall (studio cyclorama)
+    bm = bmesh.new(); prof = []
+    for i in range(40):
+        t = i / 39
+        if t < 0.6: prof.append((-30 + 50 * t / 0.6, 0.0))
+        else:
+            a = (t - 0.6) / 0.4 * math.pi / 2; prof.append((20 + 6 * math.sin(a), 6 * (1 - math.cos(a))))
+    rows = []
+    for yv in (-40, 40):
+        rows.append([bm.verts.new((x, yv, z)) for (x, z) in prof])
+    for i in range(len(prof) - 1):
+        bm.faces.new((rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]))
+    me = bpy.data.meshes.new('ground'); bm.to_mesh(me); bm.free()
+    g = bpy.data.objects.new('Ground', me); bpy.context.collection.objects.link(g)
+    for p in me.polygons: p.use_smooth = True
+    cx = D['L'] / 2
+    yaw = {'front34': 35, 'rear34': 150, 'side': 90, 'front': 0, 'rear': 180, 'top': 90, 'low': 38}[view]
+    g.rotation_euler = (0, 0, math.radians(yaw + 180)); g.location = (cx, 0, 0)
+    gm = mat('ground', srgb((16, 16, 18)), rough=0.6)
+    set_mat(g, gm)
+    def area(name, e, sx, sy, loc, rot, col=(1, 1, 1)):
+        ld = bpy.data.lights.new(name, 'AREA'); ld.energy = e; ld.shape = 'RECTANGLE'; ld.size = sx; ld.size_y = sy
+        ld.color = col
+        lo = bpy.data.objects.new(name, ld); bpy.context.collection.objects.link(lo)
+        lo.location = loc; lo.rotation_euler = rot
+    area('top', 1300, 7.5, 2.4, (cx, 0, 5.2), (0, 0, 0))
+    area('top2', 500, 7.5, 0.5, (cx, 1.8, 4.6), (math.radians(-12), 0, 0))
+    area('stripL', 900, 6, 0.6, (cx, 4.2, 1.8), (math.radians(-70), 0, 0))
+    area('stripR', 600, 6, 0.6, (cx, -4.2, 1.8), (math.radians(70), 0, 0))
+    area('front', 500, 3, 1.5, (cx + 6, 0, 2.2), (0, math.radians(70), 0), (1, 0.97, 0.92))
+    area('back', 700, 3, 1.5, (cx - 6, 0, 2.6), (0, math.radians(-65), 0), (0.85, 0.9, 1))
+    cd = bpy.data.cameras.new('cam'); cd.lens = 70
+    cam = bpy.data.objects.new('cam', cd); bpy.context.collection.objects.link(cam); sc.camera = cam
+    views = {
+        'front34': ((cx + 6.2, 4.6, 1.55), (cx + 0.15, 0, 0.55)),
+        'rear34': ((cx - 6.4, 4.4, 1.6), (cx - 0.1, 0, 0.6)),
+        'side': ((cx, 9.5, 0.95), (cx, 0, 0.62)),
+        'front': ((cx + 9.5, 0, 0.95), (cx, 0, 0.6)),
+        'rear': ((cx - 9.5, 0, 1.0), (cx, 0, 0.6)),
+        'top': ((cx, 0.01, 11), (cx, 0, 0)),
+        'low': ((cx + 4.4, 3.4, 0.5), (cx + 0.6, 0, 0.6)),
+    }
+    pos, tgt = views[view]
+    cam.location = pos
+    d = Vector(tgt) - Vector(pos)
+    cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+    if view in ('side', 'front', 'rear', 'top'):
+        cd.type = 'ORTHO'; cd.ortho_scale = D['L'] * 1.15 if view in ('side', 'top') else 2.6
+
+def clear():
+    for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+    for m in list(bpy.data.meshes): bpy.data.meshes.remove(m)
+
+def build(D):
+    clear(); MATS.clear()
+    M = materials(D)
+    body = build_body(D)
+    sub = body.modifiers.new('sub', 'SUBSURF'); sub.levels = 1; sub.render_levels = 1
+    apply_all(body)
+    set_mat(body, M['paint'])
+    cut_arches(body, D, M)
+    for p in body.data.polygons: p.use_smooth = True
+    if 'cuts' in D:
+        D['cuts'](D, body, M)
+    parts = [body]
+    if 'details' in D:
+        parts += D['details'](D, body, M) or []
+    for key in ('f', 'r'):
+        for s in (1, -1):
+            parts.append(build_wheel(D, M, key, s))
+    return body
+
+def main():
+    argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    name = argv[0]; out = argv[1]; views = argv[2].split(',') if len(argv) > 2 else ['front34']
+    spec = importlib.util.spec_from_file_location('d', os.path.join(HERE, 'designs', name + '.py'))
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    D = mod.D
+    body = build(D)
+    os.makedirs(out, exist_ok=True)
+    if os.environ.get('GLB'):
+        bpy.ops.export_scene.gltf(filepath=os.path.join(out, name + '.glb'), export_format='GLB', export_apply=True)
+    for v in views:
+        for o in list(bpy.data.objects):
+            if o.type in ('CAMERA', 'LIGHT') or o.name == 'Ground': bpy.data.objects.remove(o)
+        studio(D, v)
+        bpy.context.scene.render.filepath = os.path.join(out, '%s_%s.png' % (name, v))
+        bpy.ops.render.render(write_still=True)
+    if os.environ.get('BLEND'):
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, name + '.blend'))
+
+if __name__ == '__main__':
+    main()
