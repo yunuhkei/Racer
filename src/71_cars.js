@@ -88,6 +88,124 @@ const _b64 = (s, T) => {
   for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
   return new T(u.buffer);
 };
+/* the parts that can come off (bonnet 1, boot lid 2, doors 3 right / 4 left, bumpers 5 front / 6 rear, mirrors 7 right / 8 left), found by where each
+   triangle is, as cgParts does for the generated bodies: each part gets vertices of its own and a hinge (66_parts.js swings and drops them) */
+function bcParts(B, d) {
+  const P = B.P,
+    N = B.N,
+    M = B.M,
+    I = B.I,
+    L = d.L,
+    nv = M.length,
+    nb = Math.ceil(L / 0.05) + 2,
+    top = new Float32Array(nb),
+    hw = new Float32Array(nb),
+    bin = sd => _cl(Math.round(sd / 0.05), 0, nb - 1);
+  for (let v = 0; v < nv; v++) {
+    if (M[v] != CGM.paint) continue;
+    const x = Math.abs(P[v * 3]),
+      y = P[v * 3 + 1],
+      b = bin(P[v * 3 + 2] + L / 2);
+    if (x < 0.3) top[b] = Math.max(top[b], y);
+    if (y > 0.3 && y < 0.8) hw[b] = Math.max(hw[b], x);
+  }
+  for (let b = 1; b < nb; b++) {
+    if (!top[b]) top[b] = top[b - 1];
+    if (!hw[b]) hw[b] = hw[b - 1];
+  }
+  for (let b = nb - 2; b >= 0; b--) {
+    if (!top[b]) top[b] = top[b + 1];
+    if (!hw[b]) hw[b] = hw[b + 1];
+  }
+  const fo = L / 2 + d.fz,
+    wb = d.rz - d.fz,
+    sill = 0.25,
+    rb = _cl(fo - d.rf - 0.1, 0.2, 0.46),
+    rs = Math.min(L - 0.2, Math.max(L - 0.52, fo + wb + d.rr + 0.14)),
+    hs1 = d.cowl - 0.04,
+    ts0 = Math.min(d.roofR + 0.3, rs - 0.35),
+    dS0 = fo + d.rf + 0.12,
+    dS1 = fo + wb - d.rr - 0.14;
+  const classify = (cx, cy, cz, nx, ny, m) => {
+    const sd = cz + L / 2,
+      ax = Math.abs(cx),
+      b = bin(sd);
+    if (m == CGM.paint && cy > 0.6 && ax > hw[b] + 0.05 && sd > d.cowl - 0.5 && sd < d.cowl + 0.4) return cx > 0 ? 7 : 8;
+    if (cy < sill + 0.03) return 0;
+    if (sd < rb) return 5;
+    if (sd > rs) return 6;
+    if (m == CGM.glass && !(sd >= dS0 && sd <= dS1 && Math.abs(nx) > 0.5)) return 0;
+    if (sd >= rb && sd <= hs1 && hs1 - rb > 0.3 && ny > 0.3 && ax <= hw[b] * 0.85 && cy >= top[b] - 0.12) return 1;
+    if (sd >= ts0 && sd <= rs && ny > 0.3 && ax <= hw[b] * 0.85 && cy >= top[b] - 0.12) return 2;
+    if (dS1 - dS0 > 0.6 && sd >= dS0 && sd <= dS1 && Math.abs(nx) > 0.5 && ax > 0.45 * hw[b] && cy > sill + 0.12 && m != CGM.head && m != CGM.tail) return cx > 0 ? 3 : 4;
+    return 0;
+  };
+  const map = new Map(),
+    dup = (v, p) => {
+      const k = v * 16 + p;
+      let r = map.get(k);
+      if (r === undefined) {
+        r = B.v(P[v * 3], P[v * 3 + 1], P[v * 3 + 2], N[v * 3], N[v * 3 + 1], N[v * 3 + 2], M[v], 1);
+        B.Pt[r] = p;
+        map.set(k, r);
+      }
+      return r;
+    };
+  const nt = I.length;
+  for (let t = 0; t < nt; t += 3) {
+    const a = I[t],
+      b = I[t + 1],
+      c = I[t + 2];
+    const p = classify(
+      (P[a * 3] + P[b * 3] + P[c * 3]) / 3,
+      (P[a * 3 + 1] + P[b * 3 + 1] + P[c * 3 + 1]) / 3,
+      (P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2]) / 3,
+      (N[a * 3] + N[b * 3] + N[c * 3]) / 3,
+      (N[a * 3 + 1] + N[b * 3 + 1] + N[c * 3 + 1]) / 3,
+      M[a]
+    );
+    if (!p) continue;
+    I[t] = dup(a, p);
+    I[t + 1] = dup(b, p);
+    I[t + 2] = dup(c, p);
+  }
+  /* the box, centre and hinge of every part (as cgParts) */
+  const bb = {};
+  for (let v = 0; v < B.M.length; v++) {
+    const p = B.Pt[v];
+    if (!p) continue;
+    const q = bb[p] || (bb[p] = {n: 0, x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: -1e9, sx: 0, sy: 0, sz: 0});
+    const x = P[v * 3],
+      y = P[v * 3 + 1],
+      z = P[v * 3 + 2];
+    q.n++;
+    q.x0 = Math.min(q.x0, x);
+    q.x1 = Math.max(q.x1, x);
+    q.y0 = Math.min(q.y0, y);
+    q.y1 = Math.max(q.y1, y);
+    q.z0 = Math.min(q.z0, z);
+    q.z1 = Math.max(q.z1, z);
+    q.sx += x;
+    q.sy += y;
+    q.sz += z;
+  }
+  const def = {};
+  for (const k in bb) {
+    const q = bb[k],
+      p = +k;
+    if (q.n < 4) continue;
+    const c = [q.sx / q.n, q.sy / q.n, q.sz / q.n];
+    let h;
+    if (p == 1) h = {p: [0, q.y0 + (q.y1 - q.y0) * 0.08, q.z1], a: [1, 0, 0]};
+    else if (p == 2) h = {p: [0, q.y0 + (q.y1 - q.y0) * 0.1, q.z0], a: [1, 0, 0]};
+    else if (p == 3 || p == 4) h = {p: [p == 3 ? q.x1 : q.x0, (q.y0 + q.y1) / 2, q.z0], a: [0, 1, 0]};
+    else if (p == 5) h = {p: [0, (q.y0 + q.y1) / 2, q.z1], a: [0, 1, 0]};
+    else if (p == 6) h = {p: [0, (q.y0 + q.y1) / 2, q.z0], a: [0, 1, 0]};
+    else h = {p: [p == 7 ? q.x0 : q.x1, (q.y0 + q.y1) / 2, c[2]], a: [0, 1, 0]};
+    def[p] = Object.assign(h, {c, n: q.n, box: [q.x0, q.y0, q.z0, q.x1, q.y1, q.z1]});
+  }
+  return def;
+}
 function bcBuild(def) {
   const d = BCARS[def.id];
   if (!d._B) {
@@ -98,8 +216,10 @@ function bcBuild(def) {
     body.N = Array.from(n, v => v / 127);
     body.M = Array.from(_b64(d.M, Uint8Array));
     body.I = Array.from(_b64(d.I, Uint16Array));
-    body.S = null;
-    body.glassFrom = d.gf;
+    body.S = new Array(body.M.length).fill(1);
+    body.Pt = new Array(body.M.length).fill(0);
+    d._parts = bcParts(body, d);
+    cgSplitGlass(body);
     d._B = body;
   }
   const L = d.lights,
@@ -120,11 +240,14 @@ function bcBuild(def) {
       cowl: d.cowl,
       roofR: d.roofR,
       zs: s => -d.L / 2 + s,
-      _parts: {},
+      _parts: d._parts,
       _lights: {hx: L.hx, hy: L.hy, hz: L.hz, tx: L.tx, ty: L.ty, tz: L.tz}
     };
-  const wf = cgWheel(d.rf, d.wf, d.rimF, 5, 'spoke', null, 0, 1),
-    wr = cgWheel(d.rr, d.wr, d.rimR, 5, 'spoke', null, 0, 1);
+  const S0 = def.spec ? cgSpec(def.spec) : {},
+    wst = S0.wheelStyle || 'spoke',
+    wn = S0.spoke || 5,
+    wf = cgWheel(d.rf, d.wf, d.rimF, wn, wst, null, 0, S0.tread || 1),
+    wr = cgWheel(d.rr, d.wr, d.rimR, wn, wst, null, 0, S0.tread || 1);
   return {S, body: d._B, wheelF: wf, wheelR: wr};
 }
 function carInstall(def, paint) {

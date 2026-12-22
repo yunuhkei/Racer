@@ -234,6 +234,30 @@ def cylinder(name, r, w, centre, seg=96, axis='y'):
     ob.location = centre
     return ob
 
+
+def _ext(ob):
+    vs = ob.data.vertices
+    if not len(vs): return (99, 99, 99)
+    return (max(abs(v.co.y) for v in vs), max(v.co.x for v in vs) - min(v.co.x for v in vs), max(v.co.z for v in vs))
+
+def safe_bool(body, cutter, mat_transfer=True):
+    """Boolean difference that checks itself: if the result grew (the solver took the body for inside-out), undo and
+    retry with the hole-tolerant exact solver, then the fast solver; give up on the cut if all fail."""
+    e0 = _ext(body); keep = body.data.copy()
+    for mode in ('exact', 'tol', 'fast'):
+        m = body.modifiers.new('cut', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.object = cutter
+        m.solver = 'FAST' if mode == 'fast' else 'EXACT'
+        if mode == 'tol': m.use_hole_tolerant = True
+        if mat_transfer:
+            try: m.material_mode = 'TRANSFER'
+            except Exception: pass
+        apply_all(body)
+        e1 = _ext(body) if len(body.data.vertices) > 100 else (99, 99, 99)
+        if e1[0] <= e0[0] + 0.01 and e1[1] <= e0[1] + 0.01 and e1[2] <= e0[2] + 0.01 and len(body.data.vertices) > 100:
+            bpy.data.meshes.remove(keep); return True
+        old = body.data; body.data = keep.copy(); bpy.data.meshes.remove(old)
+    bpy.data.meshes.remove(keep); print('CUT FAILED', cutter.name); return False
+
 def cut_arches(body, D, M):
     W = D['wheels']
     for (ax, key) in ((D['axle'][1], 'f'), (D['axle'][0], 'r')):
@@ -245,11 +269,7 @@ def cut_arches(body, D, M):
             yc = s * (inner + 0.8) / 1.0
             c = cylinder('cut', r, 1.6, (ax, s * (inner + 0.8), w['r'] + D.get('ride', 0.0)))
             set_mat(c, M['well'])
-            m = body.modifiers.new('arch', 'BOOLEAN')
-            m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.object = c
-            try: m.material_mode = 'TRANSFER'
-            except Exception: pass
-            apply_all(body)
+            safe_bool(body, c)
             bpy.data.objects.remove(c)
     bm = bmesh.new(); bm.from_mesh(body.data)
     for e in bm.edges:
@@ -349,11 +369,7 @@ def recess(body, outline, plane, depth, material, mirror=True):
         me = bpy.data.meshes.new('pocket'); bm.to_mesh(me); bm.free()
         c = bpy.data.objects.new('pocket', me); bpy.context.collection.objects.link(c)
         set_mat(c, material)
-        m = body.modifiers.new('pocket', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.object = c
-        if D_HOLE_TOL: m.use_self = True; m.use_hole_tolerant = True
-        try: m.material_mode = 'TRANSFER'
-        except Exception: pass
-        apply_all(body)
+        safe_bool(body, c)
         bpy.data.objects.remove(c)
     bm = bmesh.new(); bm.from_mesh(body.data)
     for e in bm.edges:
@@ -620,6 +636,18 @@ def build(D):
     parts = [body]
     if 'details' in D:
         parts += D['details'](D, body, M) or []
+    if 'post_scale' in D:
+        # a family member built from another car's design, scaled to its own size (wheels are built after, at the scaled axles)
+        kx, ky, kz = D['post_scale']
+        for ob in parts:
+            ob.location = (ob.location.x * kx, ob.location.y * ky, ob.location.z * kz)
+            ob.scale = (ob.scale.x * kx, ob.scale.y * ky, ob.scale.z * kz)
+            bpy.context.view_layer.objects.active = ob
+            for o2 in bpy.context.selected_objects: o2.select_set(False)
+            ob.select_set(True)
+            bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        D['axle'] = (D['axle'][0] * kx, D['axle'][1] * kx); D['L'] = D['L'] * kx
+        del D['post_scale']
     for key in ('f', 'r'):
         for s in (1, -1):
             parts.append(build_wheel(D, M, key, s))
