@@ -594,6 +594,7 @@ function pauseLayout(W_, H_, u) {
           else if (id == 'arrows') arrowsSet(!IN.arrows);
           else if (id == 'ctl') ctlSet(!IN.ctl);
           else if (id == 'phys') vehSet(!VEH.on);
+          else if (id == 'bcars') bcSet(!BC.on);
           else if (id == 'map2') m2Switch(!MAP2);
           else IN.auto = !IN.auto;
         },
@@ -622,7 +623,7 @@ function pauseLayout(W_, H_, u) {
     L.note = typeof NET != 'undefined' && NET.on && NET.them ? 'Online with ' + NET.them.name + '.' : 'Drive with a friend: host, or join with their code.';
     keys(['online'], top + u * 0.75);
   } else if (pg == 'graphics') {
-    rockers(['fps']);
+    rockers(['fps', 'bcars']);
     const kr = Math.min(pw * 0.11, L.left.h * 0.24, u * 0.68);
     [
       ['gfx', GFX_LBL],
@@ -799,6 +800,8 @@ function pauseDraw(c, W_, H_, u) {
                   ? IN.lane
                   : b.id == 'phys'
                     ? VEH.on
+                  : b.id == 'bcars'
+                    ? BC.on
                   : b.id == 'map2'
                     ? MAP2
                   : b.id == 'arrows'
@@ -850,6 +853,8 @@ function pauseDraw(c, W_, H_, u) {
                   ? 'LANE ' + LANE_LBL[IN.laneLv]
                   : b.id == 'phys'
                     ? 'REAL PHYS'
+                  : b.id == 'bcars'
+                    ? 'NEW CARS'
                   : b.id == 'map2'
                     ? 'NEW MAP'
                   : b.id == 'arrows'

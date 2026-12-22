@@ -60,13 +60,81 @@ function carPaintU(P, paint, paint2, fin, seam) {
 }
 const CAR_FIN0 = new Float32Array(4),
   CAR_SEAM0 = new Float32Array(12);
+/* (batch 172) NEW CARS: the models made in Blender (models/, exported by carkit.py into assets/cars/<id>.json and embedded at build time as BCARS).
+   Switch: pause, GRAPHICS page, NEW CARS (?bc=1 / ?bc=0 in the address too). Only the look changes: the handling, the wheel contact points and the
+   collision size stay those of the car's spec. Off, the car is built from its spec as before. */
+const BCARS = {
+  /*BCARS*/
+};
+const BC = {on: false};
+try {
+  BC.on = localStorage.getItem('racer.bc') != '0';
+  const q = new URLSearchParams(location.search).get('bc');
+  if (q) BC.on = q == '1';
+} catch (e) {}
+function bcSet(v) {
+  BC.on = !!v;
+  try {
+    localStorage.setItem('racer.bc', v ? '1' : '0');
+  } catch (e) {}
+  if (typeof CARM != 'undefined' && CARM.def && typeof carInstall == 'function') carInstall(CARM.def, CARM.paintSel);
+}
+function bcHas(def) {
+  return BC.on && !!BCARS[def.id];
+}
+const _b64 = (s, T) => {
+  const b = atob(s),
+    u = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+  return new T(u.buffer);
+};
+function bcBuild(def) {
+  const d = BCARS[def.id];
+  if (!d._B) {
+    const p = _b64(d.P, Int16Array),
+      n = _b64(d.N, Int8Array),
+      body = new CGB();
+    body.P = Array.from(p, v => v / 8192);
+    body.N = Array.from(n, v => v / 127);
+    body.M = Array.from(_b64(d.M, Uint8Array));
+    body.I = Array.from(_b64(d.I, Uint16Array));
+    body.S = null;
+    body.glassFrom = d.gf;
+    d._B = body;
+  }
+  const L = d.lights,
+    S = {
+      bc: 1,
+      L: d.L,
+      W: d.W,
+      H: d.H,
+      wb: d.rz - d.fz,
+      fz: d.fz,
+      rz: d.rz,
+      rf: d.rf,
+      rr: d.rr,
+      wf: d.wf,
+      wr: d.wr,
+      tf: d.tf,
+      tr: d.tr,
+      cowl: d.cowl,
+      roofR: d.roofR,
+      zs: s => -d.L / 2 + s,
+      _parts: {},
+      _lights: {hx: L.hx, hy: L.hy, hz: L.hz, tx: L.tx, ty: L.ty, tz: L.tz}
+    };
+  const wf = cgWheel(d.rf, d.wf, d.rimF, 5, 'spoke', null, 0, 1),
+    wr = cgWheel(d.rr, d.wr, d.rimR, 5, 'spoke', null, 0, 1);
+  return {S, body: d._B, wheelF: wf, wheelR: wr};
+}
 function carInstall(def, paint) {
+  CARM.paintSel = paint;
   /* the look bought on the STYLE page (53_upg2_style.js): rim design and sidewall stripe go into the wheel mesh, the colours below */
   const st = typeof styleOf == 'function' ? styleOf(def.id) : {};
   CGW_OVR = st.w || st.t ? {style: st.w, stripe: !!st.t} : null;
   let B;
   try {
-    B = def.cc ? ccBuild(def.cc) : cgBuild(def.spec);
+    B = def.cc ? ccBuild(def.cc) : bcHas(def) ? bcBuild(def) : cgBuild(def.spec);
   } finally {
     CGW_OVR = null;
   }
@@ -103,6 +171,7 @@ function carInstall(def, paint) {
   CARM.seam = new Float32Array(def.cc || !S._seam ? 12 : S._seam);
   CARM.mf = CARM.mf || new Float32Array(16);
   CARM.def = def;
+  CARM.bc = !!S.bc;
   CARM.hw = S.W / 2;
   CARM.hl = S.L / 2;
   CARM.H = S.H || 1.25;

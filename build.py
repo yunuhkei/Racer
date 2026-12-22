@@ -13,7 +13,7 @@ assert '</script' not in js
 import subprocess,shutil
 _ter=os.path.join(here,'node_modules','.bin','terser')
 if not os.environ.get('RACER_NOMIN') and os.path.exists(_ter):
-  _MK={'/*MAP2D*/':'__MAP2D__:0','/*TEXB64*/':'__TEXB64__:0','/*SFXB64*/':'__SFXB64__:0','/*VOXD*/':'__VOXD__:0','/*SAVE0*/':'__SAVE0__:0'}   # the data markers survive minifying as sentinels, then go back
+  _MK={'/*MAP2D*/':'__MAP2D__:0','/*TEXB64*/':'__TEXB64__:0','/*SFXB64*/':'__SFXB64__:0','/*VOXD*/':'__VOXD__:0','/*SAVE0*/':'__SAVE0__:0','/*BCARS*/':'__BCARS__:0'}   # the data markers survive minifying as sentinels, then go back
   for _a,_b in _MK.items():js=js.replace(_a,_b)
   _r=subprocess.run([_ter,'--compress','passes=2','--mangle','--comments','false','--ecma','2020'],input=js.encode('utf-8'),capture_output=True)
   if _r.returncode==0 and len(_r.stdout)>1000:
@@ -64,6 +64,10 @@ if os.path.isfile(os.path.join(vd,'durations.json')):
     if os.path.isfile(os.path.join(vd,k+'.mp3')):vox.append("%s:%.2f"%(k,d))
 if '/*VOXD*/' in js:js=js.replace('/*VOXD*/',','.join(vox))
 # (batch 112) music (CC0, OpenGameArt; see assets/music/CREDITS.md) is no longer embedded: assets/music/*.mp3 are published beside the page and fetched as they are needed (49_sfx.js MUSL)
+# (batch 172) NEW CARS: the Blender models (models/carkit.py GAMEJSON export), one JSON per roster id in assets/cars
+_bc=os.path.join(here,'assets','cars')
+if '/*BCARS*/' in js and os.path.isdir(_bc):
+  js=js.replace('/*BCARS*/',','.join('%s:%s'%(f[:-5],open(os.path.join(_bc,f)).read()) for f in sorted(os.listdir(_bc)) if f.endswith('.json')))
 # (map rebuild) the new county's data: assets/map2 (written by mapplan/county5.py) becomes MAP2D (grid, roads, map picture)
 _m2=os.path.join(here,'assets','map2')
 if '/*MAP2D*/' in js and os.path.isfile(os.path.join(_m2,'grid.bin')):

@@ -350,6 +350,7 @@ def recess(body, outline, plane, depth, material, mirror=True):
         c = bpy.data.objects.new('pocket', me); bpy.context.collection.objects.link(c)
         set_mat(c, material)
         m = body.modifiers.new('pocket', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.object = c
+        if D_HOLE_TOL: m.use_self = True; m.use_hole_tolerant = True
         try: m.material_mode = 'TRANSFER'
         except Exception: pass
         apply_all(body)
@@ -610,10 +611,12 @@ def build(D):
     sub = body.modifiers.new('sub', 'SUBSURF'); sub.levels = 1; sub.render_levels = 1
     apply_all(body)
     set_mat(body, M['paint'])
-    cut_arches(body, D, M)
-    for p in body.data.polygons: p.use_smooth = True
+    global D_HOLE_TOL
+    D_HOLE_TOL = bool(D.get('hole_tol'))
     if 'cuts' in D:
         D['cuts'](D, body, M)
+    cut_arches(body, D, M)
+    for p in body.data.polygons: p.use_smooth = True
     parts = [body]
     if 'details' in D:
         parts += D['details'](D, body, M) or []
@@ -621,6 +624,90 @@ def build(D):
         for s in (1, -1):
             parts.append(build_wheel(D, M, key, s))
     return body
+
+# ------------------------------------------------------------------ game export
+D_HOLE_TOL = False
+GAME_MAT = {'paint': 0, 'glass': 1, 'trim_black': 2, 'carbon': 3, 'chrome': 4, 'lamp': 5, 'tail': 6, 'led': 6,
+            'rubber': 7, 'rim': 8, 'caliper': 9, 'plate': 11, 'well': 13, 'disc': 14, 'lamp_body': 16, 'amber': 17,
+            'gloss_black': 19, 'smoke': 19}
+
+def export_game(D, path, target=16000):
+    """Body + decals + small parts (no wheels) -> the game's car mesh: game axes x right, y up, z backwards,
+    origin on the ground half way along the body; int16 positions (1/8192 m), int8 normals, material ids, glass last."""
+    import base64, array
+    L = D['L']
+    obs = [o for o in bpy.data.objects if o.type == 'MESH' and not o.name.startswith(('Wheel_', 'Ground'))]
+    dg = bpy.context.evaluated_depsgraph_get()
+    tri_tot = sum(len(o.data.polygons) for o in obs) * 2
+    keep = max(0.02, min(1.0, target / max(tri_tot, 1)))
+    for o in obs:
+        n = len(o.data.polygons)
+        r = keep if o.name == 'Body' else min(1.0, max(keep * 0.8, 60.0 / max(n, 1)))
+        if o.name == 'Body':
+            w = o.modifiers.new('weld', 'WELD'); w.merge_threshold = 0.0008
+        if r < 0.98:
+            m = o.modifiers.new('dec', 'DECIMATE'); m.ratio = r; m.use_collapse_triangulate = True
+        t = o.modifiers.new('tri', 'TRIANGULATE')
+    dg = bpy.context.evaluated_depsgraph_get()
+    verts = {}; P = []; N = []; Mi = []; tris = []
+    def gx(co): return (-co.y, co.z, L / 2 - co.x)
+    for o in obs:
+        oe = o.evaluated_get(dg); me = oe.to_mesh()
+        mw = o.matrix_world; nm = mw.to_3x3().inverted().transposed()
+        cn = me.corner_normals
+        mats = [ (m.name if m else 'paint') for m in me.materials ] or ['paint']
+        for poly in me.polygons:
+            if poly.loop_total != 3: continue
+            mname = mats[poly.material_index] if poly.material_index < len(mats) else mats[0]
+            mid = GAME_MAT.get(mname.split('.')[0], 2)
+            ids = []
+            for li in range(poly.loop_start, poly.loop_start + 3):
+                vi = me.loops[li].vertex_index
+                co = mw @ me.vertices[vi].co
+                nv = (nm @ cn[li].vector).normalized()
+                g = gx(co); gn = (-nv.y, nv.z, -nv.x)
+                key = (round(g[0], 4), round(g[1], 4), round(g[2], 4), round(gn[0], 2), round(gn[1], 2), round(gn[2], 2), mid)
+                k = verts.get(key)
+                if k is None:
+                    k = len(Mi); verts[key] = k
+                    P.extend(g); N.extend(gn); Mi.append(mid)
+                ids.append(k)
+            tris.append((mid == 1, ids))
+        oe.to_mesh_clear()
+    tris.sort(key=lambda t: t[0])
+    gf = sum(1 for t in tris if not t[0]) * 3
+    I = [i for t in tris for i in t[1]]
+    assert len(Mi) < 65535, len(Mi)
+    b64 = lambda a: base64.b64encode(a.tobytes()).decode()
+    p16 = array.array('h', [max(-32767, min(32767, int(round(v * 8192)))) for v in P])
+    n8 = array.array('b', [max(-127, min(127, int(round(v * 127)))) for v in N])
+    m8 = array.array('B', Mi); i16 = array.array('H', I)
+    W = D['wheels']
+    def lamp_pos(prefix):
+        best = None
+        for o in obs:
+            if o.name.split('.')[0] == prefix and len(o.data.vertices):
+                vs = [o.matrix_world @ v.co for v in o.data.vertices]
+                c = sum(vs, Vector()) / len(vs)
+                if c.y > 0 and (best is None or c.y > best.y): best = c
+        return best
+    hl = lamp_pos('lamp') or lamp_pos('lamp_body'); tl = lamp_pos('tail') or lamp_pos('tail_surround')
+    def xs_of(prefix, fn):
+        v = [ (o.matrix_world @ q.co).x for o in obs if o.name.split('.')[0] == prefix for q in o.data.vertices]
+        return fn(v) if v else None
+    cowl_x = xs_of('screen', max) or L * 0.7; roof_x = xs_of('side_glass', min) or L * 0.35
+    allv = [o.matrix_world @ v.co for o in obs if o.name == 'Body' for v in o.data.vertices]
+    out = dict(
+        L=round(L, 4), W=round(2 * max(abs(v.y) for v in allv), 4), H=round(max(v.z for v in allv), 4),
+        fz=round(L / 2 - D['axle'][1], 4), rz=round(L / 2 - D['axle'][0], 4),
+        rf=W['f']['r'], rr=W['r']['r'], wf=W['f']['w'], wr=W['r']['w'], rimF=W['f']['rim_r'], rimR=W['r']['rim_r'],
+        tf=W['f']['track'] / 2, tr=W['r']['track'] / 2,
+        cowl=round(L - cowl_x, 4), roofR=round(L - roof_x, 4),
+        lights=dict(hx=round(hl.y, 3), hy=round(hl.z, 3), hz=round(L / 2 - hl.x, 3), tx=round(tl.y, 3), ty=round(tl.z, 3), tz=round(L / 2 - tl.x, 3)),
+        nv=len(Mi), gf=gf, P=b64(p16), N=b64(n8), M=b64(m8), I=b64(i16))
+    with open(path, 'w') as f:
+        json.dump(out, f, separators=(',', ':'))
+    print('GAME EXPORT', path, 'verts', len(Mi), 'tris', len(I) // 3, 'glass from', gf // 3)
 
 def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -630,6 +717,9 @@ def main():
     D = mod.D
     body = build(D)
     os.makedirs(out, exist_ok=True)
+    if os.environ.get('GAMEJSON'):
+        export_game(D, os.environ['GAMEJSON'], int(os.environ.get('TRIS', 16000)))
+        return
     if os.environ.get('GLB'):
         bpy.ops.export_scene.gltf(filepath=os.path.join(out, name + '.glb'), export_format='GLB', export_apply=True)
     for v in views:

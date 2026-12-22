@@ -51,7 +51,7 @@ function carDraw() {
   gl.uniform1f(P.u.uAlpha, 1);
   gl.uniform3f(P.u.uWh, 0, 1, 0);
   if (CARM.wheels.length > 1) {
-    const na = CARM.def && CARM.def.cc ? 0 : 1;
+    const na = (CARM.def && CARM.def.cc) || CARM.bc ? 0 : 1;
     gl.uniform4f(P.u.uArch, CARM.wheels[0].x, CARM.wheels[0].R * na, CARM.wheels[1].x, CARM.wheels[1].R * na);
   }
   /* the shader's black arch circle is for the generated supercars; the Close Call bodies cut their own arches (the circle blackened their raised fenders) */ gl.uniform4f(
