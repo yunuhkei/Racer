@@ -2,6 +2,10 @@
 # low sloping nose, fenders standing above the bonnet, a single fastback arc, wide rear haunches.
 import sys, math
 K = sys.modules['__main__']
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _gen as G
+
 
 D = dict(
     name='Kestrel S', hole_tol=True, L=4.52, axle=(1.04, 3.49), paint=(196, 28, 36), metal=0.15,
@@ -83,6 +87,8 @@ def details(D, body, M):
     for y in (0.10, -0.10):
         e = K.cylinder('exhaust', 0.05, 0.16, (0.03, y, 0.37), seg=32, axis='y')
         e.rotation_euler = (0, math.pi / 2, 0); K.set_mat(e, M['chrome']); P.append(e)
+    P += G.extras_from_sec(D, body, M, cowl=3.21, roofF=2.73, roofR=2.02, rearS=0.52, layout='rear', side=side, bonnet=False,
+                           lamp=(0.44, 0.77, 0.64, 0.09), tailz=0.79, Wt=0.86, ze=0.37, ys=(0.10, -0.10), kind='oval')
     return P
 
 def cuts(D, body, M):

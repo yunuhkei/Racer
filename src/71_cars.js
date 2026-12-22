@@ -60,7 +60,7 @@ function carPaintU(P, paint, paint2, fin, seam) {
 }
 const CAR_FIN0 = new Float32Array(4),
   CAR_SEAM0 = new Float32Array(12);
-/* (batch 172) NEW CARS: the models made in Blender (models/, exported by carkit.py into assets/cars/<id>.json and embedded at build time as BCARS).
+/* (batch 172) NEW CARS: the models made in Blender (models/, exported by carkit.py into assets/cars/<id>.bin; BCARS lists them, id: version).
    Switch: pause, GRAPHICS page, NEW CARS (?bc=1 / ?bc=0 in the address too). Only the look changes: the handling, the wheel contact points and the
    collision size stay those of the car's spec. Off, the car is built from its spec as before. */
 const BCARS = {
@@ -79,15 +79,41 @@ function bcSet(v) {
   } catch (e) {}
   if (typeof CARM != 'undefined' && CARM.def && typeof carInstall == 'function') carInstall(CARM.def, CARM.paintSel);
 }
+/* (batch 174) each model is a file beside the page, assets/cars/<id>.bin, fetched the first time the car is used; until it arrives (or if it cannot be
+   fetched, as when the page is opened as a file) the car keeps its generated body, then it is put on the car */
+const BC_D = {},
+  BC_Q = {};
 function bcHas(def) {
-  return BC.on && !!BCARS[def.id];
+  if (!BC.on || !BCARS[def.id]) return false;
+  if (BC_D[def.id]) return true;
+  bcFetch(def.id);
+  return false;
 }
-const _b64 = (s, T) => {
-  const b = atob(s),
-    u = new Uint8Array(b.length);
-  for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
-  return new T(u.buffer);
-};
+function bcFetch(id) {
+  if (BC_Q[id] || typeof fetch != 'function') return;
+  BC_Q[id] = 1;
+  fetch('assets/cars/' + id + '.bin?v=' + BCARS[id])
+    .then(r => (r.ok ? r.arrayBuffer() : null))
+    .then(buf => {
+      if (!buf) return;
+      const dv = new DataView(buf),
+        hl = dv.getUint32(0, true),
+        d = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)));
+      let o = 4 + hl;
+      const al = n => (n + 3) & ~3;
+      d.P = new Int16Array(buf, o, d.nv * 3);
+      o += al(d.nv * 6);
+      d.N = new Int8Array(buf, o, d.nv * 3);
+      o += al(d.nv * 3);
+      d.M = new Uint8Array(buf, o, d.nv);
+      o += al(d.nv);
+      d.I = new Uint16Array(buf, o, d.ni);
+      BC_D[id] = d;
+      /* put it on now only if the car is undamaged (installing a body repairs it); otherwise at the next install (garage, repair, respawn) */
+      if (BC.on && typeof CARM != 'undefined' && CARM.def && CARM.def.id == id && !(typeof DMG != 'undefined' && DMG.hp < 0.999)) carInstall(CARM.def, CARM.paintSel);
+    })
+    .catch(() => {});
+}
 /* the parts that can come off (bonnet 1, boot lid 2, doors 3 right / 4 left, bumpers 5 front / 6 rear, mirrors 7 right / 8 left), found by where each
    triangle is, as cgParts does for the generated bodies: each part gets vertices of its own and a hinge (66_parts.js swings and drops them) */
 function bcParts(B, d) {
@@ -207,15 +233,13 @@ function bcParts(B, d) {
   return def;
 }
 function bcBuild(def) {
-  const d = BCARS[def.id];
+  const d = BC_D[def.id];
   if (!d._B) {
-    const p = _b64(d.P, Int16Array),
-      n = _b64(d.N, Int8Array),
-      body = new CGB();
-    body.P = Array.from(p, v => v / 8192);
-    body.N = Array.from(n, v => v / 127);
-    body.M = Array.from(_b64(d.M, Uint8Array));
-    body.I = Array.from(_b64(d.I, Uint16Array));
+    const body = new CGB();
+    body.P = Array.from(d.P, v => v / 8192);
+    body.N = Array.from(d.N, v => v / 127);
+    body.M = Array.from(d.M);
+    body.I = Array.from(d.I);
     body.S = new Array(body.M.length).fill(1);
     body.Pt = new Array(body.M.length).fill(0);
     d._parts = bcParts(body, d);

@@ -14,7 +14,7 @@ async function launch(o){
   page.on('pageerror',e=>errs.push('PAGEERROR: '+e.message));
   /* the tests that were written for the gloomy look keep it unless they ask for a weather themselves (renv.js tests all of them) */
   const q=o.q&&!/(^|&)env=/.test(o.q)?o.q+'&env=overcast':(o.q||'env=overcast');
-  await page.goto('file://'+o.file+'?'+q);
+  await page.goto((process.env.RURL||'file://'+o.file)+'?'+q);   /* RURL: test over http (the NEW CARS models are fetched beside the page) */
   return{browser,page,errs,logs,ev:(s,a)=>page.evaluate(s,a),close:()=>browser.close(),o};
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));

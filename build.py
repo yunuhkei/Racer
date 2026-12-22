@@ -67,7 +67,8 @@ if '/*VOXD*/' in js:js=js.replace('/*VOXD*/',','.join(vox))
 # (batch 172) NEW CARS: the Blender models (models/carkit.py GAMEJSON export), one JSON per roster id in assets/cars
 _bc=os.path.join(here,'assets','cars')
 if '/*BCARS*/' in js and os.path.isdir(_bc):
-  js=js.replace('/*BCARS*/',','.join('%s:%s'%(f[:-5],open(os.path.join(_bc,f)).read()) for f in sorted(os.listdir(_bc)) if f.endswith('.json')))
+  import hashlib   # (batch 174) the models are files beside the page (assets/cars/<id>.bin, fetched when the car is used); the page only gets id: version
+  js=js.replace('/*BCARS*/',','.join("%s:'%s'"%(f[:-4],hashlib.md5(open(os.path.join(_bc,f),'rb').read()).hexdigest()[:8]) for f in sorted(os.listdir(_bc)) if f.endswith('.bin')))
 # (map rebuild) the new county's data: assets/map2 (written by mapplan/county5.py) becomes MAP2D (grid, roads, map picture)
 _m2=os.path.join(here,'assets','map2')
 if '/*MAP2D*/' in js and os.path.isfile(os.path.join(_m2,'grid.bin')):

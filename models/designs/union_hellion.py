@@ -2,6 +2,10 @@
 # long flat bonnet with a big scoop, upright full-width grille, short tall glasshouse, fat rear drag tyres.
 import sys, math
 K = sys.modules['__main__']
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _gen as G
+
 
 D = dict(
     name='Union Hellion', L=5.03, axle=(1.09, 4.04), paint=(150, 24, 24), metal=0.4,
@@ -92,6 +96,9 @@ def details(D, body, M):
     for y in (0.52, -0.52):
         e = K.cylinder('exhaust', 0.06, 0.16, (0.05, y, 0.37), seg=40, axis='y')
         e.rotation_euler = (0, math.pi / 2, 0); K.set_mat(e, M['chrome']); P.append(e)
+    P += G.extras_from_sec(D, body, M, cowl=3.58, roofF=3.07, roofR=2.04, rearS=1.12, layout='front', bonnet=False, chrome=True,
+                           side=[(3.52, 1.0), (3.07, 1.36), (2.2, 1.385), (1.62, 1.12), (1.80, 1.02)],
+                           lamp=(0.46, 0.71, 0.66, 0.15), tailz=0.91, Wt=0.86, ze=0.37, ys=(0.52, -0.52), kind='box')
     return P
 
 D['details'] = details

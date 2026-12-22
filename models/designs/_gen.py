@@ -197,8 +197,8 @@ def details(D, body, M):
     W2 = ws(xf)
     kind = s.get('head', 'oval')
     zc = zbl(L - 0.40) - (0.06 if kind != 'pop' else -0.01)
-    h = 0.11 if kind in ('round', 'box', 'twin') else 0.09
-    for shp in _lamp_shape(kind, W2 * 0.42, W2 * 0.80, zc, h):
+    h = 0.13 if kind in ('round', 'box', 'twin') else 0.12 if kind in ('oval', 'tri') else 0.10
+    for shp in _lamp_shape(kind, W2 * 0.40, W2 * 0.82, zc, h):
         P += K.decal('lamp_body', shp, 'front', body, M['lampring'] if kind != 'pop' else M['black'], mirror=True, offset=0.004)
         if kind != 'pop':
             cy = sum(a for a, b in shp) / len(shp); cz = sum(b for a, b in shp) / len(shp)
@@ -224,7 +224,7 @@ def details(D, body, M):
     Wt = ws(0.25)
     tz = min(zbl(0.30) - 0.06, G['tail'] - 0.07)
     tk = s.get('tail_', 'slim')
-    shapes, center = _tail_shapes(tk, Wt, tz, 0.07)
+    shapes, center = _tail_shapes(tk, Wt, tz, 0.09)
     for shp in shapes:
         P += K.decal('tail_surround', shp, 'rear', body, M['smoke'], mirror=not center, offset=0.004)
         cy = sum(a for a, b in shp) / len(shp); cz = sum(b for a, b in shp) / len(shp)
@@ -255,7 +255,7 @@ def details(D, body, M):
         for yc in (0.13, -0.13):
             P += K.decal('stripe', [(0.05, yc - sw / 2), (L - 0.05, yc - sw / 2), (L - 0.05, yc + sw / 2), (0.05, yc + sw / 2)], 'xy', body, M['plate'], offset=0.005, sub=5)
     # ---- mirrors
-    xm = cowl - 0.10; zm = bz(xm) + 0.06; wm = ws(xm)
+    xm = cowl - 0.10; zm = bz(xm) + 0.035; wm = ws(xm) - 0.01
     for sg in (1, -1):
         m = K.blob('mirror', (xm, sg * (wm + 0.07), zm), (0.12, 0.07, 0.05), M); K.set_mat(m, M['paint']); P.append(m)
         st = K.blob('stalk', (xm + 0.04, sg * (wm + 0.01), zm - 0.03), (0.05, 0.06, 0.017), M); K.set_mat(st, M['black']); P.append(st)
@@ -274,6 +274,9 @@ def details(D, body, M):
     for y in ys:
         e = K.cylinder('exhaust', 0.045, 0.16, (0.04, y, ze), seg=28, axis='y')
         e.rotation_euler = (0, math.pi / 2, 0); K.set_mat(e, M['chrome']); P.append(e)
+    P += extras(D, body, M, dict(L=L, xf=xf, xr=xr, cowl=cowl, roofF=roofF, roofR=roofR, rearS=rearS, layout=lay, zt=zt, zbl=zbl, ws=ws,
+                                 chrome=bool(s.get('chromeTrim')), side=side, lamp=(W2 * 0.40, W2 * 0.82, zc, h), tailz=tz, Wt=Wt, ze=ze, ys=ys,
+                                 grille=gk, zg=zg, kind=s.get('head', 'oval')))
     return P
 
 def cuts(D, body, M):
@@ -328,3 +331,102 @@ def base(name):
     sp = importlib.util.spec_from_file_location('base_' + name, os.path.join(HERE, name + '.py'))
     m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
     return m
+
+# ============================================================================ extra detail, shared by every design
+def extras(D, body, M, g):
+    """Small parts that make a body read as a real car: window trim, wipers, panel lines, fuel cap, badges, lamp internals,
+    grille bars, reflectors and side markers, third brake light, antenna, mirror glass, dark exhaust throats.
+    g: L, xf, xr, cowl, roofF, roofR, rearS (x from the rear), layout, zt(x), zbl(x), ws(x) and optional side (side glass outline),
+    lamp (y0, y1, zc, h), tailz, Wt, ze, ys (exhaust height and positions), grille, zg, chrome."""
+    P = []; R = K.rounded
+    L, xf, xr, cowl, roofF, roofR = g['L'], g['xf'], g['xr'], g['cowl'], g['roofF'], g['roofR']
+    rearS = g.get('rearS', roofR - 0.6); zt, zbl, ws = g['zt'], g['zbl'], g['ws']; lay = g.get('layout', 'mid')
+    trim = M['chrome'] if g.get('chrome') else M['gloss']
+    # window trim: a frame just outside the side glass
+    side = g.get('side')
+    if side:
+        cx = sum(a for a, b in side) / len(side); cz = sum(b for a, b in side) / len(side)
+        big = [(cx + (a - cx) * 1.035, cz + (b - cz) * 1.09) for a, b in side]
+        P += K.decal('wframe', R(big, 0.04, 6), 'xz', body, trim, offset=0.003)
+    # wipers at the foot of the windscreen
+    wa = ws(cowl)
+    for y0, y1 in ((wa * 0.62, 0.02), (-0.02, -wa * 0.55)):
+        P += K.decal('wiper', K.line_strip([(cowl + 0.04, y0), (cowl + 0.10, y1)], 0.012), 'xy', body, M['black'], offset=0.007, sub=3)
+    # bonnet / front lid shut line, boot or engine lid line
+    if g.get('bonnet', True):
+        xb0, xb1 = cowl + 0.03, L - 0.30
+        hb = lambda x: ws(x) * 0.62
+        lid = [(xb0, 0.0), (xb0, hb(xb0)), (xb0 + 0.08, hb(xb0) * 1.02), ((xb0 + xb1) / 2, hb((xb0 + xb1) / 2)), (xb1, hb(xb1) * 0.8), (xb1 + 0.05, 0.0)]
+        lid = lid + [(x, -y) for (x, y) in reversed(lid[:-1])]
+        P += K.decal('bonnetline', K.line_strip(lid, 0.004), 'xy', body, M['black'], offset=0.005, sub=3)
+    if lay == 'front':
+        xk0, xk1 = 0.22, max(0.45, rearS - 0.03)
+        hk = ws(xk1) * 0.62
+        boot = [(xk1, 0.0), (xk1, hk), (xk0 + 0.05, hk * 0.98), (xk0, 0.0)]
+        boot = boot + [(x, -y) for (x, y) in reversed(boot[:-1])]
+        P += K.decal('bootline', K.line_strip(boot, 0.004), 'xy', body, M['black'], offset=0.005, sub=3)
+    # fuel cap on the right rear fender (one side only): a thin shut line
+    xc = xr + 0.40; zc = zbl(xc) - 0.13
+    cap = R([(xc - 0.055, zc - 0.045), (xc + 0.055, zc - 0.045), (xc + 0.055, zc + 0.045), (xc - 0.055, zc + 0.045)], 0.035, 5)
+    for o in K.decal('fuelcap', K.line_strip(cap + [cap[0]], 0.0025), 'xz', body, M['black'], offset=0.005, sub=2):
+        one_side(o, -1); P.append(o)
+    # badges: a small shield on the nose and the tail
+    zbn = min(zbl(L - 0.15) - 0.02, zt(L) - 0.05)
+    shield = R([(-0.045, zbn - 0.03), (0.045, zbn - 0.03), (0.05, zbn + 0.035), (0.0, zbn + 0.05), (-0.05, zbn + 0.035)], 0.012, 4)
+    P += K.decal('badge', shield, 'front', body, M['chrome'], offset=0.008, sub=3)
+    zbt = g.get('tailz', zbl(0.3) - 0.06) - 0.07
+    P += K.decal('badge_r', [(x, z - zbn + zbt) for x, z in shield], 'rear', body, M['chrome'], offset=0.012, sub=3)
+    # head lamp internals: two projector rings and lenses in each lamp
+    lp = g.get('lamp')
+    if lp and g.get('kind') in ('round', 'oval', 'box', 'twin', 'tri'):
+        y0, y1, zcl, h = lp
+        for t in (0.35, 0.68):
+            yc = y0 + (y1 - y0) * t; zz = zcl + h * (0.05 + 0.15 * t); r = min(0.032, h * 0.32)
+            ring = R([(yc - r, zz - r), (yc + r, zz - r), (yc + r, zz + r), (yc - r, zz + r)], r * 0.95, 6)
+            P += K.decal('proj', ring, 'front', body, M['chrome'], mirror=True, offset=0.0085, sub=3)
+            lens = [(yc + (a - yc) * 0.6, zz + (b - zz) * 0.6) for a, b in ring]
+            P += K.decal('lens', lens, 'front', body, M['lamp'], mirror=True, offset=0.0095, sub=2)
+        # amber side marker at the front corner
+        xm = L - 0.22; zm = zbl(xm) - 0.10
+        P += K.decal('marker', R([(xm - 0.05, zm - 0.012), (xm + 0.05, zm - 0.012), (xm + 0.05, zm + 0.012), (xm - 0.05, zm + 0.012)], 0.008, 3), 'xz', body, M['amber'], offset=0.005, sub=3)
+    # grille bars across the centre opening
+    gk = g.get('grille'); zg = g.get('zg')
+    if zg is not None and gk in ('wide', 'slit'):
+        hz = 0.16 if gk == 'wide' else 0.06; W2 = ws(xf)
+        n = 5 if gk == 'wide' else 2
+        for i in range(n):
+            z = zg - hz + (i + 0.5) * (hz * 1.5) / n
+            P += K.decal('gbar', K.line_strip([(-W2 * 0.38, z), (W2 * 0.38, z)], 0.008), 'front', body, M['chrome'] if g.get('chrome') else M['carbon'], offset=0.004, sub=3)
+    # rear reflectors low on the bumper corners, third brake light
+    Wt = g.get('Wt', ws(0.25))
+    for_r = R([(Wt * 0.62, 0.30), (Wt * 0.80, 0.30), (Wt * 0.80, 0.33), (Wt * 0.62, 0.33)], 0.008, 3)
+    P += K.decal('reflector', for_r, 'rear', body, M['tail'], mirror=True, offset=0.006, sub=3)
+    if lay != 'mid':
+        xb = roofR - 0.03
+        P += K.decal('cbl', K.line_strip([(xb, -0.22), (xb, 0.22)], 0.014), 'xy', body, M['led'], offset=0.007, sub=3)
+    # shark-fin antenna on the roof
+    xa = roofR + 0.12; za = zt(xa)
+    fin = K.boxmesh('antenna', [(xa - 0.10, -0.022, za - 0.01), (xa + 0.02, -0.022, za - 0.01), (xa + 0.02, 0.022, za - 0.01), (xa - 0.10, 0.022, za - 0.01),
+                                (xa - 0.08, -0.008, za + 0.008), (xa - 0.005, -0.008, za + 0.055), (xa - 0.005, 0.008, za + 0.055), (xa - 0.08, 0.008, za + 0.008)])
+    K.bevel(fin, 0.006); K.set_mat(fin, M['gloss']); P.append(fin)
+    # dark throats in the exhaust tips
+    if g.get('ys') is not None:
+        for y in g['ys']:
+            t = K.cylinder('exh_in', 0.034, 0.17, (0.035, y, g['ze']), seg=20, axis='y')
+            t.rotation_euler = (0, math.pi / 2, 0); K.set_mat(t, M['well']); P.append(t)
+    return P
+
+def extras_from_sec(D, body, M, **g):
+    """extras() for a hand-made design: the curves come from its section table"""
+    sec = D['sec']
+    g.setdefault('zt', K.pchip(sec['zt'])); g.setdefault('zbl', K.pchip(sec['zbl'])); g.setdefault('ws', K.pchip(sec['ws']))
+    g.setdefault('L', D['L']); g.setdefault('xf', D['axle'][1]); g.setdefault('xr', D['axle'][0])
+    return extras(D, body, M, g)
+
+def one_side(o, sign):
+    """keep only the half of a mirrored decal on the side sign (+1 left, -1 right)"""
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    mw = o.matrix_world
+    bad = [v for v in bm.verts if (mw @ v.co).y * sign < 0]
+    bmesh.ops.delete(bm, geom=bad, context='VERTS'); bm.to_mesh(o.data); bm.free()

@@ -682,7 +682,20 @@ def export_game(D, path, target=16000):
     for o in obs:
         oe = o.evaluated_get(dg); me = oe.to_mesh()
         mw = o.matrix_world; nm = mw.to_3x3().inverted().transposed()
-        cn = me.corner_normals
+        # normals by crease angle: a corner averages only the faces within 35 degrees of its own (and of the same material), so the shading
+        # does not smear across the sharp edge of an intake, a lamp or a panel and catch a false highlight
+        fnorm = [pl.normal.copy() for pl in me.polygons]; farea = [pl.area for pl in me.polygons]; fmat = [pl.material_index for pl in me.polygons]
+        vf = [[] for _ in me.vertices]
+        for pl in me.polygons:
+            for vi in pl.vertices: vf[vi].append(pl.index)
+        cosk = math.cos(math.radians(35))
+        cn_ = {}
+        for pl in me.polygons:
+            for li in range(pl.loop_start, pl.loop_start + pl.loop_total):
+                vi = me.loops[li].vertex_index; n0 = fnorm[pl.index]; acc = Vector((0, 0, 0))
+                for fi in vf[vi]:
+                    if fmat[fi] == pl.material_index and fnorm[fi].dot(n0) > cosk: acc += fnorm[fi] * max(farea[fi], 1e-9)
+                cn_[li] = acc if acc.length > 1e-12 else n0
         mats = [ (m.name if m else 'paint') for m in me.materials ] or ['paint']
         for poly in me.polygons:
             if poly.loop_total != 3: continue
@@ -692,7 +705,7 @@ def export_game(D, path, target=16000):
             for li in range(poly.loop_start, poly.loop_start + 3):
                 vi = me.loops[li].vertex_index
                 co = mw @ me.vertices[vi].co
-                nv = (nm @ cn[li].vector).normalized()
+                nv = (nm @ cn_[li]).normalized()
                 g = gx(co); gn = (-nv.y, nv.z, -nv.x)
                 key = (round(g[0], 4), round(g[1], 4), round(g[2], 4), round(gn[0], 2), round(gn[1], 2), round(gn[2], 2), mid)
                 k = verts.get(key)
@@ -733,8 +746,18 @@ def export_game(D, path, target=16000):
         cowl=round(L - cowl_x, 4), roofR=round(L - roof_x, 4),
         lights=dict(hx=round(hl.y, 3), hy=round(hl.z, 3), hz=round(L / 2 - hl.x, 3), tx=round(tl.y, 3), ty=round(tl.z, 3), tz=round(L / 2 - tl.x, 3)),
         nv=len(Mi), gf=gf, P=b64(p16), N=b64(n8), M=b64(m8), I=b64(i16))
-    with open(path, 'w') as f:
-        json.dump(out, f, separators=(',', ':'))
+    if path.endswith('.bin'):
+        # binary: uint32 header length, JSON header, then int16 positions, int8 normals, uint8 materials, uint16 indices (each 4-byte aligned)
+        import struct
+        hdr = {k: v for k, v in out.items() if k not in ('P', 'N', 'M', 'I')}; hdr['ni'] = len(I)
+        hb = json.dumps(hdr, separators=(',', ':')).encode(); hb += b' ' * ((4 - len(hb) % 4) % 4)
+        pad = lambda b: b + b'\0' * ((4 - len(b) % 4) % 4)
+        with open(path, 'wb') as f:
+            f.write(struct.pack('<I', len(hb))); f.write(hb)
+            f.write(pad(p16.tobytes())); f.write(pad(n8.tobytes())); f.write(pad(m8.tobytes())); f.write(pad(i16.tobytes()))
+    else:
+        with open(path, 'w') as f:
+            json.dump(out, f, separators=(',', ':'))
     print('GAME EXPORT', path, 'verts', len(Mi), 'tris', len(I) // 3, 'glass from', gf // 3)
 
 def main():

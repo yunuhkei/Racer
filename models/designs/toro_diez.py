@@ -2,6 +2,10 @@
 # mid-engine supercar: knife-edge nose, cab-forward glasshouse, crisp shoulder crease, big side intakes.
 import sys, math
 K = sys.modules['__main__']
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _gen as G
+
 
 D = dict(
     name='Toro Diez', L=4.52, axle=(0.87, 3.49), paint=(255, 196, 0), metal=0.2,
@@ -66,6 +70,8 @@ def details(D, body, M):
     for y in (0.13, -0.13):
         e = K.cylinder('exhaust', 0.055, 0.3, (0.08, y, 0.40), seg=40, axis='y')
         e.rotation_euler = (0, math.pi / 2, 0); K.set_mat(e, M['chrome']); P.append(e)
+    P += G.extras_from_sec(D, body, M, cowl=3.33, roofF=2.70, roofR=2.10, rearS=1.48, layout='mid', side=[(3.27, 0.79), (2.70, 1.085), (2.1, 1.11), (1.66, 1.02), (1.80, 0.86)],
+                           lamp=(0.40, 0.87, 0.50, 0.07), tailz=0.825, Wt=0.88, ze=0.40, ys=(0.13, -0.13), kind='tri')
     return P
 
 def cuts(D, body, M):
