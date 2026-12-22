@@ -276,7 +276,7 @@ def details(D, body, M):
         e.rotation_euler = (0, math.pi / 2, 0); K.set_mat(e, M['chrome']); P.append(e)
     P += extras(D, body, M, dict(L=L, xf=xf, xr=xr, cowl=cowl, roofF=roofF, roofR=roofR, rearS=rearS, layout=lay, zt=zt, zbl=zbl, ws=ws,
                                  chrome=bool(s.get('chromeTrim')), side=side, lamp=(W2 * 0.40, W2 * 0.82, zc, h), tailz=tz, Wt=Wt, ze=ze, ys=ys,
-                                 grille=gk, zg=zg, kind=s.get('head', 'oval')))
+                                 grille=gk, zg=zg, kind=s.get('head', 'oval'), rails=bool(s.get('roofRails'))))
     return P
 
 def cuts(D, body, M):
@@ -404,6 +404,13 @@ def extras(D, body, M, g):
     if lay != 'mid':
         xb = roofR - 0.03
         P += K.decal('cbl', K.line_strip([(xb, -0.22), (xb, 0.22)], 0.014), 'xy', body, M['led'], offset=0.007, sub=3)
+    # roof rails (off-roaders)
+    if g.get('rails'):
+        x0, x1 = roofR + 0.08, g['roofF'] - 0.12; xm = (x0 + x1) / 2; yr = ws(xm) * 0.50; zr = zt(xm) + 0.035
+        for sd in (1, -1):
+            bar = K.boxmesh('rail', [(x0, sd * yr - 0.02, zr - 0.035), (x1, sd * yr - 0.02, zr - 0.035), (x1, sd * yr + 0.02, zr - 0.035), (x0, sd * yr + 0.02, zr - 0.035),
+                                     (x0 + 0.05, sd * yr - 0.018, zr + 0.02), (x1 - 0.05, sd * yr - 0.018, zr + 0.02), (x1 - 0.05, sd * yr + 0.018, zr + 0.02), (x0 + 0.05, sd * yr + 0.018, zr + 0.02)])
+            K.bevel(bar, 0.008); K.set_mat(bar, M['black']); P.append(bar)
     # shark-fin antenna on the roof
     xa = roofR + 0.12; za = zt(xa)
     fin = K.boxmesh('antenna', [(xa - 0.10, -0.022, za - 0.01), (xa + 0.02, -0.022, za - 0.01), (xa + 0.02, 0.022, za - 0.01), (xa - 0.10, 0.022, za - 0.01),

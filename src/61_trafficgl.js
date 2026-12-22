@@ -603,6 +603,7 @@ function trBodyOf(i) {
   const T = TTYPES[i];
   if (T.rc) {
     const def = CAR_ROSTER.find(d => d.id == T.rc);
+    if (typeof bcHas == 'function' && bcHas(def, 1)) return bcBuild(def, 1); /* (batch 175) the NEW CARS model, once its light copy has arrived */
     return cgBuild(Object.assign({noSkirt: 1}, def.spec), {lo: 1, mid: 1});
   } /* a racer is one of the playable cars */
   if (T.cc) {
@@ -934,6 +935,19 @@ function trEnsure(i) {
   TRM.wa[i] = g.wa;
   TRM.types[i * 2] = TRM.upload(g);
   TRM.types[i * 2 + 1] = TRM.upload(trFarOf(i));
+}
+/* (batch 175) a racer car's NEW CARS model has arrived: its near mesh is built again the next time one is seen */
+function trBcArrived(id) {
+  if (!TRM.ready || !TRM.lazy) return;
+  for (let i = 0; i < TTYPES.length; i++)
+    if (TTYPES[i].rc == id && !TRM.lazy[i]) {
+      for (const t of [TRM.types[i * 2], TRM.types[i * 2 + 1]])
+        if (t && t.vb) {
+          G.gl.deleteBuffer(t.vb);
+          if (t.ib) G.gl.deleteBuffer(t.ib);
+        }
+      TRM.lazy[i] = 1;
+    }
 }
 /* soft blob shadows under the cars (added to the effects batch by fxDraw) */
 function trShadows(quad) {

@@ -83,16 +83,18 @@ function bcSet(v) {
    fetched, as when the page is opened as a file) the car keeps its generated body, then it is put on the car */
 const BC_D = {},
   BC_Q = {};
-function bcHas(def) {
+/* (batch 175) every car also has a light copy, assets/cars/<id>_lo.bin (about 9k triangles, what a racer's generated body costs), for the racers (61_trafficgl.js) */
+function bcHas(def, lo) {
   if (!BC.on || !BCARS[def.id]) return false;
-  if (BC_D[def.id]) return true;
-  bcFetch(def.id);
+  if (BC_D[def.id + (lo ? '_lo' : '')]) return true;
+  bcFetch(def.id, lo);
   return false;
 }
-function bcFetch(id) {
-  if (BC_Q[id] || typeof fetch != 'function') return;
-  BC_Q[id] = 1;
-  fetch('assets/cars/' + id + '.bin?v=' + BCARS[id])
+function bcFetch(id, lo, done) {
+  const key = id + (lo ? '_lo' : '');
+  if (BC_Q[key] || typeof fetch != 'function') return;
+  BC_Q[key] = 1;
+  fetch('assets/cars/' + key + '.bin?v=' + BCARS[id])
     .then(r => (r.ok ? r.arrayBuffer() : null))
     .then(buf => {
       if (!buf) return;
@@ -108,7 +110,11 @@ function bcFetch(id) {
       d.M = new Uint8Array(buf, o, d.nv);
       o += al(d.nv);
       d.I = new Uint16Array(buf, o, d.ni);
-      BC_D[id] = d;
+      BC_D[key] = d;
+      if (lo) {
+        if (typeof trBcArrived == 'function') trBcArrived(id);
+        return;
+      }
       /* put it on now only if the car is undamaged (installing a body repairs it); otherwise at the next install (garage, repair, respawn) */
       if (BC.on && typeof CARM != 'undefined' && CARM.def && CARM.def.id == id && !(typeof DMG != 'undefined' && DMG.hp < 0.999)) carInstall(CARM.def, CARM.paintSel);
     })
@@ -232,8 +238,8 @@ function bcParts(B, d) {
   }
   return def;
 }
-function bcBuild(def) {
-  const d = BC_D[def.id];
+function bcBuild(def, lo) {
+  const d = BC_D[def.id + (lo ? '_lo' : '')];
   if (!d._B) {
     const body = new CGB();
     body.P = Array.from(d.P, v => v / 8192);
@@ -270,8 +276,9 @@ function bcBuild(def) {
   const S0 = def.spec ? cgSpec(def.spec) : {},
     wst = S0.wheelStyle || 'spoke',
     wn = S0.spoke || 5,
-    wf = cgWheel(d.rf, d.wf, d.rimF, wn, wst, null, 0, S0.tread || 1),
-    wr = cgWheel(d.rr, d.wr, d.rimR, wn, wst, null, 0, S0.tread || 1);
+    wq = lo ? 2 : 0 /* a racer gets the lighter wheels its generated body had */,
+    wf = cgWheel(d.rf, d.wf, d.rimF, wn, wst, null, wq, S0.tread || 1),
+    wr = cgWheel(d.rr, d.wr, d.rimR, wn, wst, null, wq, S0.tread || 1);
   return {S, body: d._B, wheelF: wf, wheelR: wr};
 }
 function carInstall(def, paint) {

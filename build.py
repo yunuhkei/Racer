@@ -68,7 +68,7 @@ if '/*VOXD*/' in js:js=js.replace('/*VOXD*/',','.join(vox))
 _bc=os.path.join(here,'assets','cars')
 if '/*BCARS*/' in js and os.path.isdir(_bc):
   import hashlib   # (batch 174) the models are files beside the page (assets/cars/<id>.bin, fetched when the car is used); the page only gets id: version
-  js=js.replace('/*BCARS*/',','.join("%s:'%s'"%(f[:-4],hashlib.md5(open(os.path.join(_bc,f),'rb').read()).hexdigest()[:8]) for f in sorted(os.listdir(_bc)) if f.endswith('.bin')))
+  js=js.replace('/*BCARS*/',','.join("%s:'%s'"%(f[:-4],hashlib.md5(b''.join(open(os.path.join(_bc,g),'rb').read() for g in (f,f[:-4]+'_lo.bin') if os.path.isfile(os.path.join(_bc,g)))).hexdigest()[:8]) for f in sorted(os.listdir(_bc)) if f.endswith('.bin') and not f.endswith('_lo.bin')))
 # (map rebuild) the new county's data: assets/map2 (written by mapplan/county5.py) becomes MAP2D (grid, roads, map picture)
 _m2=os.path.join(here,'assets','map2')
 if '/*MAP2D*/' in js and os.path.isfile(os.path.join(_m2,'grid.bin')):
