@@ -2,4 +2,4 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _gen as G
-D = G.make('u4')
+D = G.make('u4', spec=dict(head='yhex', tail_='cquad', sideIntake=0.6, hard=0.9))

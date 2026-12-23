@@ -202,7 +202,8 @@ def materials(D):
         paint=mat('paint', srgb(D['paint']), metal=D.get('metal', 0.3), rough=0.28, coat=1.0),
         black=mat('trim_black', srgb((18, 18, 20)), rough=0.55),
         gloss=mat('gloss_black', srgb((8, 8, 10)), rough=0.12, coat=0.6),
-        glass=mat('glass', srgb((14, 18, 22)), metal=0.0, rough=0.03, coat=1.0),
+        glass=mat('glass', srgb((70, 80, 90)), metal=0.0, rough=0.02, coat=0.3, trans=0.92),
+        inter=mat('interior', srgb(D.get('interior', (34, 32, 31))), rough=0.7),
         chrome=mat('chrome', (0.9, 0.9, 0.9), metal=1.0, rough=0.08),
         lamp=mat('lamp', srgb((235, 238, 245)), metal=0.3, rough=0.05, emit=(1, 0.97, 0.9), estr=4.0),
         lampring=mat('lamp_body', srgb((60, 62, 66)), metal=0.9, rough=0.2),
@@ -632,10 +633,17 @@ def build(D):
     if 'cuts' in D:
         D['cuts'](D, body, M)
     cut_arches(body, D, M)
+    if D.get('cockpit'):
+        open_top(body, D['cockpit'])
     for p in body.data.polygons: p.use_smooth = True
     parts = [body]
     if 'details' in D:
         parts += D['details'](D, body, M) or []
+    if not D.get('no_cabin'):
+        tops = [(i * 0.05, body.ray_cast(Vector((i * 0.05, 0, 5.0)), Vector((0, 0, -1)))) for i in range(int(D['L'] / 0.05) + 1)]
+        tops = [(x, h[1].z) for x, h in tops if h[0]]   # the body top before the windows are cut (the cabin is sized from it)
+        parts += cabin(D, body, parts, M, tops)   # measured on the closed body, then the windows are cut
+        open_windows(body, parts)
     if 'post_scale' in D:
         # a family member built from another car's design, scaled to its own size (wheels are built after, at the scaled axles)
         kx, ky, kz = D['post_scale']
@@ -653,11 +661,146 @@ def build(D):
             parts.append(build_wheel(D, M, key, s))
     return body
 
+# ------------------------------------------------------------------ windows and cabin
+def open_top(body, ck):
+    """An open car: take the top of the body away over the cockpit (x0..x1 from the rear, half width hw)."""
+    x0, x1, hw = ck['x0'], ck['x1'], ck['hw']
+    bm = bmesh.new(); bm.from_mesh(body.data)
+    kill = []
+    for f in bm.faces:
+        c = f.calc_center_median()
+        if x0 < c.x < x1 and abs(c.y) < hw * (1 - 0.35 * max(0.0, (c.x - (x1 - 0.25)) / 0.25)) and f.normal.z > 0.35:
+            kill.append(f)
+    bmesh.ops.delete(bm, geom=kill, context='FACES')
+    bm.to_mesh(body.data); bm.free(); body.data.update()
+    print('OPEN TOP %d faces' % len(kill))
+
+def _glass_objs(parts):
+    return [o for o in parts if o.type == 'MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith('glass')]
+
+def open_windows(body, parts):
+    """Take the body away under every glass panel (a face goes when a short ray out along its normal meets the glass), so the glass is a
+    real window: the game draws it see-through and the cabin shows."""
+    from mathutils.bvhtree import BVHTree
+    gl = _glass_objs(parts)
+    if not gl: return
+    dg = bpy.context.evaluated_depsgraph_get()
+    trees = [BVHTree.FromObject(o, dg) for o in gl]
+    mw = body.matrix_world
+    bm = bmesh.new(); bm.from_mesh(body.data); bm.faces.ensure_lookup_table()
+    kill = []
+    for f in bm.faces:
+        c = mw @ f.calc_center_median(); n = (mw.to_3x3() @ f.normal).normalized()
+        o = c - n * 0.002
+        for t in trees:
+            h = t.ray_cast(o, n, 0.035)
+            if h[0] is not None: kill.append(f); break
+    bmesh.ops.delete(bm, geom=kill, context='FACES')
+    bm.to_mesh(body.data); bm.free(); body.data.update()
+    print('WINDOWS opened %d faces' % len(kill))
+
+def _box(name, x0, x1, y0, y1, z0, z1, m, bev=0.01):
+    o = boxmesh(name, [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)])
+    if bev: bevel(o, bev, 2)
+    set_mat(o, m); return o
+
+def cabin(D, body, parts, M, tops):
+    """A simple cabin seen through the glass: floor, door cards, dash, steering wheel, seats (two, or four when the cabin is long), console,
+    a dark headliner under the roof and a bulkhead behind the seats. Sized from the glass panels and the body (x from the rear)."""
+    gl = _glass_objs(parts)
+    ck = D.get('cockpit')
+    if not gl and not ck: return []
+    pts = lambda obs: [o.matrix_world @ v.co for o in obs for v in o.data.vertices]
+    if ck:   # an open car: the cockpit opening sets the cabin
+        side = [Vector((ck['x0'], 0, ck['belt'])), Vector((ck['x1'], 0, ck['belt']))]
+        gl = [o for o in gl if o.name.startswith('screen')]
+    if not ck: side = pts([o for o in gl if 'side' in o.name] or gl)
+    sx0, sx1, belt = min(p.x for p in side), max(p.x for p in side), min(p.z for p in side)
+    scr = pts([o for o in gl if o.name.startswith('screen')])
+    cowl = max(p.x for p in scr) if scr else sx1
+    roofF = min(p.x for p in scr) if scr else sx1 - 0.4
+    bl = pts([o for o in gl if o.name.startswith('backlight')])
+    roofR = max(p.x for p in bl) if bl else sx0 + 0.3
+    def top(x):
+        for (xa, za), (xb, zb) in zip(tops, tops[1:]):
+            if xa <= x <= xb: return za + (zb - za) * (x - xa) / max(xb - xa, 1e-6)
+        return belt
+    def half(x, z):
+        h = body.ray_cast(Vector((x, 3.0, z)), Vector((0, -1, 0)))
+        return h[1].y if h[0] and h[1].y > 0.15 else None
+    hwl = [w for w in (half(x, belt - 0.08) for x in (sx0 + 0.15, (sx0 + sx1) / 2, sx1 - 0.1)) if w]
+    hw = (min(hwl) if hwl else 0.8) - 0.05
+    rz = min(top(x) for x in (roofR + 0.05, (roofF + roofR) / 2, roofF - 0.05)) if not ck else belt + 0.75
+    fl = max(0.22, min(D.get('floor', 0.30), belt - 0.45))
+    I, B = M['inter'], M['black']
+    P = []
+    x0 = sx0 - 0.02; x1 = cowl - 0.05
+    # floor, door cards up to the belt
+    hf = min([w for w in (half(x, fl + 0.01) for x in (x0 + 0.05, (x0 + x1) / 2, x1 - 0.05)) if w] + [hw]) - 0.03
+    P.append(_box('cab_floor', x0, x1, -hf, hf, fl - 0.03, fl, B, 0))
+    xd1 = min(x1, sx1 - 0.02)
+    hwd = min([w for w in (half(x, z) for x in (x0 + 0.05, (x0 + xd1) / 2, xd1 - 0.03) for z in (belt - 0.02, fl + 0.03)) if w] + [hw + 0.05]) - 0.05
+    for sd in (1, -1):
+        P.append(_box('cab_door', x0, xd1, sd * hwd - 0.025, sd * hwd, fl, belt - 0.01, I, 0.004))
+    # headliner: just under the roof, between the glass, as wide as the roof is there
+    hx0, hx1 = roofR + 0.06, roofF - 0.06
+    if hx1 - hx0 > 0.2 and not ck:
+        zh = rz - 0.045
+        hh = min([w for w in (half(x, zh - 0.03) for x in (hx0, (hx0 + hx1) / 2, hx1)) if w] or [0.5]) - 0.03
+        P.append(_box('cab_head', hx0, hx1, -hh, hh, zh - 0.012, zh, I, 0))
+    # dash under the windscreen, steering wheel on the left (+y), centre console
+    dz = min(belt + 0.03, top(cowl - 0.25) - 0.03) if not ck else belt + 0.02
+    hd = min([w for w in (half(x, z) for x in (cowl - 0.05, cowl - 0.3) for z in (dz - 0.2, dz - 0.02)) if w] or [hw]) - 0.03
+    P.append(_box('cab_dash', cowl - 0.50, cowl - 0.04, -hd, hd, dz - 0.24, dz, B, 0.03))
+    yw = hw * 0.47; wr = 0.17; xw = cowl - 0.62
+    wh = bpy.data.meshes.new('cab_wheel'); bmw = bmesh.new()
+    bmesh.ops.create_cone(bmw, cap_ends=False, segments=20, radius1=wr, radius2=wr, depth=0.035)
+    ob = bpy.data.objects.new('cab_wheel', wh); bmw.to_mesh(wh); bmw.free(); bpy.context.collection.objects.link(ob)
+    ob.rotation_euler = (0, math.radians(90 - 24), 0); ob.location = (xw, yw, dz - 0.10)
+    set_mat(ob, B); P.append(ob)
+    P.append(_box('cab_col', xw, cowl - 0.45, yw - 0.03, yw + 0.03, dz - 0.16, dz - 0.10, B, 0.01))
+    # seats: the back reaches up to a hand below the roof
+    sxf = xw - 0.50
+    hb = max(0.35, min(0.60, rz - 0.13 - (fl + 0.16)))
+    def seat(xs_, ys_, wdt, rest=True, h=hb):
+        o = [_box('cab_seat', xs_ - 0.26, xs_ + 0.22, ys_ - wdt, ys_ + wdt, fl + 0.05, fl + 0.18, I, 0.035)]
+        lean = 0.12; za, zb = fl + 0.14, fl + 0.14 + h; xa = xs_ - 0.38
+        bk = boxmesh('cab_back', [(xa, ys_ - wdt, za), (xa + 0.13, ys_ - wdt, za), (xa + 0.13, ys_ + wdt, za), (xa, ys_ + wdt, za),
+                                  (xa - lean, ys_ - wdt, zb), (xa - lean + 0.11, ys_ - wdt, zb), (xa - lean + 0.11, ys_ + wdt, zb), (xa - lean, ys_ + wdt, zb)])
+        bevel(bk, 0.035, 2); set_mat(bk, I); o.append(bk)
+        if rest and rz - zb > 0.2:
+            o.append(_box('cab_rest', xa - lean - 0.01, xa - lean + 0.09, ys_ - wdt * 0.55, ys_ + wdt * 0.55, zb + 0.02, zb + 0.16, I, 0.03))
+        return o
+    sw = min(0.25, hw * 0.31)
+    for sd in (1, -1):
+        P += seat(sxf, sd * hw * 0.47, sw)
+    P.append(_box('cab_console', sxf - 0.25, cowl - 0.45, -0.09, 0.09, fl, fl + 0.22, B, 0.02))
+    xb = sxf - 0.58
+    four = D.get('seats', 4 if xb - 0.75 > x0 else 2) == 4
+    if four:
+        xr_ = xb - 0.38
+        P += seat(xr_, 0, hw * 0.82, rest=False, h=max(0.3, min(hb, top(xr_ - 0.3) - 0.12 - fl - 0.16)))
+        xb = xr_ - 0.55
+    # bulkhead behind the seats (hides the engine bay or boot), up to just under the body top there
+    xb = max(x0 + 0.02, xb)
+    zt_ = top(xb) - 0.05 if not ck else belt - 0.02
+    hb_ = min([w for w in (half(xb, z) for z in (zt_ - 0.02, (zt_ + fl) / 2, fl + 0.02)) if w] or [hw]) - 0.04
+    P.append(_box('cab_bulk', xb - 0.03, xb, -hb_, hb_, fl, zt_, B, 0))
+    for o in P:
+        bpy.context.view_layer.objects.active = o
+        for o2 in bpy.context.selected_objects: o2.select_set(False)
+        o.select_set(True); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        if os.environ.get('CABDBG'):
+            zz = [v.co.z for v in o.data.vertices]; xx = [v.co.x for v in o.data.vertices]
+            print('  %s z %.2f..%.2f x %.2f..%.2f' % (o.name, min(zz), max(zz), min(xx), max(xx)))
+    print('CABIN %d parts, belt %.2f roof %.2f floor %.2f x %.2f..%.2f (cowl %.2f roofF %.2f roofR %.2f) %s' % (len(P), belt, rz, fl, x0, x1, cowl, roofF, roofR, 'four seats' if four else 'two seats'))
+    return P
+
 # ------------------------------------------------------------------ game export
 D_HOLE_TOL = False
 GAME_MAT = {'paint': 0, 'glass': 1, 'trim_black': 2, 'carbon': 3, 'chrome': 4, 'lamp': 5, 'tail': 6, 'led': 6,
             'rubber': 7, 'rim': 8, 'caliper': 9, 'plate': 11, 'well': 13, 'disc': 14, 'lamp_body': 16, 'amber': 17,
-            'gloss_black': 19, 'smoke': 19}
+            'gloss_black': 19, 'smoke': 19, 'interior': 15}
 
 def export_game(D, path, target=16000):
     """Body + decals + small parts (no wheels) -> the game's car mesh: game axes x right, y up, z backwards,

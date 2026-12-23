@@ -2,4 +2,4 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _gen as G
-D = G.make('j2')
+D = G.make('j2', spec=dict(head='slimgt', tail_='fullbar', sideIntake=0.6, hard=0.75))

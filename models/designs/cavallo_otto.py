@@ -2,4 +2,4 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _gen as G
-D = G.make('c1')
+D = G.make('c1', spec=dict(head='swept', tail_='twinround', sideIntake=0.5, hard=0.65))

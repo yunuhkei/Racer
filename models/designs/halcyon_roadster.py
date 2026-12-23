@@ -1,6 +1,5 @@
-# Halcyon Roadster: generated from the car's game spec (_gen.py); original design.
+# Halcyon Roadster: an open two-seater with a long bonnet in the manner of a BMW Z4; original design.
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _gen as G
-# a short hardtop (the game spec has only a roll hoop)
-D = G.make('cc_roadster', spec=dict(roofR=2.768, rearS=3.068))
+D = G.make('cc_roadster', body='open', spec=dict(roofR=2.77, rearS=3.10, head='angel', tail_='slash', grille='kidney', hard=0.75))

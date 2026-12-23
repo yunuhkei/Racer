@@ -2,4 +2,4 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _gen as G
-D = G.make('cc_h_reaper')
+D = G.make('cc_h_reaper', spec=dict(head='yhex', tail_='hexy', wing='big', sideIntake=0.6, hard=1.0))
