@@ -870,12 +870,12 @@ def export_game(D, path, target=16000):
     def lamp_pos(prefix):
         best = None
         for o in obs:
-            if o.name.split('.')[0] == prefix and len(o.data.vertices):
+            if o.name.split('.')[0].startswith(prefix) and len(o.data.vertices):
                 vs = [o.matrix_world @ v.co for v in o.data.vertices]
                 c = sum(vs, Vector()) / len(vs)
                 if c.y > 0 and (best is None or c.y > best.y): best = c
         return best
-    hl = lamp_pos('lamp') or lamp_pos('lamp_body'); tl = lamp_pos('tail') or lamp_pos('tail_surround')
+    hl = lamp_pos('lamp') or Vector((L - 0.3, 0.6, 0.6)); tl = lamp_pos('tail') or Vector((0.1, 0.6, 0.8))
     def xs_of(prefix, fn):
         v = [ (o.matrix_world @ q.co).x for o in obs if o.name.split('.')[0] == prefix for q in o.data.vertices]
         return fn(v) if v else None

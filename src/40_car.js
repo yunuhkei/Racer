@@ -109,7 +109,7 @@ function carGlassDraw() {
     rol = lerp(C.proll, C.roll, a) + (C.jr || 0),
     S = 1 / 8192;
   gl.uniform3f(P.u.uBr, C.braking ? 1 : 0, y, 0);
-  gl.uniform1f(P.u.uAlpha, 0.66);
+  gl.uniform1f(P.u.uAlpha, CARM.bc ? 0.5 : 0.66); /* (batch 176) the NEW CARS have real window openings and a cabin behind them */
   gl.uniform3f(P.u.uWh, 0, 1, 0);
   gl.uniform4f(P.u.uDm, PDM.head[0], PDM.head[1], PDM.tail[0], PDM.tail[1]);
   gl.uniform4fv(P.u.uCr, PDM.cr);

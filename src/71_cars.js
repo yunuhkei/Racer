@@ -303,7 +303,7 @@ function carInstall(def, paint) {
   const rim = st.r || def.rim || [190, 194, 200],
     cal = st.c || def.caliper || [205, 28, 28],
     tsd = st.t || CGCOL[CGM.tside];
-  const inter = def.interior || CGCOL[CGM.inter],
+  const inter = def.interior || (B.S.bc ? [78, 70, 62] : CGCOL[CGM.inter]) /* (batch 176) the NEW CARS cabins: a lighter leather so it reads through the glass */,
     col = m => (m == CGM.paint ? [255, 255, 255] : m == CGM.rim ? rim : m == CGM.caliper ? cal : m == CGM.inter ? inter : m == CGM.tside ? tsd : CGCOL[m]);
   CARM.body = _mkMesh(gl, B.body, col);
   CARM.wheels = [
